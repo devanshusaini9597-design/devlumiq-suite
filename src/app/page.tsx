@@ -17,7 +17,7 @@ import ArchitectureExplorer from "./sections/ArchitectureExplorer";
 import DeploymentPlaybook from "./sections/DeploymentPlaybook";
 import WhatsIncluded from "./sections/WhatsIncluded";
 import HowItWorks from "./sections/HowItWorks";
-import WhyWorkflow.mk from "./sections/WhyWorkflow.mk";
+import WhyDevLumiq from "./sections/WhyDevLumiq";
 import TestimonialsSection from "./sections/Testimonials";
 import ChangelogPreview from "./sections/ChangelogPreview";
 import Licensing from "./sections/Licensing";
@@ -44,7 +44,7 @@ export default function Home() {
       <DeploymentPlaybook />
       <WhatsIncluded />
       <HowItWorks />
-      <WhyWorkflow.mk />
+      <WhyDevLumiq />
       <TestimonialsSection />
       <ChangelogPreview />
       <Licensing />

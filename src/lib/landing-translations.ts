@@ -1,4 +1,5 @@
 import type { LandingLocale } from './i18n';
+export { defaultLandingLocale } from './i18n';
 
 type TranslationMap = Record<string, string>;
 

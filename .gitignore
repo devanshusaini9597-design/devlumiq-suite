@@ -71,3 +71,4 @@ logs/
 .turbo/
 
 .vercel
+.env*.local

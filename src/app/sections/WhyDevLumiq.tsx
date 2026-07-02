@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { Zap, Building2, Shield } from 'lucide-react';
 import { fadeUp, stagger } from '@/lib/landing-animations';
 
-export default function WhyWorkflow.mk() {
+export default function WhyDevLumiq() {
   const reasons = [
     { icon: Zap, title: 'Not a Prototype', desc: 'Every feature is fully database-backed with real API routes. Candidates, jobs, employees, payroll, leaves — all stored in PostgreSQL via Prisma ORM.' },
     { icon: Building2, title: 'True Multi-Tenancy', desc: 'Both ATS and HRMS are built with company-level data isolation. Each signup creates an independent workspace with its own data, users, and settings.' },
