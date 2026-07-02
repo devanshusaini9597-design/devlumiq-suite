@@ -1,6 +1,6 @@
 // Landing site — Blog CMS database schema
-// Works with SQLite (zero config, default), PostgreSQL, or MySQL.
-// Just change DATABASE_URL — the provider is detected automatically.
+// Uses PostgreSQL by default. For local dev with SQLite, change provider to "sqlite".
+// To use MySQL, change provider to "mysql".
 
 generator client {
   provider = "prisma-client-js"
@@ -8,7 +8,7 @@ generator client {
 }
 
 datasource db {
-  provider = ["sqlite", "postgresql", "mysql"]
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
