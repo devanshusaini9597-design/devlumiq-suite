@@ -1,0 +1,57 @@
+"use client";
+
+import Navbar from "./components/Navbar";
+import Footer from "./components/Footer";
+import Hero from "./sections/Hero";
+import Stats from "./sections/Stats";
+import ProductShowcase from "./sections/ProductShowcase";
+import IndustriesSection from "./sections/Industries";
+import BentoFeatures from "./sections/BentoFeatures";
+import TechStack from "./sections/TechStack";
+import ComparisonSection from "./sections/Comparison";
+import IntegrationsSection from "./sections/Integrations";
+import SecurityDeepDive from "./sections/SecurityDeepDive";
+import EcosystemSection from "./sections/Ecosystem";
+import CodebaseMetrics from "./sections/CodebaseMetrics";
+import ArchitectureExplorer from "./sections/ArchitectureExplorer";
+import DeploymentPlaybook from "./sections/DeploymentPlaybook";
+import WhatsIncluded from "./sections/WhatsIncluded";
+import HowItWorks from "./sections/HowItWorks";
+import WhyWorkflow.mk from "./sections/WhyWorkflow.mk";
+import TestimonialsSection from "./sections/Testimonials";
+import ChangelogPreview from "./sections/ChangelogPreview";
+import Licensing from "./sections/Licensing";
+import DemoCTA from "./sections/DemoCTA";
+import FAQ from "./sections/FAQ";
+import FinalCTA from "./sections/FinalCTA";
+
+export default function Home() {
+  return (
+    <main className="relative">
+      <Navbar />
+      <Hero />
+      <Stats />
+      <ProductShowcase />
+      <IndustriesSection />
+      <BentoFeatures />
+      <TechStack />
+      <ComparisonSection />
+      <IntegrationsSection />
+      <SecurityDeepDive />
+      <EcosystemSection />
+      <CodebaseMetrics />
+      <ArchitectureExplorer />
+      <DeploymentPlaybook />
+      <WhatsIncluded />
+      <HowItWorks />
+      <WhyWorkflow.mk />
+      <TestimonialsSection />
+      <ChangelogPreview />
+      <Licensing />
+      <DemoCTA />
+      <FAQ />
+      <FinalCTA />
+      <Footer />
+    </main>
+  );
+}

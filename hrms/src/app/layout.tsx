@@ -1,0 +1,111 @@
+import type { Metadata, Viewport } from 'next';
+import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
+import { LocaleProvider } from '@/components/providers/LocaleProvider';
+import { MotionProvider } from '@/components/providers/MotionProvider';
+import { ToastProvider } from '@/components/ui/Toast';
+import { GlobalPreloaderWrapper } from '@/components/GlobalPreloaderWrapper';
+import { GlobalRouteLoadingBar } from '@/components/GlobalRouteLoadingBar';
+import ScrollToTop from '@/components/ScrollToTop';
+import './globals.css';
+
+const plusJakarta = Plus_Jakarta_Sans({
+  variable: '--font-sans',
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  display: 'swap',
+});
+const jetbrainsMono = JetBrains_Mono({ variable: '--font-mono', subsets: ['latin'], display: 'swap' });
+
+export const metadata: Metadata = {
+  title: {
+    default: 'Workflow.mk HRMS - Human Resource Management System',
+    template: '%s | Workflow.mk HRMS',
+  },
+  description: 'Workflow.mk HRMS - Modern human resource management system for HR teams. Employee management, attendance tracking, payroll, analytics, and more. Start your free trial today.',
+  keywords: ['HRMS', 'human resource management', 'HR software', 'workforce management', 'employee management', 'payroll software', 'attendance tracking', 'people management'],
+  authors: [{ name: 'Workflow.mk HRMS' }],
+  creator: 'Workflow.mk HRMS',
+  publisher: 'Workflow.mk HRMS',
+  metadataBase: new URL('https://workflow.mk'),
+  openGraph: {
+    type: 'website',
+    locale: 'en_US',
+    url: 'https://workflow.mk',
+    siteName: 'Workflow.mk HRMS',
+    title: 'Workflow.mk HRMS - Human Resource Management System',
+    description: 'Modern human resource management system for HR teams. Employee management, attendance tracking, payroll, analytics, and more.',
+    images: [
+      {
+        url: '/og-image.svg',
+        width: 1200,
+        height: 630,
+        alt: 'Workflow.mk HRMS - Human Resource Management System',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Workflow.mk HRMS - Human Resource Management System',
+    description: 'Modern human resource management system for HR teams. Start your free trial today.',
+    images: ['/og-image.svg'],
+    creator: '@workflow',
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-video-preview': -1,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+    },
+  },
+  icons: {
+    icon: '/workflow-hrms-icon.png',
+    apple: '/workflow-hrms-icon.png',
+  },
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Workflow.mk HRMS',
+  },
+  other: {
+    'theme-color': '#6366f1',
+    'msapplication-TileColor': '#6366f1',
+    'mobile-web-app-capable': 'yes',
+  },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: 'cover',
+  userScalable: true,
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="en" className={`${plusJakarta.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
+      <body className="min-h-screen font-sans bg-stone-50 text-stone-900 overflow-x-hidden touch-manipulation">
+        <LocaleProvider>
+          <MotionProvider>
+          <ToastProvider>
+            <GlobalPreloaderWrapper>
+              <GlobalRouteLoadingBar />
+              {children}
+              <ScrollToTop />
+            </GlobalPreloaderWrapper>
+          </ToastProvider>
+          </MotionProvider>
+        </LocaleProvider>
+      </body>
+    </html>
+  );
+}

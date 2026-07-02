@@ -1,0 +1,669 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ========================================
+   DEVLUMIQ SUITE — PREMIUM DESIGN SYSTEM
+   ======================================== */
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background: #020a09;
+    color: #f0eff5;
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background: rgba(13, 148, 136, 0.4);
+    color: #fff;
+  }
+}
+
+/* ========================================
+   NOISE / GRAIN TEXTURE
+   ======================================== */
+.noise-overlay::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 256px 256px;
+}
+
+/* ========================================
+   GLASSMORPHISM CARD
+   ======================================== */
+.glass {
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.glass-strong {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.glass-card {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(255, 255, 255, 0.04) 100%
+  );
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.glass-card:hover {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  border-color: rgba(13, 148, 136, 0.4);
+  box-shadow: 0 20px 60px -20px rgba(13, 148, 136, 0.3);
+  transform: translateY(-6px) scale(1.01);
+}
+
+/* ========================================
+   GRADIENT TEXT
+   ======================================== */
+.gradient-text {
+  background: linear-gradient(135deg, #5eead4 0%, #14b8a6 30%, #0d9488 70%, #0f766e 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.gradient-text-warm {
+  background: linear-gradient(135deg, #f472b6, #fb7185, #fbbf24);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.gradient-text-cool {
+  background: linear-gradient(135deg, #2dd4bf, #14b8a6, #0d9488);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ========================================
+   ANIMATED GRADIENT BORDER
+   ======================================== */
+.gradient-border {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.gradient-border::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgba(13, 148, 136, 0.5), rgba(34, 211, 238, 0.5), rgba(13, 148, 136, 0.5));
+  background-size: 200% 200%;
+  animation: gradientX 6s ease infinite;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* ========================================
+   GLOW EFFECTS
+   ======================================== */
+.glow-teal-primary {
+  box-shadow: 0 0 60px -12px rgba(13, 148, 136, 0.4),
+    0 0 100px -20px rgba(13, 148, 136, 0.2);
+}
+
+.glow-cyan {
+  box-shadow: 0 0 60px -12px rgba(34, 211, 238, 0.4),
+    0 0 100px -20px rgba(34, 211, 238, 0.2);
+}
+
+.glow-teal {
+  box-shadow: 0 0 60px -12px rgba(45, 212, 191, 0.4),
+    0 0 100px -20px rgba(45, 212, 191, 0.2);
+}
+
+/* ========================================
+   BUTTONS
+   ======================================== */
+.btn-primary {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.875rem 2rem;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  color: #fff;
+  background: linear-gradient(135deg, #0d9488, #0f766e);
+  border-radius: 12px;
+  border: 1px solid rgba(13, 148, 136, 0.5);
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+}
+
+.btn-primary::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 40px -8px rgba(13, 148, 136, 0.6);
+}
+
+.btn-primary:hover::before {
+  opacity: 1;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.875rem 2rem;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  color: #99f6e4;
+  background: rgba(13, 148, 136, 0.1);
+  border: 1px solid rgba(13, 148, 136, 0.3);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-secondary:hover {
+  background: rgba(13, 148, 136, 0.2);
+  border-color: rgba(13, 148, 136, 0.5);
+  color: #ccfbf1;
+  transform: translateY(-2px);
+}
+
+/* ========================================
+   SHIMMER EFFECT
+   ======================================== */
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.05) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 2.5s linear infinite;
+}
+
+/* ========================================
+   SCROLLBAR
+   ======================================== */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #041716;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(13, 148, 136, 0.3);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(13, 148, 136, 0.5);
+}
+
+/* ========================================
+   SECTION DIVIDER
+   ======================================== */
+.section-divider {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(13, 148, 136, 0.3),
+    rgba(34, 211, 238, 0.2),
+    transparent
+  );
+}
+
+/* ========================================
+   BENTO GRID ITEM HOVER GLOW
+   ======================================== */
+.bento-glow {
+  position: relative;
+}
+
+.bento-glow::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgba(13, 148, 136, 0.15), transparent, rgba(34, 211, 238, 0.15));
+  opacity: 0;
+  transition: opacity 0.4s;
+  z-index: -1;
+  filter: blur(20px);
+}
+
+.bento-glow:hover::after {
+  opacity: 1;
+}
+
+/* ========================================
+   SPOTLIGHT / CURSOR FOLLOW (via JS)
+   ======================================== */
+.spotlight {
+  --x: 50%;
+  --y: 50%;
+  background: radial-gradient(
+    600px circle at var(--x) var(--y),
+    rgba(13, 148, 136, 0.06),
+    transparent 40%
+  );
+}
+
+/* ========================================
+   PRICING POPULAR BADGE GLOW
+   ======================================== */
+.popular-glow {
+  position: relative;
+}
+
+.popular-glow::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #0d9488, #22d3ee, #0d9488);
+  background-size: 200% 200%;
+  animation: gradientX 4s ease infinite;
+  z-index: -1;
+  filter: blur(1px);
+}
+
+/* ========================================
+   STAT COUNTER UNDERLINE
+   ======================================== */
+.stat-underline {
+  position: relative;
+}
+
+.stat-underline::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 0;
+  width: 40px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #0d9488, #22d3ee);
+}
+
+/* ========================================
+   MARQUEE
+   ======================================== */
+@keyframes marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-marquee {
+  animation: marquee 30s linear infinite;
+}
+
+/* ========================================
+   COMPARISON TABLE
+   ======================================== */
+.license-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.license-table th,
+.license-table td {
+  padding: 0.875rem 1.25rem;
+  text-align: left;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.license-table th {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.8);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.license-table td {
+  font-size: 0.8125rem;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.license-table tr:last-child td {
+  border-bottom: none;
+}
+
+.license-table td:nth-child(2),
+.license-table td:nth-child(3),
+.license-table th:nth-child(2),
+.license-table th:nth-child(3) {
+  text-align: center;
+}
+
+/* ========================================
+   PREMIUM CURSOR SPOTLIGHT ON CARDS
+   ======================================== */
+.card-spotlight,
+.glass-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.card-spotlight::before,
+.glass-card::before {
+  content: "";
+  position: absolute;
+  top: var(--mouse-y, 50%);
+  left: var(--mouse-x, 50%);
+  width: 300px;
+  height: 300px;
+  background: radial-gradient(circle, rgba(13, 148, 136, 0.15) 0%, transparent 70%);
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.card-spotlight:hover::before,
+.glass-card:hover::before {
+  opacity: 1;
+}
+
+/* ========================================
+   MESH GRADIENT BACKGROUND
+   ======================================== */
+.mesh-gradient {
+  background:
+    radial-gradient(at 0% 0%, rgba(13, 148, 136, 0.15) 0px, transparent 50%),
+    radial-gradient(at 100% 0%, rgba(34, 211, 238, 0.08) 0px, transparent 50%),
+    radial-gradient(at 100% 100%, rgba(13, 148, 136, 0.12) 0px, transparent 50%),
+    radial-gradient(at 0% 100%, rgba(45, 212, 191, 0.06) 0px, transparent 50%);
+}
+
+/* ========================================
+   TEXT REVEAL MASK
+   ======================================== */
+.text-reveal {
+  background: linear-gradient(90deg, #fff 0%, #fff 50%, rgba(255,255,255,0.2) 50%, rgba(255,255,255,0.2) 100%);
+  background-size: 200% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  transition: background-position 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.text-reveal.visible {
+  background-position: 0% 0;
+}
+
+/* ========================================
+   FLOATING ABSTRACT CURVES
+   ======================================== */
+.curve-blur {
+  filter: blur(80px);
+  opacity: 0.15;
+  pointer-events: none;
+}
+
+/* ========================================
+   MAGNETIC BUTTON EFFECT BASE
+   ======================================== */
+.magnetic-btn {
+  transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+/* ========================================
+   PREMIUM CARD LIFT
+   ======================================== */
+.premium-lift {
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.4s ease;
+}
+
+.premium-lift:hover {
+  transform: translateY(-8px) scale(1.01);
+  box-shadow: 0 20px 60px -20px rgba(13, 148, 136, 0.25);
+}
+
+/* ========================================
+   ANIMATED BORDER DRAW
+   ======================================== */
+@keyframes borderDraw {
+  0% { clip-path: polygon(0 0, 0 0, 0 0, 0 0); }
+  25% { clip-path: polygon(0 0, 100% 0, 100% 0, 0 0); }
+  50% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+  75% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+  100% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+}
+
+/* ========================================
+   ORBITING DOTS DECORATION
+   ======================================== */
+@keyframes orbit {
+  0% { transform: rotate(0deg) translateX(120px) rotate(0deg); }
+  100% { transform: rotate(360deg) translateX(120px) rotate(-360deg); }
+}
+
+.orbit-dot {
+  animation: orbit 20s linear infinite;
+}
+
+.orbit-dot-slow {
+  animation: orbit 30s linear infinite reverse;
+}
+
+/* ========================================
+   LINE DRAW ANIMATION
+   ======================================== */
+@keyframes drawLine {
+  0% { stroke-dashoffset: 1000; }
+  100% { stroke-dashoffset: 0; }
+}
+
+.animate-draw-line {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: drawLine 3s ease-out forwards;
+}
+
+/* ========================================
+   PREMIUM GRADIENT BUTTON
+   ======================================== */
+.btn-premium {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.875rem 2rem;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  color: #fff;
+  background: linear-gradient(135deg, #0d9488, #0f766e);
+  border-radius: 12px;
+  border: 1px solid rgba(13, 148, 136, 0.5);
+  cursor: pointer;
+  overflow: hidden;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-premium::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(34,211,238,0.3), rgba(13,148,136,0.1), rgba(34,211,238,0.3));
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.btn-premium:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 12px 40px -8px rgba(13, 148, 136, 0.5), 0 0 0 1px rgba(13, 148, 136, 0.3);
+}
+
+.btn-premium:hover::after {
+  opacity: 1;
+}
+
+.btn-premium:active {
+  transform: translateY(-1px) scale(0.98);
+}
+
+/* ========================================
+   GLOW TEXT SHIMMER
+   ======================================== */
+@keyframes glowShimmer {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.3); }
+}
+
+.glow-shimmer {
+  animation: glowShimmer 3s ease-in-out infinite;
+}
+
+/* ========================================
+   WAVE DIVIDER
+   ======================================== */
+.wave-divider {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  line-height: 0;
+}
+
+.wave-divider svg {
+  position: relative;
+  display: block;
+  width: calc(100% + 1.3px);
+  height: 60px;
+}
+
+@media (min-width: 768px) {
+  .wave-divider svg {
+    height: 100px;
+  }
+}
+
+/* ========================================
+   MARQUEE MASK (fade edges)
+   ======================================== */
+.mask-marquee {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    black 8%,
+    black 92%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    black 8%,
+    black 92%,
+    transparent 100%
+  );
+}
+
+/* ========================================
+   HERO PREMIUM UTILITIES
+   ======================================== */
+.hero-blur-in {
+  animation: blurIn 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
+@keyframes blurIn {
+  0% {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+/* ========================================
+   RESPONSIVE UTILITIES
+   ======================================== */
+@media (max-width: 768px) {
+  .glass-card:hover {
+    transform: translateY(-2px) scale(1);
+  }
+  .btn-primary:hover,
+  .btn-secondary:hover {
+    transform: none;
+  }
+  .btn-premium:hover {
+    transform: translateY(-2px) scale(1);
+  }
+  .premium-lift:hover {
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .btn-primary,
+  .btn-secondary,
+  .btn-premium {
+    padding: 0.75rem 1.5rem;
+    font-size: 0.875rem;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .license-table th,
+  .license-table td {
+    padding: 0.625rem 0.75rem;
+    font-size: 0.75rem;
+  }
+}

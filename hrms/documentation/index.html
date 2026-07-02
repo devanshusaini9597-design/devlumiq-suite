@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DevLumiq HRMS - Documentation</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    line-height: 1.6;
+    color: #1f2937;
+    background: #f9fafb;
+  }
+  .container { max-width: 960px; margin: 0 auto; padding: 40px 20px; }
+  header {
+    background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+    color: white;
+    padding: 60px 20px;
+    text-align: center;
+    margin-bottom: 40px;
+    border-radius: 12px;
+    box-shadow: 0 10px 40px rgba(13, 148, 136, 0.2);
+  }
+  header h1 { font-size: 42px; margin-bottom: 10px; }
+  header p { font-size: 18px; opacity: 0.95; }
+  header .version { display: inline-block; background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 20px; margin-top: 15px; font-size: 14px; }
+  .toc {
+    background: white;
+    padding: 24px 32px;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+    margin-bottom: 30px;
+    border-left: 4px solid #0d9488;
+  }
+  .toc h2 { color: #0d9488; margin-bottom: 15px; font-size: 22px; }
+  .toc ol { padding-left: 24px; }
+  .toc li { margin: 6px 0; }
+  .toc a { color: #0d9488; text-decoration: none; font-weight: 500; }
+  .toc a:hover { text-decoration: underline; }
+  section {
+    background: white;
+    padding: 30px 40px;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+    margin-bottom: 24px;
+  }
+  section h2 {
+    color: #0d9488;
+    border-bottom: 2px solid #e5e7eb;
+    padding-bottom: 12px;
+    margin-bottom: 20px;
+    font-size: 26px;
+  }
+  section h3 { color: #374151; margin: 20px 0 10px; font-size: 18px; }
+  section p { margin: 10px 0; }
+  section ul, section ol { margin: 10px 0 10px 24px; }
+  section li { margin: 6px 0; }
+  code {
+    background: #f3f4f6;
+    color: #be185d;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-family: 'Consolas', 'Monaco', monospace;
+    font-size: 14px;
+  }
+  pre {
+    background: #1f2937;
+    color: #f9fafb;
+    padding: 16px 20px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 15px 0;
+    font-family: 'Consolas', 'Monaco', monospace;
+    font-size: 14px;
+  }
+  pre code { background: transparent; color: #f9fafb; padding: 0; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+  }
+  th, td {
+    padding: 12px 16px;
+    text-align: left;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  th { background: #f3f4f6; font-weight: 600; color: #0d9488; }
+  tr:hover { background: #f9fafb; }
+  .note {
+    background: #fef3c7;
+    border-left: 4px solid #f59e0b;
+    padding: 14px 18px;
+    border-radius: 6px;
+    margin: 15px 0;
+    color: #78350f;
+  }
+  .tip {
+    background: #d1fae5;
+    border-left: 4px solid #10b981;
+    padding: 14px 18px;
+    border-radius: 6px;
+    margin: 15px 0;
+    color: #064e3b;
+  }
+  .warning {
+    background: #fee2e2;
+    border-left: 4px solid #ef4444;
+    padding: 14px 18px;
+    border-radius: 6px;
+    margin: 15px 0;
+    color: #7f1d1d;
+  }
+  footer {
+    text-align: center;
+    padding: 40px 20px;
+    color: #6b7280;
+    font-size: 14px;
+  }
+  footer a { color: #0d9488; }
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+    margin: 20px 0;
+  }
+  .feature-card {
+    background: #f9fafb;
+    padding: 16px;
+    border-radius: 8px;
+    border-left: 3px solid #0d9488;
+  }
+  .feature-card strong { color: #0d9488; display: block; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>DevLumiq HRMS</h1>
+    <p>Human Resource Management System</p>
+    <span class="version">Version 1.0.0 | Documentation</span>
+  </header>
+
+  <div class="toc">
+    <h2>Table of Contents</h2>
+    <ol>
+      <li><a href="#introduction">Introduction</a></li>
+      <li><a href="#requirements">Requirements</a></li>
+      <li><a href="#installation">Installation</a></li>
+      <li><a href="#project-structure">Project Structure</a></li>
+      <li><a href="#customization">Customization</a></li>
+      <li><a href="#database">Database Setup</a></li>
+      <li><a href="#features">Features Overview</a></li>
+      <li><a href="#roles">Role-Based Access</a></li>
+      <li><a href="#deployment">Deployment</a></li>
+      <li><a href="#credits">Credits & Licenses</a></li>
+      <li><a href="#troubleshooting">Troubleshooting</a></li>
+    </ol>
+  </div>
+
+  <section id="introduction">
+    <h2>1. Introduction</h2>
+    <p><strong>DevLumiq HRMS</strong> is a full-featured Human Resource Management System built for modern teams. Core functionality is complete; production hardening (email service, rate limiting, caching layer) can be added as needed.</p>
+
+    <div class="note">
+      <strong>Note:</strong> This application uses Prisma ORM with PostgreSQL. All data is real and persisted. Neon, Supabase, or self-hosted PostgreSQL are supported.
+    </div>
+
+    <h3>Built With</h3>
+    <div class="features-grid">
+      <div class="feature-card"><strong>Next.js 15</strong>React framework with App Router</div>
+      <div class="feature-card"><strong>React 19</strong>Modern UI library</div>
+      <div class="feature-card"><strong>TypeScript</strong>Type-safe code</div>
+      <div class="feature-card"><strong>Tailwind CSS</strong>Utility-first styling</div>
+      <div class="feature-card"><strong>Prisma ORM</strong>PostgreSQL database management</div>
+      <div class="feature-card"><strong>Framer Motion</strong>Smooth animations</div>
+      <div class="feature-card"><strong>Lucide Icons</strong>Beautiful icon set</div>
+      <div class="feature-card"><strong>Chart.js</strong>Data visualization</div>
+    </div>
+  </section>
+
+  <section id="requirements">
+    <h2>2. Requirements</h2>
+    <ul>
+      <li><strong>Node.js</strong> 18.17 or higher</li>
+      <li><strong>npm</strong> (bundled with Node.js) or <strong>yarn</strong> / <strong>pnpm</strong></li>
+      <li><strong>Code Editor</strong> - VS Code recommended</li>
+      <li><strong>Modern Browser</strong> - Chrome, Firefox, Safari, or Edge</li>
+    </ul>
+  </section>
+
+  <section id="installation">
+    <h2>3. Installation</h2>
+
+    <h3>Step 1: Extract the Archive</h3>
+    <p>Unzip the downloaded archive to a folder of your choice, e.g., <code>devlumiq-hrms</code>.</p>
+
+    <h3>Step 2: Open Terminal in Project Folder</h3>
+    <ul>
+      <li><strong>Windows:</strong> Right-click the folder &rarr; "Open in Terminal"</li>
+      <li><strong>Mac / Linux:</strong> Open Terminal and <code>cd</code> into the folder</li>
+    </ul>
+
+    <h3>Step 3: Install Dependencies</h3>
+<pre><code>npm install</code></pre>
+
+    <h3>Step 4: Generate Prisma Client</h3>
+<pre><code>npx prisma generate</code></pre>
+
+    <h3>Step 5: Push Database Schema</h3>
+<pre><code>npx prisma db push</code></pre>
+
+    <h3>Step 6: Seed Demo Data</h3>
+<pre><code>npm run db:seed</code></pre>
+
+    <h3>Step 7: Start Development Server</h3>
+<pre><code>npm run dev</code></pre>
+
+    <h3>Step 8: Open in Browser</h3>
+    <p>Visit: <code>http://localhost:3000</code></p>
+
+    <div class="tip">
+      <strong>Demo Login:</strong> On the login page, click any <strong>Demo Login</strong> role button (Super Admin, HR Admin, Employee, etc.) to sign in instantly. The email/password form is for real registered users only.
+    </div>
+
+    <h3>Build for Production</h3>
+<pre><code>npm run build
+npm start</code></pre>
+  </section>
+
+  <section id="project-structure">
+    <h2>4. Project Structure</h2>
+    <table>
+      <thead>
+        <tr><th>Path</th><th>Purpose</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>src/app/</code></td><td>Next.js pages (App Router)</td></tr>
+        <tr><td><code>src/app/api/hrms/</code></td><td>REST API routes</td></tr>
+        <tr><td><code>src/app/hrms/</code></td><td>HRMS application pages</td></tr>
+        <tr><td><code>src/app/login/</code></td><td>Authentication pages</td></tr>
+        <tr><td><code>src/components/hrms/</code></td><td>HRMS shared UI components</td></tr>
+        <tr><td><code>src/components/ui/</code></td><td>Base UI primitives</td></tr>
+        <tr><td><code>src/lib/</code></td><td>Utilities, permissions, API client</td></tr>
+        <tr><td><code>src/data/</code></td><td>Mock and seed data</td></tr>
+        <tr><td><code>src/hooks/</code></td><td>Custom React hooks</td></tr>
+        <tr><td><code>prisma/</code></td><td>Database schema and seed scripts</td></tr>
+        <tr><td><code>public/</code></td><td>Static assets</td></tr>
+        <tr><td><code>tailwind.config.ts</code></td><td>Tailwind theme configuration</td></tr>
+        <tr><td><code>next.config.js</code></td><td>Next.js configuration</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="customization">
+    <h2>5. Customization</h2>
+
+    <h3>Brand Colors</h3>
+    <p>Edit <code>tailwind.config.ts</code> &rarr; <code>theme.extend.colors.brand</code>:</p>
+<pre><code>brand: {
+  50:  '#f0fdfa',
+  500: '#14b8a6',
+  600: '#0d9488',
+  700: '#0f766e',
+  900: '#134e4a',
+}</code></pre>
+
+    <h3>Logo</h3>
+    <p>Replace <code>public/devlumiq-hrms-icon.png</code> with your own logo. Recommended size: 512&times;512 PNG.</p>
+    <p>For the inline logo component, edit <code>src/components/Logo.tsx</code>.</p>
+
+    <h3>Site Metadata (SEO)</h3>
+    <p>Edit <code>src/app/layout.tsx</code> &rarr; <code>metadata</code> object:</p>
+    <ul>
+      <li><code>title.default</code> - Site title</li>
+      <li><code>description</code> - SEO description</li>
+      <li><code>openGraph</code> - Social sharing</li>
+      <li><code>metadataBase</code> - Your production URL</li>
+    </ul>
+
+    <h3>Favicon</h3>
+    <p>Replace <code>public/devlumiq-hrms-icon.png</code> and <code>public/og-image.svg</code>.</p>
+  </section>
+
+  <section id="database">
+    <h2>6. Database Setup</h2>
+    <p>The project uses Prisma ORM with PostgreSQL.</p>
+
+    <h3>Database Configuration</h3>
+    <p>The schema is already configured for PostgreSQL in <code>prisma/schema.prisma</code>:</p>
+<pre><code>datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}</code></pre>
+
+    <p>Then update your <code>.env</code> file:</p>
+<pre><code>DATABASE_URL="postgresql://user:password@localhost:5432/hrms_db"</code></pre>
+
+    <h3>Regenerate Client</h3>
+<pre><code>npx prisma generate
+npx prisma db push
+npm run db:seed</code></pre>
+  </section>
+
+  <section id="features">
+    <h2>7. Features Overview</h2>
+    <div class="features-grid">
+      <div class="feature-card"><strong>Dashboard</strong>Role-based analytics and activity feed</div>
+      <div class="feature-card"><strong>Employees</strong>Directory, profiles, org chart</div>
+      <div class="feature-card"><strong>Attendance</strong>Check-in, records, reports</div>
+      <div class="feature-card"><strong>Timesheets</strong>Weekly logging and approvals</div>
+      <div class="feature-card"><strong>Leave</strong>Requests, balances, types</div>
+      <div class="feature-card"><strong>Payroll</strong>Runs, structures, reports</div>
+      <div class="feature-card"><strong>Payslips</strong>View and download</div>
+      <div class="feature-card"><strong>Tax</strong>Declarations and submissions</div>
+      <div class="feature-card"><strong>Performance</strong>Reviews, goals, 360 feedback</div>
+      <div class="feature-card"><strong>Recruitment</strong>Requisitions, candidates, interviews</div>
+      <div class="feature-card"><strong>Onboarding</strong>Tasks and checklists</div>
+      <div class="feature-card"><strong>Offboarding</strong>Exit workflows</div>
+      <div class="feature-card"><strong>Training</strong>Programs and enrollments</div>
+      <div class="feature-card"><strong>Assets</strong>Assignment and tracking</div>
+      <div class="feature-card"><strong>Documents</strong>Templates with status tracking (prepare, send, mark as signed)</div>
+      <div class="feature-card"><strong>Benefits</strong>Plans and enrollments</div>
+      <div class="feature-card"><strong>Expenses</strong>Claims and reimbursements</div>
+      <div class="feature-card"><strong>Surveys</strong>Pulse checks and analytics</div>
+      <div class="feature-card"><strong>Calendar</strong>Company events and holidays</div>
+      <div class="feature-card"><strong>Help Desk</strong>Tickets and support</div>
+      <div class="feature-card"><strong>Internal Jobs</strong>Career portal</div>
+      <div class="feature-card"><strong>Compensation</strong>Reviews and adjustments</div>
+      <div class="feature-card"><strong>Announcements</strong>Company-wide broadcasts</div>
+      <div class="feature-card"><strong>Audit Logs</strong>Activity tracking</div>
+      <div class="feature-card"><strong>Responsive</strong>Mobile, tablet, desktop</div>
+      <div class="feature-card"><strong>Languages</strong>English (i18n infrastructure ready for 10 languages)</div>
+    </div>
+  </section>
+
+  <section id="roles">
+    <h2>8. Role-Based Access</h2>
+    <p>Six built-in roles with granular permissions:</p>
+    <table>
+      <thead>
+        <tr><th>Role</th><th>Scope</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Super Admin</strong></td><td>Full system access</td></tr>
+        <tr><td><strong>HR Admin</strong></td><td>HR operations, settings, users</td></tr>
+        <tr><td><strong>HR Manager</strong></td><td>Employee management, approvals</td></tr>
+        <tr><td><strong>Payroll Admin</strong></td><td>Payroll, tax, compensation</td></tr>
+        <tr><td><strong>Manager</strong></td><td>Team view, approvals, reviews</td></tr>
+        <tr><td><strong>Employee</strong></td><td>Self-service, own records</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="deployment">
+    <h2>9. Deployment</h2>
+
+    <h3>Vercel</h3>
+<pre><code>npm install -g vercel
+vercel</code></pre>
+
+    <h3>Netlify</h3>
+    <ol>
+      <li>Push code to GitHub</li>
+      <li>Connect repo in Netlify dashboard</li>
+      <li>Build command: <code>npm run build</code></li>
+      <li>Publish directory: <code>.next</code></li>
+    </ol>
+
+    <h3>Self-Hosted (VPS)</h3>
+<pre><code>npm run build
+npm start
+# Use PM2 or similar for process management
+pm2 start npm --name "devlumiq-hrms" -- start</code></pre>
+
+    <h3>Docker</h3>
+    <p>Create a Dockerfile based on the official Next.js Docker example.</p>
+  </section>
+
+  <section id="credits">
+    <h2>10. Credits & Licenses</h2>
+    <ul>
+      <li><strong>Next.js</strong> - MIT License</li>
+      <li><strong>React</strong> - MIT License</li>
+      <li><strong>TypeScript</strong> - Apache-2.0 License</li>
+      <li><strong>Prisma</strong> - Apache-2.0 License</li>
+      <li><strong>Tailwind CSS</strong> - MIT License</li>
+      <li><strong>Framer Motion</strong> - MIT License</li>
+      <li><strong>Lucide Icons</strong> - ISC License</li>
+      <li><strong>Chart.js</strong> - MIT License</li>
+      <li><strong>TanStack Table</strong> - MIT License</li>
+      <li><strong>date-fns</strong> - MIT License</li>
+      <li><strong>Fonts</strong>: Plus Jakarta Sans, JetBrains Mono (Google Fonts - OFL)</li>
+    </ul>
+    <p>See <code>package.json</code> for the complete list of dependencies.</p>
+  </section>
+
+  <section id="troubleshooting">
+    <h2>11. Troubleshooting</h2>
+
+    <h3>Installation Errors</h3>
+<pre><code># Delete node_modules and try again
+rm -rf node_modules package-lock.json
+npm install</code></pre>
+
+    <h3>Port 3000 Already in Use</h3>
+<pre><code>npm run dev -- -p 3001</code></pre>
+
+    <h3>Build Errors</h3>
+    <ul>
+      <li>Ensure Node.js version 18.17+ (<code>node -v</code>)</li>
+      <li>Check TypeScript errors: <code>npx tsc --noEmit</code></li>
+      <li>Clear Next.js cache: <code>rm -rf .next</code></li>
+    </ul>
+
+    <h3>Prisma Errors</h3>
+    <ul>
+      <li>Regenerate client: <code>npx prisma generate</code></li>
+      <li>Reset database: <code>npx prisma db push --force-reset</code> then re-seed</li>
+    </ul>
+
+    <h3>Styles Not Loading</h3>
+    <ul>
+      <li>Restart dev server</li>
+      <li>Check <code>tailwind.config.ts</code> content paths</li>
+    </ul>
+
+    <div class="warning">
+      <strong>Still having issues?</strong> Check your Node.js version and ensure all dependencies installed successfully.
+    </div>
+  </section>
+
+  <footer>
+    <p><strong>DevLumiq HRMS v1.0.0</strong></p>
+    <p>&copy; 2026 Devanshu Saini. All rights reserved.</p>
+  </footer>
+</div>
+</body>
+</html>

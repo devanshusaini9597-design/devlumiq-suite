@@ -1,0 +1,19 @@
+// ── SSO Cross-App Tokens ──────────────────────────────────────────────────────
+// Add this model to the ATS schema.prisma (after the existing models)
+// Enables one-click launch from ATS dashboard into HRMS without re-login.
+
+model SsoToken {
+  id        String    @id @default(cuid())
+  token     String    @unique
+  userId    String
+  email     String
+  targetApp String    // 'hrms' | 'ats'
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([userId])
+}

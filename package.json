@@ -1,0 +1,33 @@
+{
+  "name": "workflow-suite",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "build": "next build",
+    "vercel-build": "next build",
+    "start": "next start",
+    "db:push": "prisma db push",
+    "db:generate": "prisma generate",
+    "postinstall": "prisma generate",
+    "setup": "node setup.js"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.0.0",
+    "framer-motion": "^11.11.17",
+    "isomorphic-dompurify": "^2.16.0",
+    "lucide-react": "^0.562.0",
+    "next": "15.1.11",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.1",
+    "@types/react": "^19.0.1",
+    "@types/react-dom": "^19.0.1",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.16",
+    "typescript": "^5.7.2",
+    "prisma": "^6.0.0"
+  }
+}
