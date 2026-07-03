@@ -30,7 +30,7 @@ type ApiKeyRecord = {
   keyHash?: string | null;
   isActive: boolean;
   expiresAt: Date | null;
-  permissions: string[];
+  permissions: string[] | null;
   user: {
     id: string;
     name: string;
