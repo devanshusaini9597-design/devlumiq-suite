@@ -30,7 +30,7 @@ type ApiKeyRecord = {
   keyHash?: string | null;
   isActive: boolean;
   expiresAt: Date | null;
-  permissions: string[] | null;
+  permissions: unknown; // Prisma JsonValue - can be string[], null, string, etc.
   user: {
     id: string;
     name: string;

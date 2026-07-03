@@ -34,24 +34,24 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'hrmsOrgId and atsOrgId are required.' }, { status: 400 });
     }
 
-    // Verify the HRMS org exists
-    const org = await prisma.organization.findUnique({
+    // Verify the HRMS company exists
+    const company = await prisma.company.findUnique({
       where: { id: hrmsOrgId },
       select: { id: true, name: true, atsOrgId: true },
     });
 
-    if (!org) {
-      return NextResponse.json({ error: `HRMS organization ${hrmsOrgId} not found.` }, { status: 404 });
+    if (!company) {
+      return NextResponse.json({ error: `HRMS company ${hrmsOrgId} not found.` }, { status: 404 });
     }
 
-    if (org.atsOrgId && org.atsOrgId !== atsOrgId) {
+    if (company.atsOrgId && company.atsOrgId !== atsOrgId) {
       return NextResponse.json({
-        error: `Organization is already linked to a different ATS org (${org.atsOrgId}).`,
+        error: `Company is already linked to a different ATS org (${company.atsOrgId}).`,
       }, { status: 409 });
     }
 
     // Set the atsOrgId link
-    const updated = await prisma.organization.update({
+    const updated = await prisma.company.update({
       where: { id: hrmsOrgId },
       data: { atsOrgId },
       select: { id: true, name: true, atsOrgId: true },
