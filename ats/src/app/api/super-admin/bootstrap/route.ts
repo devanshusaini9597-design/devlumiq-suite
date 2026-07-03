@@ -81,7 +81,7 @@ export async function POST(request: NextRequest) {
         name,
         password: passwordHash,
         role: 'SUPER_ADMIN',
-        emailVerified: new Date(), // pre-verified
+        isEmailVerified: true, // pre-verified
       },
       select: { id: true, email: true, name: true, role: true, createdAt: true },
     });
