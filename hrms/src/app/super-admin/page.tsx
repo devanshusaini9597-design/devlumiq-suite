@@ -497,6 +497,12 @@ export default function HrmsSuperAdminPage() {
                 onClick={() => { setLinkPanelTenant(null); setLinkAtsOrgId(''); }}
                 className="px-4 py-2.5 text-sm text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"
               >
-                {t('superAdmin.linkAtsOrgCancel')}    </div>
+                {t('superAdmin.linkAtsOrgCancel')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
