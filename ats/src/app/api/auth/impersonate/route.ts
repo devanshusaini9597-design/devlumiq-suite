@@ -75,7 +75,7 @@ export async function GET(request: NextRequest) {
     tokenVersion: tv,
   });
 
-  await createUserSession(u.id, 'impersonation').catch(() => {});
+  await createUserSession(u.id, tv, null, 'impersonation').catch(() => {});
 
   await prisma.userActivityLog.create({
     data: {
