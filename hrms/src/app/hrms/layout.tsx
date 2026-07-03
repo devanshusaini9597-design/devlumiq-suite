@@ -18,7 +18,7 @@ import {
   BarChart3, FolderOpen, Sparkles, ChevronDown, Command, Inbox,
   CheckCircle2, AlertTriangle, Info, LayoutDashboard, Network, MessageCircle, RefreshCw,
   User, ClipboardList, Lock, Megaphone, Receipt, Headphones, BarChart2, TrendingUp, Star, KeyRound,
-  Crown, Loader2, ExternalLink,
+  Crown, Loader2, ExternalLink, CreditCard,
 } from 'lucide-react';
 import Logo from '@/components/Logo';
 import LocaleSwitcher from '@/components/LocaleSwitcher';
