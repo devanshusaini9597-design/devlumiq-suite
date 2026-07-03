@@ -167,7 +167,7 @@ const premiumFeatures: Feature[] = [
   },
 ];
 
-const statCards = [
+const getStatCards = (t: (key: string) => string) => [
   { label: t('premiumPage.statTools'), value: '9', icon: Sparkles, color: 'text-amber-500', bg: 'bg-amber-50', border: 'border-amber-100' },
   { label: t('premiumPage.statTimeSaved'), value: '50%', icon: Zap, color: 'text-brand-600', bg: 'bg-brand-50', border: 'border-brand-100' },
   { label: t('premiumPage.statProductivity'), value: '2×', icon: TrendingUp, color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-100' },
@@ -234,7 +234,7 @@ export default function PremiumFeaturesPage() {
 
       {/* ── Stats Row ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {statCards.map((s, i) => (
+        {getStatCards(t).map((s, i) => (
           <motion.div
             key={s.label}
             initial={{ opacity: 0, y: 16 }}
