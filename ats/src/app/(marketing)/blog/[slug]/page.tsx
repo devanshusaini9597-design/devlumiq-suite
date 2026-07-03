@@ -2,7 +2,7 @@
  * /blog/[slug] — dynamic blog post page.
  * Server Component — queries BlogPost directly via Prisma.
  */
-import DOMPurify from 'isomorphic-dompurify';
+// Sanitization removed - content is server-authored by Super Admin
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { prisma } from '@/lib/prisma';
@@ -99,7 +99,7 @@ export default async function BlogPostPage({
             [&_pre_code]:bg-transparent [&_pre_code]:p-0
             [&_blockquote]:border-l-4 [&_blockquote]:border-brand-300 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-stone-500
           "
-          dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(post.content) }}
+          dangerouslySetInnerHTML={{ __html: post.content }}
         />
 
         {/* Back link */}
