@@ -79,8 +79,8 @@ export const POST = withSuperAdmin(async (req: NextRequest, ctx: Ctx, session) =
   // Upsert — create if not exists, update if exists
   const row = await prisma.tenantModule.upsert({
     where: { companyId_module: { companyId: id, module } },
-    update: { enabled, updatedBy: session.userId },
-    create: { companyId: id, module, enabled, updatedBy: session.userId },
+    update: { enabled, updatedBy: session.id },
+    create: { companyId: id, module, enabled, updatedBy: session.id },
     select: { module: true, enabled: true, updatedAt: true },
   });
 
