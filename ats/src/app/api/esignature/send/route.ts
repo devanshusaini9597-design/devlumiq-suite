@@ -186,9 +186,10 @@ async function getDocuSignAccessToken(): Promise<string> {
 
   // Try to load a stored OAuth token from the database first
   // (set by the /api/auth/docusign/callback flow when a user connects their account)
-  const storedAuth = await prisma.integrationAuth.findFirst({
+  const storedAuth = await prisma.integration.findFirst({
     where: {
       provider: 'DOCUSIGN',
+      isActive: true,
       expiresAt: { gt: new Date(Date.now() + 5 * 60 * 1000) },
     },
     orderBy: { createdAt: 'desc' },
