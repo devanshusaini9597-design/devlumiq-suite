@@ -3983,7 +3983,7 @@ const ar: Record<string, string> = {
   'dashboard.daysAgo': 'منذ {days} أيام',
   'dashboard.weeksAgo': 'منذ {weeks} أسابيع',
   'dashboard.monthsAgo': 'منذ {months} أشهر',
-  'dashboard.currentCompany': 'الشركة الحالية'
+  'dashboard.currentCompany': 'الشركة الحالية',
 
   // ── Keys added v9 (EN fallback) ──────────────────────────────────
     'about.ctaSubtitle': "We're always looking for talented people. Check out our open roles.",
