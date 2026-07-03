@@ -3185,7 +3185,6 @@ const en: Record<string, string> = {
   'expenses.toast.actionReject': 'Expense rejected',
   'expenses.toast.actionPay': 'Expense paid',
   'expenses.toast.actionFailed': 'Action failed',
-};
 
   // ── Page-level i18n keys (added v7) ──────────────────────────────────────
   'docTemplates.eyebrow': 'HR',
@@ -3320,6 +3319,7 @@ const en: Record<string, string> = {
   'analytics.eyebrow': 'Insights',
   'analytics.title': 'HR Analytics',
   'analytics.description': 'Organization-wide workforce, attrition and hiring insights from live HRMS data.',
+};
 
 const ar: Record<string, string> = {
   'nav.home': 'الرئيسية',
@@ -35120,7 +35120,6 @@ const mk: Record<string, string> = {
   'expenses.toast.actionReject': 'Трошокот е одбиен',
   'expenses.toast.actionPay': 'Трошокот е платен',
   'expenses.toast.actionFailed': 'Дејството не успеа',
-};
 
   // ── Page-level i18n keys (added v7) ──────────────────────────────────────
   'docTemplates.eyebrow': 'ЧР',
@@ -35255,6 +35254,7 @@ const mk: Record<string, string> = {
   'analytics.eyebrow': 'Увиди',
   'analytics.title': 'ЧР аналитика',
   'analytics.description': 'Увиди за работна сила, напуштање и вработување на ниво на организација од живи HRMS податоци.',
+};
 
 export const translations: Record<Locale, Record<string, string>> = {
   en,

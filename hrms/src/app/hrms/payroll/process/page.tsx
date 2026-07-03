@@ -1,5 +1,5 @@
-import DOMPurify from 'isomorphic-dompurify';
 'use client';
+import DOMPurify from 'isomorphic-dompurify';
 
 /**
  * Run Payroll — multi-step payroll processing workflow.

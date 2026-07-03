@@ -5987,7 +5987,7 @@ const es: Record<string, string> = {
   'dashboard.daysAgo': 'Hace {days}d',
   'dashboard.weeksAgo': 'Hace {weeks}sem',
   'dashboard.monthsAgo': 'Hace {months}m',
-  'dashboard.currentCompany': 'Empresa actual'
+  'dashboard.currentCompany': 'Empresa actual',
 
   // ── Keys added v9 (EN fallback) ──────────────────────────────────
     'about.ctaSubtitle': "We're always looking for talented people. Check out our open roles.",
@@ -7991,7 +7991,7 @@ const fr: Record<string, string> = {
   'dashboard.daysAgo': 'Il y a {days}j',
   'dashboard.weeksAgo': 'Il y a {weeks}sem',
   'dashboard.monthsAgo': 'Il y a {months}mois',
-  'dashboard.currentCompany': 'Entreprise actuelle'
+  'dashboard.currentCompany': 'Entreprise actuelle',
 
   // ── Keys added v9 (EN fallback) ──────────────────────────────────
     'about.ctaSubtitle': "We're always looking for talented people. Check out our open roles.",
@@ -9995,7 +9995,7 @@ const de: Record<string, string> = {
   'dashboard.daysAgo': 'vor {days}T',
   'dashboard.weeksAgo': 'vor {weeks}W',
   'dashboard.monthsAgo': 'vor {months}M',
-  'dashboard.currentCompany': 'Aktuelles Unternehmen'
+  'dashboard.currentCompany': 'Aktuelles Unternehmen',
 
   // ── Keys added v9 (EN fallback) ──────────────────────────────────
     'about.ctaSubtitle': "We're always looking for talented people. Check out our open roles.",
@@ -11999,7 +11999,7 @@ const pt: Record<string, string> = {
   'dashboard.daysAgo': 'Há {days}d',
   'dashboard.weeksAgo': 'Há {weeks}sem',
   'dashboard.monthsAgo': 'Há {months}m',
-  'dashboard.currentCompany': 'Empresa atual'
+  'dashboard.currentCompany': 'Empresa atual',
 
   // ── Keys added v9 (EN fallback) ──────────────────────────────────
     'about.ctaSubtitle': "We're always looking for talented people. Check out our open roles.",
@@ -14003,7 +14003,7 @@ const hi: Record<string, string> = {
   'dashboard.daysAgo': '{days}दिन पहले',
   'dashboard.weeksAgo': '{weeks}सप्ताह पहले',
   'dashboard.monthsAgo': '{months}माह पहले',
-  'dashboard.currentCompany': 'वर्तमान कंपनी'
+  'dashboard.currentCompany': 'वर्तमान कंपनी',
 
   // ── Keys added v9 (EN fallback) ──────────────────────────────────
     'about.ctaSubtitle': "We're always looking for talented people. Check out our open roles.",
@@ -16007,7 +16007,7 @@ const zh: Record<string, string> = {
   'dashboard.daysAgo': '{days}天前',
   'dashboard.weeksAgo': '{weeks}周前',
   'dashboard.monthsAgo': '{months}个月前',
-  'dashboard.currentCompany': '当前公司'
+  'dashboard.currentCompany': '当前公司',
 
   // ── Keys added v9 (EN fallback) ──────────────────────────────────
     'about.ctaSubtitle': "We're always looking for talented people. Check out our open roles.",
@@ -18011,7 +18011,7 @@ const ja: Record<string, string> = {
   'dashboard.daysAgo': '{days}d ago',
   'dashboard.weeksAgo': '{weeks}w ago',
   'dashboard.monthsAgo': '{months}mo ago',
-  'dashboard.currentCompany': 'Current Company'
+  'dashboard.currentCompany': 'Current Company',
 
   // ── Keys added v9 (EN fallback) ──────────────────────────────────
     'about.ctaSubtitle': "We're always looking for talented people. Check out our open roles.",
@@ -20015,7 +20015,7 @@ const ru: Record<string, string> = {
   'dashboard.daysAgo': '{days} д. назад',
   'dashboard.weeksAgo': '{weeks} нед. назад',
   'dashboard.monthsAgo': '{months} мес. назад',
-  'dashboard.currentCompany': 'Текущая компания'
+  'dashboard.currentCompany': 'Текущая компания',
 
   // ── Keys added v9 (EN fallback) ──────────────────────────────────
     'about.ctaSubtitle': "We're always looking for talented people. Check out our open roles.",
