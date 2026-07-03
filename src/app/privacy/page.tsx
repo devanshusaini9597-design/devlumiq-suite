@@ -69,7 +69,7 @@ export default function PrivacyPage() {
             <div>
               <h2 className="text-lg font-bold text-white mb-3">1. Information We Collect</h2>
               <p className="text-sm text-white/50 leading-relaxed">
-                When you purchase a Workflow.mk license or contact us, we collect your email address,
+                When you purchase a DevLumiq Suite license or contact us, we collect your email address,
                 name, and billing information. For demo accounts, we store email and a hashed password.
                 We do not collect or store candidate or employee data from your deployed instances —
                 that data lives entirely in your own PostgreSQL database.

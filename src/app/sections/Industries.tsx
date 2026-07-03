@@ -109,7 +109,7 @@ export default function IndustriesSection() {
           </h2>
           <p className="max-w-2xl mx-auto text-base sm:text-lg text-white/60 px-2">
             Whether you are a fast-growing startup, a hospital, or a staffing firm —
-            Workflow.mk adapts to your hiring and people operations.
+            DevLumiq Suite adapts to your hiring and people operations.
           </p>
         </motion.div>
 

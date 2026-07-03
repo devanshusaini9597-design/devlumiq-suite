@@ -40,7 +40,7 @@ const openings: { title: string; team: string; location: string; type: string; s
     type: "Volunteer / Paid Bounty",
     salary: "Bounty-based",
     description:
-      "Contribute to the Workflow.mk codebase. We periodically post paid bounties for bug fixes, feature implementations, and documentation improvements.",
+      "Contribute to the DevLumiq Suite codebase. We periodically post paid bounties for bug fixes, feature implementations, and documentation improvements.",
     requirements: [
       "Solid TypeScript and React knowledge",
       "Familiarity with Next.js App Router",
@@ -60,7 +60,7 @@ const perks = [
   { icon: Globe, title: "Remote Forever", desc: "Contribute from anywhere with reliable internet." },
   { icon: Heart, title: "Open Source", desc: "Work on a public codebase. Build your portfolio with verifiable contributions." },
   { icon: Laptop, title: "Skill Growth", desc: "Deep exposure to Next.js 15, Prisma, PostgreSQL, and multi-tenant architecture." },
-  { icon: Users, title: "Community", desc: "Join discussions with other developers building on Workflow.mk." },
+  { icon: Users, title: "Community", desc: "Join discussions with other developers building on DevLumiq Suite." },
   { icon: Clock, title: "Flexible Commitment", desc: "Contribute at your own pace. No mandatory schedules." },
 ];
 
@@ -171,7 +171,7 @@ export default function CareersPage() {
             className="text-center mb-12"
           >
             <h2 className="text-2xl sm:text-3xl font-extrabold text-white mb-3">
-              Contribute to <span className="gradient-text">Workflow.mk</span>
+              Contribute to <span className="gradient-text">DevLumiq Suite</span>
             </h2>
             <p className="text-base text-white/60 max-w-xl mx-auto">
               No full-time openings right now. We post paid bounties and welcome open source contributions.

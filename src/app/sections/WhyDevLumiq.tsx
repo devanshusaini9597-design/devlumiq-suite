@@ -23,7 +23,7 @@ export default function WhyDevLumiq() {
         >
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white mb-5">
             Why{' '}
-            <span className="gradient-text">Workflow.mk?</span>
+            <span className="gradient-text">DevLumiq Suite?</span>
           </h2>
           <p className="max-w-xl mx-auto text-base sm:text-lg text-white/60 px-2">
             Built by developers, for developers. No shortcuts, no mock data.

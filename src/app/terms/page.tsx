@@ -69,7 +69,7 @@ export default function TermsPage() {
             <div>
               <h2 className="text-lg font-bold text-white mb-3">1. License Grant</h2>
               <p className="text-sm text-white/50 leading-relaxed">
-                Upon purchase, Workflow.mk grants you a non-exclusive, non-transferable license to use
+                Upon purchase, DevLumiq Suite grants you a non-exclusive, non-transferable license to use
                 the source code according to the tier purchased (Regular or Extended). The source code
                 is provided "as is" for modification and deployment within the terms of your license.
               </p>
@@ -116,7 +116,7 @@ export default function TermsPage() {
             <div>
               <h2 className="text-lg font-bold text-white mb-3">6. Limitation of Liability</h2>
               <p className="text-sm text-white/50 leading-relaxed">
-                Workflow.mk shall not be liable for any damages arising from the use or inability to use
+                DevLumiq Suite shall not be liable for any damages arising from the use or inability to use
                 the software, including but not limited to loss of data, business interruption, or
                 deployment failures. You assume full responsibility for testing and securing your own
                 deployment.

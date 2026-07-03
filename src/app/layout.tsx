@@ -5,7 +5,7 @@ import AbstractBackground from "./components/AbstractBackground";
 import { LandingLocaleProvider } from "@/components/providers/LandingLocaleProvider";
 
 export const metadata: Metadata = {
-  title: "Workflow.mk — Complete HR & Recruitment Suite",
+  title: "DevLumiq Suite — Complete HR & Recruitment Suite",
   description:
     "The all-in-one HR management and applicant tracking platform. Hire smarter, manage better — ATS + HRMS in a single, beautiful product.",
   keywords: [
@@ -18,18 +18,18 @@ export const metadata: Metadata = {
     "Next.js HR",
     "SaaS template",
   ],
-  authors: [{ name: "Workflow.mk" }],
+  authors: [{ name: "DevLumiq Suite" }],
   openGraph: {
-    title: "Workflow.mk — Complete HR & Recruitment Suite",
+    title: "DevLumiq Suite — Complete HR & Recruitment Suite",
     description:
       "Hire smarter, manage better. Full-stack ATS + HRMS built with Next.js 15, React 19, Prisma & PostgreSQL.",
     type: "website",
     locale: "en_US",
-    siteName: "Workflow.mk",
+    siteName: "DevLumiq Suite",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Workflow.mk — Complete HR & Recruitment Suite",
+    title: "DevLumiq Suite — Complete HR & Recruitment Suite",
     description:
       "Hire smarter, manage better. Full-stack ATS + HRMS built with Next.js 15, React 19, Prisma & PostgreSQL.",
   },

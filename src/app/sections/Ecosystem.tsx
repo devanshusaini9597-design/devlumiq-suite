@@ -64,7 +64,7 @@ const resources = [
   {
     icon: LifeBuoy,
     title: "Community",
-    desc: "Real-time help from other developers using Workflow.mk. Share customizations, tips, and extensions with the community.",
+    desc: "Real-time help from other developers using DevLumiq Suite. Share customizations, tips, and extensions with the community.",
     link: "/contact",
     linkText: "Join discussion",
     color: "text-accent-teal",

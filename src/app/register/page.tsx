@@ -71,7 +71,7 @@ export default function RegisterPage() {
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-accent-cyan flex items-center justify-center shadow-glow">
                 <Layers className="w-5 h-5 text-white" />
               </div>
-              <span className="text-xl font-bold text-white tracking-tight">Workflow<span className="gradient-text">.mk</span></span>
+              <span className="text-xl font-bold text-white tracking-tight">DevLumiq<span className="gradient-text"> Suite</span></span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-black text-white leading-tight mb-4">
               One account.<br />

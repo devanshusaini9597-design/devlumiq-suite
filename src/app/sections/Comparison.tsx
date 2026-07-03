@@ -198,7 +198,7 @@ export default function ComparisonSection() {
                 <th className="text-center px-3 sm:px-5 py-3 sm:py-4 text-xs font-bold text-brand-300 uppercase tracking-wider bg-brand-500/5 whitespace-nowrap">
                   <span className="flex items-center justify-center gap-1.5">
                     <Layers className="w-3.5 h-3.5" />
-                    Workflow.mk Suite
+                    DevLumiq Suite Suite
                   </span>
                 </th>
                 <th className="text-center px-3 sm:px-5 py-3 sm:py-4 text-xs font-bold text-white/50 uppercase tracking-wider whitespace-nowrap">

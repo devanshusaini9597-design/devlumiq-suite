@@ -75,7 +75,7 @@ export default function AboutPage() {
           >
             <Sparkles className="w-4 h-4 text-accent-cyan" />
             <span className="text-xs font-semibold tracking-wide text-white/80 uppercase">
-              About Workflow.mk
+              About DevLumiq Suite
             </span>
           </motion.div>
 
@@ -98,7 +98,7 @@ export default function AboutPage() {
             custom={2}
             className="max-w-2xl mx-auto text-base sm:text-lg md:text-xl text-white/50 leading-relaxed"
           >
-            Workflow.mk started as a single question: why is every HR SaaS either a
+            DevLumiq Suite started as a single question: why is every HR SaaS either a
             black box or a half-baked tutorial project? We built the middle
             ground — a production-ready, fully source-included platform you can
             actually own, customize, and deploy.
@@ -130,7 +130,7 @@ export default function AboutPage() {
               <p className="text-base text-white/45 leading-relaxed mb-6">
                 We believe HR and recruitment software should not be a recurring
                 tax on your business. You should own the code, own the data, and
-                own the roadmap. Workflow.mk gives you a head start — not a handcuff.
+                own the roadmap. DevLumiq Suite gives you a head start — not a handcuff.
               </p>
               <ul className="space-y-3">
                 {[

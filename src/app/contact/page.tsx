@@ -154,7 +154,7 @@ export default function ContactPage() {
                   {[
                     "Difference between Regular and Extended license?",
                     "How do I upgrade from v1 to v2?",
-                    "Can I remove the Workflow.mk branding?",
+                    "Can I remove the DevLumiq Suite branding?",
                     "Do you offer installation support?",
                   ].map((q) => (
                     <li
