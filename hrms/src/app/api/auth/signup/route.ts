@@ -141,7 +141,7 @@ export async function POST(request: Request) {
       data: {
         companyName: companyName.trim(),
         legalName: companyName.trim(),
-        address: JSON.stringify({ street: '', city: '', state: '', country: '', zipCode: '' }),
+        address: JSON.stringify({ street: '', city: '', state: '', country: 'North Macedonia', zipCode: '' }),
         phone: '',
         email: normalizedEmail,
         website: '',
@@ -154,7 +154,7 @@ export async function POST(request: Request) {
         noticePeriod: 30,
         payrollDay: 1,
         payrollCycle: 'MONTHLY',
-        currency: 'INR',
+        currency: 'MKD',
         leaveYearStart: '01-01',
         updatedBy: 'system',
         companyId,

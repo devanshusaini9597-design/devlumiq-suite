@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Contact Us - Workflow.mk ATS | Get in Touch',
+  title: 'Contact Us - DevLumiq ATS | Get in Touch',
   description:
-    'Contact Workflow.mk ATS for sales, support, or inquiries. We respond within 24 hours.'
+    'Contact DevLumiq ATS for sales, support, or inquiries. We respond within 24 hours.'
 };
 
 export default function ContactLayout({

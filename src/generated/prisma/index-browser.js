@@ -115,9 +115,6 @@ Prisma.NullTypes = {
  */
 
 exports.Prisma.TransactionIsolationLevel = makeStrictEnum({
-  ReadUncommitted: 'ReadUncommitted',
-  ReadCommitted: 'ReadCommitted',
-  RepeatableRead: 'RepeatableRead',
   Serializable: 'Serializable'
 });
 
@@ -144,14 +141,39 @@ exports.Prisma.AdminSessionScalarFieldEnum = {
   createdAt: 'createdAt'
 };
 
+exports.Prisma.PlatformTenantScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  slug: 'slug',
+  atsOrgId: 'atsOrgId',
+  hrmsCompanyId: 'hrmsCompanyId',
+  isSuspended: 'isSuspended',
+  suspendedAt: 'suspendedAt',
+  atsPlan: 'atsPlan',
+  hrmsPlan: 'hrmsPlan',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.PlatformUserScalarFieldEnum = {
+  id: 'id',
+  email: 'email',
+  passwordHash: 'passwordHash',
+  name: 'name',
+  platformTenantId: 'platformTenantId',
+  atsUserId: 'atsUserId',
+  hrmsAuthUserId: 'hrmsAuthUserId',
+  role: 'role',
+  isActive: 'isActive',
+  tokenVersion: 'tokenVersion',
+  lastLoginAt: 'lastLoginAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
-};
-
-exports.Prisma.QueryMode = {
-  default: 'default',
-  insensitive: 'insensitive'
 };
 
 exports.Prisma.NullsOrder = {
@@ -162,7 +184,9 @@ exports.Prisma.NullsOrder = {
 
 exports.Prisma.ModelName = {
   BlogPost: 'BlogPost',
-  AdminSession: 'AdminSession'
+  AdminSession: 'AdminSession',
+  PlatformTenant: 'PlatformTenant',
+  PlatformUser: 'PlatformUser'
 };
 
 /**

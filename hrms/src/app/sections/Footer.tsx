@@ -48,7 +48,7 @@ export default function Footer() {
         </div>
 
         <div className="border-t border-white/5 pt-8 flex flex-col sm:flex-row justify-between items-center gap-3">
-          <p className="text-white/25 text-xs">© {new Date().getFullYear()} Workflow.mk HRMS. Built for modern people teams.</p>
+          <p className="text-white/25 text-xs">© {new Date().getFullYear()} DevLumiq HRMS. Built for modern people teams.</p>
           <div className="flex items-center gap-4">
             {['Privacy', 'Terms', 'Security'].map(l => (
               <span key={l} className="text-white/25 text-xs">{l}</span>

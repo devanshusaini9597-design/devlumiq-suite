@@ -519,7 +519,7 @@ export async function POST(request: Request) {
 
       const emailPayload = generateEmployeeInvitationEmail(
         `${body.firstName.trim()} ${body.lastName.trim()}`,
-        company?.name || "Workflow.mk HRMS",
+        company?.name || "DevLumiq HRMS",
         setPasswordUrl,
         tempPassword,
       );

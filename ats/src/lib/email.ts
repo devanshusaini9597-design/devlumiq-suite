@@ -190,7 +190,7 @@ export function generateInviteEmail(
   orgName: string,
   setupUrl: string
 ): { subject: string; html: string; text: string } {
-  const subject = `You've been invited to join ${orgName} on Workflow.mk ATS`;
+  const subject = `You've been invited to join ${orgName} on DevLumiq ATS`;
 
   const html = `
     <!DOCTYPE html>
@@ -215,11 +215,11 @@ export function generateInviteEmail(
       <div class="container">
         <div class="header">
           <h1>You're invited!</h1>
-          <p>Join your team on Workflow.mk ATS</p>
+          <p>Join your team on DevLumiq ATS</p>
         </div>
         <div class="content">
           <p>Hi <strong>${recipientName}</strong>,</p>
-          <p><strong>${inviterName}</strong> has invited you to join their organisation on Workflow.mk ATS:</p>
+          <p><strong>${inviterName}</strong> has invited you to join their organisation on DevLumiq ATS:</p>
           <div class="org-badge">${orgName}</div>
           <p>Click the button below to set up your account and choose your password:</p>
           <div style="text-align: center;">
@@ -230,15 +230,15 @@ export function generateInviteEmail(
           </div>
         </div>
         <div class="footer">
-          <p>This is an automated message from Workflow.mk ATS. Please do not reply.</p>
-          <p>&copy; ${new Date().getFullYear()} Workflow.mk ATS. All rights reserved.</p>
+          <p>This is an automated message from DevLumiq ATS. Please do not reply.</p>
+          <p>&copy; ${new Date().getFullYear()} DevLumiq ATS. All rights reserved.</p>
         </div>
       </div>
     </body>
     </html>
   `;
 
-  const text = `Hi ${recipientName},\n\n${inviterName} has invited you to join ${orgName} on Workflow.mk ATS.\n\nSet up your account: ${setupUrl}\n\nThis link expires in 7 days.`;
+  const text = `Hi ${recipientName},\n\n${inviterName} has invited you to join ${orgName} on DevLumiq ATS.\n\nSet up your account: ${setupUrl}\n\nThis link expires in 7 days.`;
 
   return { subject, html, text };
 }
@@ -248,7 +248,7 @@ export function generatePasswordResetEmail(
   recipientName: string,
   resetUrl: string
 ): { subject: string; html: string; text: string } {
-  const subject = 'Reset your Workflow.mk ATS password';
+  const subject = 'Reset your DevLumiq ATS password';
 
   const html = `
     <!DOCTYPE html>
@@ -277,7 +277,7 @@ export function generatePasswordResetEmail(
         </div>
         <div class="content">
           <p>Hi <strong>${recipientName}</strong>,</p>
-          <p>Someone (hopefully you) requested a password reset for your Workflow.mk ATS account. Click the button below to choose a new password:</p>
+          <p>Someone (hopefully you) requested a password reset for your DevLumiq ATS account. Click the button below to choose a new password:</p>
           <div style="text-align: center;">
             <a href="${resetUrl}" class="button">Reset My Password</a>
           </div>
@@ -289,15 +289,15 @@ export function generatePasswordResetEmail(
           </div>
         </div>
         <div class="footer">
-          <p>This is an automated message from Workflow.mk ATS. Please do not reply.</p>
-          <p>&copy; ${new Date().getFullYear()} Workflow.mk ATS. All rights reserved.</p>
+          <p>This is an automated message from DevLumiq ATS. Please do not reply.</p>
+          <p>&copy; ${new Date().getFullYear()} DevLumiq ATS. All rights reserved.</p>
         </div>
       </div>
     </body>
     </html>
   `;
 
-  const text = `Hi ${recipientName},\n\nReset your Workflow.mk ATS password:\n${resetUrl}\n\nThis link expires in 1 hour.\n\nIf you did not request this, ignore this email.`;
+  const text = `Hi ${recipientName},\n\nReset your DevLumiq ATS password:\n${resetUrl}\n\nThis link expires in 1 hour.\n\nIf you did not request this, ignore this email.`;
 
   return { subject, html, text };
 }
@@ -307,7 +307,7 @@ export function generateEmailVerificationEmail(
   recipientName: string,
   verifyUrl: string
 ): { subject: string; html: string; text: string } {
-  const subject = 'Verify your Workflow.mk ATS email address';
+  const subject = 'Verify your DevLumiq ATS email address';
 
   const html = `
     <!DOCTYPE html>
@@ -335,7 +335,7 @@ export function generateEmailVerificationEmail(
         </div>
         <div class="content">
           <p>Hi <strong>${recipientName}</strong>,</p>
-          <p>Thanks for signing up for Workflow.mk ATS! Please verify your email address to activate your account:</p>
+          <p>Thanks for signing up for DevLumiq ATS! Please verify your email address to activate your account:</p>
           <div style="text-align: center;">
             <a href="${verifyUrl}" class="button">Verify Email Address</a>
           </div>
@@ -344,15 +344,15 @@ export function generateEmailVerificationEmail(
           </div>
         </div>
         <div class="footer">
-          <p>This is an automated message from Workflow.mk ATS. Please do not reply.</p>
-          <p>&copy; ${new Date().getFullYear()} Workflow.mk ATS. All rights reserved.</p>
+          <p>This is an automated message from DevLumiq ATS. Please do not reply.</p>
+          <p>&copy; ${new Date().getFullYear()} DevLumiq ATS. All rights reserved.</p>
         </div>
       </div>
     </body>
     </html>
   `;
 
-  const text = `Hi ${recipientName},\n\nVerify your Workflow.mk ATS email address:\n${verifyUrl}\n\nThis link expires in 24 hours.`;
+  const text = `Hi ${recipientName},\n\nVerify your DevLumiq ATS email address:\n${verifyUrl}\n\nThis link expires in 24 hours.`;
 
   return { subject, html, text };
 }

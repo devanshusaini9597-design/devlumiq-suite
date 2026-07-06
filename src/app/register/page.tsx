@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Layers, Eye, EyeOff, CheckCircle, AlertCircle, Loader2, ArrowRight, Zap, Users, BarChart3, ExternalLink } from 'lucide-react';
+import { Layers, Eye, EyeOff, CheckCircle, AlertCircle, Loader2, ArrowRight, Zap, Users, BarChart3 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
@@ -16,11 +16,8 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<{
-    ats: { loginUrl: string } | null;
-    hrms: { loginUrl: string } | null;
     message: string;
-    partial: boolean;
-    warning?: string;
+    redirect?: string;
   } | null>(null);
 
   const handleSubmit = async () => {
@@ -45,7 +42,10 @@ export default function RegisterPage() {
       if (!res.ok) {
         setError(data.error || 'Registration failed.');
       } else {
-        setResult(data);
+        setResult({ message: data.message, redirect: data.redirect });
+        if (data.redirect) {
+          setTimeout(() => { window.location.href = data.redirect; }, 1500);
+        }
       }
     } catch {
       setError('Network error — please try again.');
@@ -113,33 +113,15 @@ export default function RegisterPage() {
                     <div className="flex items-start gap-3">
                       <CheckCircle className="w-6 h-6 text-emerald-400 flex-shrink-0 mt-0.5" />
                       <div>
-                        <p className="font-semibold text-white">{result.partial ? 'Partial setup complete' : 'Workspace created!'}</p>
-                        <p className="text-sm text-white/50 mt-0.5">{result.warning || result.message}</p>
+                        <p className="font-semibold text-white">Workspace created!</p>
+                        <p className="text-sm text-white/50 mt-0.5">{result.message}</p>
+                        <p className="text-xs text-brand-400 mt-2">Redirecting to your portal…</p>
                       </div>
                     </div>
-                    <div className="grid gap-3">
-                      {result.ats && (
-                        <a href={result.ats.loginUrl} target="_blank" rel="noopener noreferrer"
-                          className="flex items-center justify-between px-4 py-3 rounded-xl bg-brand-600/20 border border-brand-500/30 text-white hover:bg-brand-600/30 transition-colors group">
-                          <div>
-                            <p className="text-sm font-semibold">ATS Dashboard</p>
-                            <p className="text-xs text-white/50">Applicant Tracking System</p>
-                          </div>
-                          <ExternalLink className="w-4 h-4 text-brand-400 group-hover:translate-x-0.5 transition-transform" />
-                        </a>
-                      )}
-                      {result.hrms && (
-                        <a href={result.hrms.loginUrl} target="_blank" rel="noopener noreferrer"
-                          className="flex items-center justify-between px-4 py-3 rounded-xl bg-indigo-600/20 border border-indigo-500/30 text-white hover:bg-indigo-600/30 transition-colors group">
-                          <div>
-                            <p className="text-sm font-semibold">HRMS Dashboard</p>
-                            <p className="text-xs text-white/50">Human Resource Management</p>
-                          </div>
-                          <ExternalLink className="w-4 h-4 text-indigo-400 group-hover:translate-x-0.5 transition-transform" />
-                        </a>
-                      )}
-                    </div>
-                    <p className="text-xs text-white/30 text-center">Log in with <strong className="text-white/50">{form.email}</strong> and your chosen password.</p>
+                    <a href="/portal"
+                      className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-brand-600 text-white text-sm font-semibold hover:bg-brand-500 transition-colors">
+                      Go to Portal <ArrowRight className="w-4 h-4" />
+                    </a>
                   </motion.div>
                 ) : (
                   <motion.div key="form" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="p-6 space-y-4">
@@ -195,9 +177,7 @@ export default function RegisterPage() {
                     </button>
                     <p className="text-xs text-white/25 text-center">
                       Already have an account?{' '}
-                      <a href={`${process.env.NEXT_PUBLIC_ATS_URL ?? 'https://ats.workflow.mk'}/login`} target="_blank" rel="noopener noreferrer" className="text-brand-400 hover:text-brand-300">Sign in to ATS</a>
-                      {' · '}
-                      <a href={`${process.env.NEXT_PUBLIC_HRMS_URL ?? 'https://hrms.workflow.mk'}/login`} target="_blank" rel="noopener noreferrer" className="text-brand-400 hover:text-brand-300">Sign in to HRMS</a>
+                      <a href="/login" className="text-brand-400 hover:text-brand-300">Sign in</a>
                     </p>
                   </motion.div>
                 )}

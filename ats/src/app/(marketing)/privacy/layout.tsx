@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy - Workflow.mk ATS',
-  description: 'Privacy Policy for Workflow.mk ATS'
+  title: 'Privacy Policy - DevLumiq ATS',
+  description: 'Privacy Policy for DevLumiq ATS'
 };
 
 export default function PrivacyLayout({ children }: { children: React.ReactNode }) {

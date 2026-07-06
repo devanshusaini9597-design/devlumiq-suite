@@ -4,24 +4,33 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build",
-    "vercel-build": "next build",
+    "dev:landing": "next dev --turbopack --port 3000",
+    "dev:ats": "npm run dev --prefix ats -- --port 3001",
+    "dev:hrms": "npm run dev --prefix hrms -- --port 3002",
+    "build": "node scripts/detect-db-provider.js && prisma generate && next build",
+    "vercel-build": "node scripts/detect-db-provider.js && prisma generate && next build",
     "start": "next start",
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
-    "postinstall": "prisma generate",
-    "setup": "node setup.js"
+    "postinstall": "node scripts/detect-db-provider.js && prisma generate",
+    "setup": "node scripts/setup-suite.js",
+    "setup:landing": "node setup.js",
+    "setup:all": "node scripts/setup-suite.js"
   },
   "dependencies": {
     "@prisma/client": "^6.0.0",
+    "bcryptjs": "^2.4.3",
     "framer-motion": "^11.11.17",
     "isomorphic-dompurify": "^2.16.0",
+    "jsonwebtoken": "^9.0.2",
     "lucide-react": "^0.562.0",
     "next": "15.1.11",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/jsonwebtoken": "^9.0.7",
     "@types/node": "^22.10.1",
     "@types/react": "^19.0.1",
     "@types/react-dom": "^19.0.1",
@@ -29,5 +38,8 @@
     "tailwindcss": "^3.4.16",
     "typescript": "^5.7.2",
     "prisma": "^6.0.0"
+  },
+  "prisma": {
+    "schema": "prisma/schema.sqlite.prisma"
   }
 }

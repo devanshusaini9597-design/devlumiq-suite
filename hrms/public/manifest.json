@@ -1,6 +1,6 @@
 {
-  "name": "Workflow.mk HRMS",
-  "short_name": "HRMS",
+  "name": "DevLumiq HRMS",
+  "short_name": "DevLumiq HRMS",
   "description": "All-in-one Human Resource Management System — employees, payroll, leave, performance and more.",
   "start_url": "/hrms/dashboard",
   "display": "standalone",

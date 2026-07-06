@@ -328,7 +328,7 @@ export default function SettingsPage() {
 
         <SectionCard title="System Information">
           <div className="space-y-4">
-            <InfoRow label="Version" value="Workflow.mk HRMS v2.0.0" icon={Zap} />
+            <InfoRow label="Version" value="DevLumiq HRMS v2.0.0" icon={Zap} />
             <InfoRow label="Environment" value="Production" icon={Server} />
             <InfoRow label="Database" value="IndexedDB (Browser)" icon={DatabaseIcon} />
             <InfoRow label="Last Updated" value={new Date().toLocaleDateString('en-GB')} icon={Clock} />

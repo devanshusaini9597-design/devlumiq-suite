@@ -21,6 +21,8 @@ dist/
 .env.test.local
 .env.production.local
 *.env.local
+suite.config.json
+.suite-secrets.json
 
 # Debug logs
 npm-debug.log*

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Workflow.mk Suite Landing Site — Setup script.
+ * DevLumiq Suite Landing Site — Setup script.
  * Run: node setup.js
  *
  *   1. Copies .env.example → .env.local (if it doesn't exist)
@@ -28,7 +28,7 @@ function run(cmd, label) {
 }
 
 console.log('\n╔══════════════════════════════════════════╗');
-console.log('║   Workflow.mk Suite Landing — Setup         ║');
+console.log('║   DevLumiq Suite Landing — Setup         ║');
 console.log('╚══════════════════════════════════════════╝\n');
 
 if (!fs.existsSync(envFile)) {
@@ -40,6 +40,7 @@ if (!fs.existsSync(envFile)) {
 }
 console.log('✓ .env.local found');
 
+run('node scripts/detect-db-provider.js', 'Select database schema');
 run('npx prisma generate', 'Generate Blog CMS Prisma Client');
 run('npx prisma db push',  'Create blog.db (SQLite)');
 

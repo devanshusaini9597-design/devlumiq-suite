@@ -76,7 +76,7 @@ function VerifyEmailForm() {
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center shadow-lg shadow-brand-500/30">
               <Logo className="w-5 h-5 text-white" />
             </div>
-            <span className="font-extrabold text-xl text-stone-900">Workflow.mk ATS</span>
+            <span className="font-extrabold text-xl text-stone-900">DevLumiq ATS</span>
           </Link>
         </div>
 

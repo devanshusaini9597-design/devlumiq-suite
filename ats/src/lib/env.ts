@@ -49,7 +49,7 @@ export const env = {
   get SMTP_SECURE() { return process.env.SMTP_SECURE === 'true'; },
   get SMTP_USER() { return process.env.SMTP_USER; },
   get SMTP_PASS() { return process.env.SMTP_PASS; },
-  get FROM_EMAIL() { return process.env.FROM_EMAIL || 'noreply@workflow.mk'; },
-  get FROM_NAME() { return process.env.FROM_NAME || 'Workflow.mk ATS'; },
+  get FROM_EMAIL() { return process.env.FROM_EMAIL || process.env.SMTP_FROM || 'noreply@devlumiq.com'; },
+  get FROM_NAME() { return process.env.FROM_NAME || process.env.NEXT_PUBLIC_PRODUCT_NAME || 'DevLumiq ATS'; },
   isProd: process.env.NODE_ENV === 'production',
 };

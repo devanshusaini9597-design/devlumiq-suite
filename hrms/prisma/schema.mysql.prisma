@@ -6,11 +6,8 @@ generator client {
 }
 
 datasource db {
-  provider  = ["postgresql", "mysql", "sqlite"]
+  provider = "mysql"
   url       = env("DATABASE_URL")
-  // directUrl is only needed for PostgreSQL + PgBouncer.
-  // Leave DIRECT_URL unset for MySQL or SQLite deployments.
-  directUrl = env("DIRECT_URL")
 }
 
 // ============================================================

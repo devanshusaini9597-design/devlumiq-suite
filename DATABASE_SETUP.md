@@ -1,7 +1,21 @@
-# Database Setup Guide — Workflow.mk Suite
+# Database Setup Guide — DevLumiq Suite
 
-The ATS and HRMS schemas work with **PostgreSQL, MySQL, and SQLite** out of the box.
-No schema swapping, no separate files — just set `DATABASE_URL` and run.
+ATS, HRMS, and the landing site work with **PostgreSQL, MySQL, and SQLite**.
+Set `DATABASE_URL` — the build picks the correct Prisma schema automatically.
+
+---
+
+## How it works
+
+Each app runs `scripts/detect-db-provider.js` before `prisma generate` (build / postinstall / setup):
+
+| `DATABASE_URL` prefix | Schema used |
+|---|---|
+| `postgresql://` or `postgres://` | `prisma/schema.prisma` (default) |
+| `mysql://` or `mysql2://` | `prisma/schema.mysql.prisma` |
+| `file:` or `sqlite:` | `prisma/schema.sqlite.prisma` |
+
+No manual schema swapping — just set the URL and run setup or deploy.
 
 ---
 
@@ -9,9 +23,32 @@ No schema swapping, no separate files — just set `DATABASE_URL` and run.
 
 | Database | Best for |
 |---|---|
+| **PostgreSQL** | Production (Neon, Supabase, Railway, VPS) — **recommended for Vercel** |
 | **MySQL 8.x** | cPanel shared hosting, existing MySQL server |
-| **PostgreSQL** | Neon, Supabase, Railway, self-hosted VPS |
 | **SQLite** | Local development, single-server low-traffic installs |
+
+> **Vercel note:** SQLite (`file:./dev.db`) does **not** persist on serverless. Use PostgreSQL or MySQL in production.
+
+---
+
+## Quick setup (any database)
+
+```bash
+# ATS
+cd ats
+cp .env.example .env        # edit DATABASE_URL
+node setup.js
+
+# HRMS
+cd ../hrms
+cp .env.example .env
+node setup.js
+
+# Landing (blog CMS)
+cd ..
+cp .env.example .env.local
+node setup.js
+```
 
 ---
 
@@ -19,45 +56,32 @@ No schema swapping, no separate files — just set `DATABASE_URL` and run.
 
 ### 1. Create databases in cPanel
 
-Go to **cPanel → MySQL Databases** and create:
-
 ```
 Database 1:  cpanelusername_ats
 Database 2:  cpanelusername_hrms
-User:        cpanelusername_workflow  (with full privileges on both)
+User:        cpanelusername_devlumiq  (full privileges on both)
 ```
 
-### 2. Set DATABASE_URL in both apps
+### 2. Set DATABASE_URL
 
-**ATS `.env.local`:**
+**ATS `.env`:**
 ```env
-DATABASE_URL="mysql://cpanelusername_workflow:password@localhost:3306/cpanelusername_ats"
+DATABASE_URL="mysql://cpanelusername_devlumiq:password@localhost:3306/cpanelusername_ats"
 ```
 
-**HRMS `.env.local`:**
+**HRMS `.env`:**
 ```env
-DATABASE_URL="mysql://cpanelusername_workflow:password@localhost:3306/cpanelusername_hrms"
+DATABASE_URL="mysql://cpanelusername_devlumiq:password@localhost:3306/cpanelusername_hrms"
 ```
-
-> Do **not** set `DIRECT_URL` for MySQL — it is PostgreSQL-only.
 
 ### 3. Push schema and seed
 
 ```bash
-# ATS
-cd ats
-npx prisma generate
-npx prisma db push
-node prisma/seed.js
-
-# HRMS
-cd ../hrms
-npx prisma generate
-npx prisma db push
+cd ats && node setup.js
+cd ../hrms && node setup.js
 ```
 
-> Use `db push` for fresh deployments. Do **not** run `prisma migrate deploy` on MySQL —
-> the migration history files contain PostgreSQL-specific SQL that MySQL cannot parse.
+> Use `db push` for MySQL — do **not** run `prisma migrate deploy` (migrations contain PostgreSQL-specific SQL).
 
 ---
 
@@ -65,80 +89,87 @@ npx prisma db push
 
 ### 1. Set DATABASE_URL
 
-**ATS `.env.local`:**
+**ATS `.env`:**
 ```env
-DATABASE_URL="postgresql://user:password@host:5432/workflow_ats?sslmode=require"
+DATABASE_URL="postgresql://user:password@host:5432/devlumiq_ats?sslmode=require"
 ```
 
-**HRMS `.env.local`:**
+**HRMS `.env`:**
 ```env
-DATABASE_URL="postgresql://user:password@host:5432/workflow_hrms?sslmode=require"
-# Only add DIRECT_URL if you are using a connection pooler like Supabase's pgBouncer:
-# DIRECT_URL="postgresql://user:password@host:5432/workflow_hrms?sslmode=require"
+DATABASE_URL="postgresql://user:password@host:5432/devlumiq_hrms?sslmode=require"
 ```
 
-### 2. Run migrations
+### 2. Run setup (includes migrations on PostgreSQL)
 
 ```bash
-cd ats && npx prisma generate && npx prisma migrate deploy && node prisma/seed.js
-cd ../hrms && npx prisma generate && npx prisma migrate deploy
+cd ats && node setup.js
+cd ../hrms && node setup.js
 ```
 
 ---
 
-## SQLite setup (local dev / single-server)
-
-### 1. Set DATABASE_URL
+## SQLite setup (local dev)
 
 ```env
-# ATS .env.local
+# ATS .env
 DATABASE_URL="file:./prisma/dev.db"
 
-# HRMS .env.local
+# HRMS .env
 DATABASE_URL="file:./prisma/dev.db"
+
+# Landing .env.local
+DATABASE_URL="file:./prisma/blog.db"
 ```
-
-### 2. Push and seed
 
 ```bash
-cd ats && npx prisma generate && npx prisma db push && node prisma/seed.js
-cd ../hrms && npx prisma generate && npx prisma db push
+cd ats && node setup.js
+cd ../hrms && node setup.js
+cd .. && node setup.js
 ```
+
+---
+
+## Vercel deployment
+
+Set `DATABASE_URL` in each Vercel project (ATS, HRMS, landing):
+
+```env
+# Example — Neon PostgreSQL
+DATABASE_URL="postgresql://user:pass@ep-xxx.region.aws.neon.tech/devlumiq_ats?sslmode=require"
+```
+
+The build script auto-detects the provider and generates the correct Prisma client.
+
+After first deploy, run schema sync once (from your machine with the same `DATABASE_URL`):
+
+```bash
+cd ats && npx prisma db push && node prisma/seed.js
+cd ../hrms && npx prisma db push
+```
+
+Or visit `/setup` on ATS/HRMS to bootstrap the Super Admin.
 
 ---
 
 ## Troubleshooting
 
 ### MySQL: `ER_TOO_LONG_KEY`
-Upgrade to MySQL 8.0.28+. If stuck on 5.7, run:
-```sql
-SET GLOBAL innodb_large_prefix = ON;
-SET GLOBAL innodb_file_format = Barracuda;
-```
+Upgrade to MySQL 8.0.28+.
 
 ### MySQL: `Column 'xxx' cannot be null`
-MySQL is stricter about NOT NULL defaults. Run `npx prisma db push --force-reset` to rebuild clean.
-
-### PostgreSQL: `DIRECT_URL not set`
-Only needed when using a connection pooler (Supabase PgBouncer). For direct connections, leave `DIRECT_URL` unset.
+Run `npx prisma db push --force-reset` to rebuild clean (destroys data).
 
 ### Schema validation error
-Run `npx prisma validate` to see specific issues.
-
----
-
-## Landing site
-
-The landing app (`/prisma/schema.prisma`) defaults to **SQLite** — ideal for a CMS blog with
-low write volume. To move it to PostgreSQL or MySQL, just update its `DATABASE_URL`:
-
-```env
-# Upgrade landing to PostgreSQL
-DATABASE_URL="postgresql://user:password@host:5432/workflow_landing"
+```bash
+node scripts/detect-db-provider.js   # in ats/ or hrms/
+npx prisma validate
 ```
 
-No other changes needed — the schema is already multi-provider.
+### Regenerate provider-specific schemas (after editing schema.prisma)
+```bash
+node scripts/generate-db-schemas.js
+```
 
 ---
 
-*Workflow.mk Suite — database-agnostic since v8.*
+*DevLumiq Suite — PostgreSQL · MySQL · SQLite*

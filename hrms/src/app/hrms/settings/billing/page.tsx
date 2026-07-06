@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { api, toastError } from '@/lib/hrms-api';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import { formatPlanPrice, HRMS_PLAN_PRICES } from '@/lib/billing-display';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -33,7 +34,7 @@ const PLANS = [
   {
     key: 'FREE',
     name: 'Free',
-    price: 0,
+    price: HRMS_PLAN_PRICES.FREE,
     seats: 10,
     icon: Zap,
     color: 'text-stone-600',
@@ -52,7 +53,7 @@ const PLANS = [
   {
     key: 'STARTER',
     name: 'Starter',
-    price: 29,
+    price: HRMS_PLAN_PRICES.STARTER,
     seats: 50,
     icon: Building2,
     color: 'text-teal-600',
@@ -72,7 +73,7 @@ const PLANS = [
   {
     key: 'PRO',
     name: 'Pro',
-    price: 79,
+    price: HRMS_PLAN_PRICES.PRO,
     seats: 200,
     icon: Sparkles,
     color: 'text-brand-600',
@@ -94,7 +95,7 @@ const PLANS = [
   {
     key: 'ENTERPRISE',
     name: 'Enterprise',
-    price: 199,
+    price: HRMS_PLAN_PRICES.ENTERPRISE,
     seats: 999,
     icon: Crown,
     color: 'text-violet-600',
@@ -379,7 +380,7 @@ export default function HrmsBillingPage() {
                     : 'border-stone-200 bg-white hover:border-stone-300 hover:shadow-sm'
                 }`}
               >
-                {plan.popular && !isCurrent && (
+                {'popular' in plan && plan.popular && !isCurrent && (
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-brand-600 text-white text-[10px] font-bold rounded-full uppercase tracking-wide whitespace-nowrap">
                     Most popular
                   </div>
@@ -397,8 +398,7 @@ export default function HrmsBillingPage() {
                   </div>
                   <p className="font-bold text-stone-900">{plan.name}</p>
                   <p className="text-2xl font-extrabold text-stone-900 mt-1">
-                    {plan.price === 0 ? 'Free' : `$${plan.price}`}
-                    {plan.price > 0 && <span className="text-sm font-normal text-stone-500">/mo</span>}
+                    {formatPlanPrice(plan.price)}
                   </p>
                   <p className="text-xs text-stone-500 mt-0.5">
                     {plan.seats === 999 ? 'Unlimited employees' : `Up to ${plan.seats} employees`}
@@ -430,7 +430,7 @@ export default function HrmsBillingPage() {
                     onClick={() => plan.priceKey && handleUpgrade(plan.priceKey)}
                     disabled={!billing.stripeConfigured || !!actionLoading}
                     className={`flex items-center justify-center gap-1.5 text-sm font-semibold py-2.5 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
-                      plan.popular
+                      'popular' in plan && plan.popular
                         ? 'bg-brand-600 text-white hover:bg-brand-700'
                         : `border-2 ${plan.border} ${plan.color} hover:${plan.bg}`
                     }`}

@@ -22,6 +22,7 @@ const STEPS = [
 ] as const;
 
 const CURRENCIES = [
+  { value: 'MKD', label: 'MKD — Macedonian Denar' },
   { value: 'USD', label: 'USD — US Dollar' },
   { value: 'EUR', label: 'EUR — Euro' },
   { value: 'GBP', label: 'GBP — British Pound' },
@@ -51,7 +52,7 @@ export default function SetupWizardPage() {
   // Step 1 fields
   const [logoUrl,      setLogoUrl]      = useState('');
   const [primaryColor, setPrimaryColor] = useState('#0d9488');
-  const [currency,     setCurrency]     = useState('USD');
+  const [currency,     setCurrency]     = useState('MKD');
   const [workStart,    setWorkStart]    = useState('09:00');
   const [workEnd,      setWorkEnd]      = useState('18:00');
 

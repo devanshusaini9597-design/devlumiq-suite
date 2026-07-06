@@ -106,6 +106,7 @@ const EMPTY: Draft = {
 
 function CandidatesPageInner({ initialReqFilter: initialReqFilterProp }: { initialReqFilter: string }) {
   const router = useRouter();
+  const { t } = useLocale();
   const [role, setRole] = useState<HrmsRole | null>(null);
   const [items, setItems] = useState<Candidate[]>([]);
   const [stats, setStats] = useState<CandStats>({ total: 0, applied: 0, screening: 0, interview: 0, offer: 0, hired: 0, rejected: 0 });

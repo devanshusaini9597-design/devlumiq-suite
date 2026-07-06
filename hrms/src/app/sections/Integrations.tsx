@@ -20,7 +20,7 @@ export default function Integrations() {
         <FadeIn className="text-center mb-10">
           <span className="inline-block px-3 py-1 rounded-full bg-white border border-stone-200 text-stone-500 text-xs font-bold uppercase tracking-widest mb-4">Integrations</span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">Connects with the tools you already use</h2>
-          <p className="mt-3 text-stone-500 max-w-xl mx-auto">Workflow.mk plugs into your existing stack out of the box — no expensive middleware required.</p>
+          <p className="mt-3 text-stone-500 max-w-xl mx-auto">DevLumiq plugs into your existing stack out of the box — no expensive middleware required.</p>
         </FadeIn>
         <FadeIn delay={0.1}>
           <div className="flex flex-wrap justify-center gap-3">

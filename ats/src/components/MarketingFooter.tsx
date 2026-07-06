@@ -175,7 +175,7 @@ export default function MarketingFooter() {
                 <Logo className="w-5 h-5 text-white" />
               </motion.div>
               <div className="flex items-baseline gap-0.5">
-                <span className="font-black text-white">Workflow.mk</span>
+                <span className="font-black text-white">DevLumiq</span>
                 <span className="font-bold text-brand-400 text-xs uppercase tracking-wider ml-0.5">ATS</span>
               </div>
             </Link>
@@ -241,7 +241,7 @@ export default function MarketingFooter() {
           </div>
           {/* Row 2: Copyright + Legal */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5">
-            <p className="text-xs text-stone-600 order-2 sm:order-1">© {new Date().getFullYear()} Workflow.mk ATS. {t('footer.copyright')}</p>
+            <p className="text-xs text-stone-600 order-2 sm:order-1">© {new Date().getFullYear()} DevLumiq ATS. {t('footer.copyright')}</p>
             <div className="flex items-center gap-4 sm:gap-6 order-1 sm:order-2">
               <Link href="/privacy" className="text-xs text-stone-500 hover:text-stone-300 transition-colors">{t('footer.link.privacy')}</Link>
               <span className="w-px h-3 bg-stone-800" />

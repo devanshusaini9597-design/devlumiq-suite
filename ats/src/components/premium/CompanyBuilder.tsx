@@ -299,7 +299,7 @@ export default function CompanyBuilder() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     <Field label="Company Name *">
                       <input
-                        type="text" value={data.name} placeholder="Workflow.mk"
+                        type="text" value={data.name} placeholder="DevLumiq"
                         onChange={(e) => { set('name', e.target.value); if (!data.slug) set('slug', toSlug(e.target.value)); }}
                         className={inputCls}
                       />
@@ -642,7 +642,7 @@ export default function CompanyBuilder() {
                   />
 
                   <Field label="Meta Title">
-                    <input type="text" value={data.metaTitle ?? ''} placeholder="Careers at Workflow.mk — Join Our Team" onChange={(e) => set('metaTitle', e.target.value)} className={inputCls} />
+                    <input type="text" value={data.metaTitle ?? ''} placeholder="Careers at DevLumiq — Join Our Team" onChange={(e) => set('metaTitle', e.target.value)} className={inputCls} />
                     <p className="text-[11px] text-stone-400 mt-1">{(data.metaTitle ?? '').length} / 60 characters</p>
                   </Field>
 

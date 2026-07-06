@@ -255,7 +255,7 @@ export default function AboutPage() {
               questions. We are builders too — we reply.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <a href={`${process.env.NEXT_PUBLIC_ATS_URL ?? 'https://ats.workflow.mk'}/register`} target="_blank" rel="noopener noreferrer" className="btn-primary">
+              <a href="/register" className="btn-primary">
                 <Zap className="w-5 h-5" />
                 Get Started
               </a>

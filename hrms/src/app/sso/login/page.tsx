@@ -7,11 +7,11 @@
  */
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader2, ShieldCheck, AlertTriangle } from 'lucide-react';
 
-export default function SsoLoginPage() {
+function SsoLoginContent() {
   const router = useRouter();
   const params = useSearchParams();
   const [status, setStatus] = useState<'loading' | 'error'>('loading');
@@ -43,7 +43,6 @@ export default function SsoLoginPage() {
           return;
         }
 
-        // Cookie is set — redirect to dashboard
         router.replace('/hrms/dashboard');
       } catch {
         setErrorMsg('Network error. Please check your connection and try again.');
@@ -83,5 +82,24 @@ export default function SsoLoginPage() {
         Sign in manually
       </a>
     </div>
+  );
+}
+
+function LoadingFallback() {
+  return (
+    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center gap-4">
+      <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center">
+        <ShieldCheck className="w-8 h-8 text-white" />
+      </div>
+      <Loader2 className="w-6 h-6 animate-spin text-teal-600" />
+    </div>
+  );
+}
+
+export default function SsoLoginPage() {
+  return (
+    <Suspense fallback={<LoadingFallback />}>
+      <SsoLoginContent />
+    </Suspense>
   );
 }

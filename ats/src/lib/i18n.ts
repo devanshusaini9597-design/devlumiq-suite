@@ -9,4 +9,4 @@ export const localeLabels: Record<Locale, string> = {
   mk: 'Македонски',
 };
 
-export const defaultLocale: Locale = 'en';
+export const defaultLocale: Locale = 'mk';

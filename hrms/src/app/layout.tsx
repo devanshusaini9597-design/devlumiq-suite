@@ -18,34 +18,34 @@ const jetbrainsMono = JetBrains_Mono({ variable: '--font-mono', subsets: ['latin
 
 export const metadata: Metadata = {
   title: {
-    default: 'Workflow.mk HRMS - Human Resource Management System',
-    template: '%s | Workflow.mk HRMS',
+    default: 'DevLumiq HRMS - Human Resource Management System',
+    template: '%s | DevLumiq HRMS',
   },
-  description: 'Workflow.mk HRMS - Modern human resource management system for HR teams. Employee management, attendance tracking, payroll, analytics, and more. Start your free trial today.',
+  description: 'DevLumiq HRMS - Modern human resource management system for HR teams. Employee management, attendance tracking, payroll, analytics, and more. Start your free trial today.',
   keywords: ['HRMS', 'human resource management', 'HR software', 'workforce management', 'employee management', 'payroll software', 'attendance tracking', 'people management'],
-  authors: [{ name: 'Workflow.mk HRMS' }],
-  creator: 'Workflow.mk HRMS',
-  publisher: 'Workflow.mk HRMS',
-  metadataBase: new URL('https://workflow.mk'),
+  authors: [{ name: 'DevLumiq HRMS' }],
+  creator: 'DevLumiq HRMS',
+  publisher: 'DevLumiq HRMS',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://devlumiq-hrms-suite.vercel.app'),
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://workflow.mk',
-    siteName: 'Workflow.mk HRMS',
-    title: 'Workflow.mk HRMS - Human Resource Management System',
+    url: process.env.NEXT_PUBLIC_APP_URL || 'https://devlumiq-hrms-suite.vercel.app',
+    siteName: 'DevLumiq HRMS',
+    title: 'DevLumiq HRMS - Human Resource Management System',
     description: 'Modern human resource management system for HR teams. Employee management, attendance tracking, payroll, analytics, and more.',
     images: [
       {
         url: '/og-image.svg',
         width: 1200,
         height: 630,
-        alt: 'Workflow.mk HRMS - Human Resource Management System',
+        alt: 'DevLumiq HRMS - Human Resource Management System',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Workflow.mk HRMS - Human Resource Management System',
+    title: 'DevLumiq HRMS - Human Resource Management System',
     description: 'Modern human resource management system for HR teams. Start your free trial today.',
     images: ['/og-image.svg'],
     creator: '@workflow',
@@ -69,7 +69,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Workflow.mk HRMS',
+    title: 'DevLumiq HRMS',
   },
   other: {
     'theme-color': '#6366f1',

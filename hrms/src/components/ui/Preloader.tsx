@@ -118,7 +118,7 @@ export function Preloader({ minDuration = DEFAULT_DURATION_MS, onComplete }: Pre
               >
                 <img
                   src="/workflow-hrms-icon.png"
-                  alt="Workflow.mk HRMS"
+                  alt="DevLumiq HRMS"
                   className="w-full h-full object-contain"
                 />
               </motion.div>

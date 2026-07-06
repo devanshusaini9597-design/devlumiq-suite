@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'Blog — Workflow.mk ATS',
+  title: 'Blog — DevLumiq ATS',
   description: 'Hiring guides, product updates, and best practices for modern recruiting teams.',
 };
 

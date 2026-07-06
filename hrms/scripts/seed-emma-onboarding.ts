@@ -68,7 +68,7 @@ async function main() {
       completedTasks: completed,
       totalTasks: total,
       progressPercentage: progress,
-      notes: 'Welcome to Workflow.mk, Emma! Your onboarding coordinator is here to help. Please complete all Joiner tasks within the target date.',
+      notes: 'Welcome to DevLumiq, Emma! Your onboarding coordinator is here to help. Please complete all Joiner tasks within the target date.',
     },
   });
 
@@ -128,7 +128,7 @@ async function main() {
       completedTasks: raviCompleted,
       totalTasks: raviTotal,
       progressPercentage: raviProgress,
-      notes: 'Welcome to Workflow.mk, Ravi! Please complete your document submissions first so HR can initiate the background check and IT setup.',
+      notes: 'Welcome to DevLumiq, Ravi! Please complete your document submissions first so HR can initiate the background check and IT setup.',
     },
   });
 

@@ -38,7 +38,7 @@ export default function DemoCTA() {
 
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                 <a
-                  href={process.env.NEXT_PUBLIC_ATS_URL ?? 'https://ats.workflow.mk'}
+                  href={process.env.NEXT_PUBLIC_ATS_URL ?? 'https://devlumiq-ats-suite.vercel.app'}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-primary text-base group"
@@ -48,7 +48,7 @@ export default function DemoCTA() {
                   <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                 </a>
                 <a
-                  href={process.env.NEXT_PUBLIC_HRMS_URL ?? 'https://hr.workflow.mk'}
+                  href={process.env.NEXT_PUBLIC_HRMS_URL ?? 'https://devlumiq-hrms-suite.vercel.app'}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-secondary text-base group"
@@ -59,7 +59,17 @@ export default function DemoCTA() {
                 </a>
               </div>
 
-              <div className="mt-8 flex flex-wrap justify-center gap-4 text-xs text-white/55">
+              <div className="mt-6 text-center">
+                <p className="text-sm text-white/50 mb-2">Already have an account?</p>
+                <a
+                  href="/login"
+                  className="text-sm font-medium text-brand-300 hover:text-brand-200 transition-colors"
+                >
+                  Sign in to your account →
+                </a>
+              </div>
+
+              <div className="mt-6 flex flex-wrap justify-center gap-4 text-xs text-white/55">
                 <span className="flex items-center gap-1.5">
                   <CircleCheckBig className="w-3.5 h-3.5 text-accent-emerald" />
                   No credit card

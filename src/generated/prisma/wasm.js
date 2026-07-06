@@ -87,9 +87,6 @@ Prisma.NullTypes = {
  * Enums
  */
 exports.Prisma.TransactionIsolationLevel = makeStrictEnum({
-  ReadUncommitted: 'ReadUncommitted',
-  ReadCommitted: 'ReadCommitted',
-  RepeatableRead: 'RepeatableRead',
   Serializable: 'Serializable'
 });
 
@@ -116,14 +113,39 @@ exports.Prisma.AdminSessionScalarFieldEnum = {
   createdAt: 'createdAt'
 };
 
+exports.Prisma.PlatformTenantScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  slug: 'slug',
+  atsOrgId: 'atsOrgId',
+  hrmsCompanyId: 'hrmsCompanyId',
+  isSuspended: 'isSuspended',
+  suspendedAt: 'suspendedAt',
+  atsPlan: 'atsPlan',
+  hrmsPlan: 'hrmsPlan',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.PlatformUserScalarFieldEnum = {
+  id: 'id',
+  email: 'email',
+  passwordHash: 'passwordHash',
+  name: 'name',
+  platformTenantId: 'platformTenantId',
+  atsUserId: 'atsUserId',
+  hrmsAuthUserId: 'hrmsAuthUserId',
+  role: 'role',
+  isActive: 'isActive',
+  tokenVersion: 'tokenVersion',
+  lastLoginAt: 'lastLoginAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
-};
-
-exports.Prisma.QueryMode = {
-  default: 'default',
-  insensitive: 'insensitive'
 };
 
 exports.Prisma.NullsOrder = {
@@ -134,7 +156,9 @@ exports.Prisma.NullsOrder = {
 
 exports.Prisma.ModelName = {
   BlogPost: 'BlogPost',
-  AdminSession: 'AdminSession'
+  AdminSession: 'AdminSession',
+  PlatformTenant: 'PlatformTenant',
+  PlatformUser: 'PlatformUser'
 };
 /**
  * Create the Client
@@ -161,7 +185,7 @@ const config = {
       }
     ],
     "previewFeatures": [],
-    "sourceFilePath": "C:\\Users\\hp\\Downloads\\v10\\prisma\\schema.prisma",
+    "sourceFilePath": "C:\\Users\\hp\\Downloads\\v10\\prisma\\schema.sqlite.prisma",
     "isCustomOutput": true
   },
   "relativeEnvPaths": {
@@ -173,9 +197,7 @@ const config = {
   "datasourceNames": [
     "db"
   ],
-  "activeProvider": "postgresql",
-  "postinstall": false,
-  "ciName": "Vercel",
+  "activeProvider": "sqlite",
   "inlineDatasources": {
     "db": {
       "url": {
@@ -184,13 +206,13 @@ const config = {
       }
     }
   },
-  "inlineSchema": "// Landing site — Blog CMS database schema\n// Uses PostgreSQL by default. For local dev with SQLite, change provider to \"sqlite\".\n// To use MySQL, change provider to \"mysql\".\n\ngenerator client {\n  provider = \"prisma-client-js\"\n  output   = \"../src/generated/prisma\"\n}\n\ndatasource db {\n  provider = \"postgresql\"\n  url      = env(\"DATABASE_URL\")\n}\n\nmodel BlogPost {\n  id            String    @id @default(cuid())\n  slug          String    @unique\n  title         String\n  excerpt       String\n  content       String // Full markdown/HTML content\n  coverGradient String    @default(\"from-teal-500 to-cyan-600\")\n  category      String    @default(\"General\")\n  readTime      String    @default(\"5 min read\")\n  featured      Boolean   @default(false)\n  published     Boolean   @default(false)\n  publishedAt   DateTime?\n  createdAt     DateTime  @default(now())\n  updatedAt     DateTime  @updatedAt\n\n  @@index([slug])\n  @@index([published])\n  @@index([publishedAt])\n}\n\nmodel AdminSession {\n  id        String   @id @default(cuid())\n  token     String   @unique\n  expiresAt DateTime\n  createdAt DateTime @default(now())\n\n  @@index([token])\n}\n",
-  "inlineSchemaHash": "05cddb972b27f98199bae6ec32c8f7c7490ab30c8a2408d0839d83b1557cc96e",
+  "inlineSchema": "// Landing site — Blog CMS database schema\n// Uses PostgreSQL by default. For local dev with SQLite, change provider to \"sqlite\".\n// To use MySQL, change provider to \"mysql\".\n\ngenerator client {\n  provider = \"prisma-client-js\"\n  output   = \"../src/generated/prisma\"\n}\n\ndatasource db {\n  provider = \"sqlite\"\n  url      = env(\"DATABASE_URL\")\n}\n\nmodel BlogPost {\n  id            String    @id @default(cuid())\n  slug          String    @unique\n  title         String\n  excerpt       String\n  content       String // Full markdown/HTML content\n  coverGradient String    @default(\"from-teal-500 to-cyan-600\")\n  category      String    @default(\"General\")\n  readTime      String    @default(\"5 min read\")\n  featured      Boolean   @default(false)\n  published     Boolean   @default(false)\n  publishedAt   DateTime?\n  createdAt     DateTime  @default(now())\n  updatedAt     DateTime  @updatedAt\n\n  @@index([slug])\n  @@index([published])\n  @@index([publishedAt])\n}\n\nmodel AdminSession {\n  id        String   @id @default(cuid())\n  token     String   @unique\n  expiresAt DateTime\n  createdAt DateTime @default(now())\n\n  @@index([token])\n}\n\n// ── Unified Suite Platform (single identity layer) ───────────────────────────\n\nmodel PlatformTenant {\n  id            String         @id @default(cuid())\n  name          String\n  slug          String         @unique\n  atsOrgId      String?        @unique\n  hrmsCompanyId String?        @unique\n  isSuspended   Boolean        @default(false)\n  suspendedAt   DateTime?\n  atsPlan       String         @default(\"FREE\")\n  hrmsPlan      String         @default(\"FREE\")\n  createdAt     DateTime       @default(now())\n  updatedAt     DateTime       @updatedAt\n  users         PlatformUser[]\n\n  @@index([atsOrgId])\n  @@index([hrmsCompanyId])\n  @@index([isSuspended])\n}\n\nmodel PlatformUser {\n  id               String          @id @default(cuid())\n  email            String          @unique\n  passwordHash     String\n  name             String\n  platformTenantId String?\n  atsUserId        String?         @unique\n  hrmsAuthUserId   String?         @unique\n  role             String          @default(\"TENANT_ADMIN\")\n  isActive         Boolean         @default(true)\n  tokenVersion     Int             @default(0)\n  lastLoginAt      DateTime?\n  createdAt        DateTime        @default(now())\n  updatedAt        DateTime        @updatedAt\n  platformTenant   PlatformTenant? @relation(fields: [platformTenantId], references: [id], onDelete: Cascade)\n\n  @@index([platformTenantId])\n  @@index([role])\n}\n",
+  "inlineSchemaHash": "c3b1cd84a06a3b9731a654b18587c03277d3ab8ccdd2ae6c2010cc1ca760993c",
   "copyEngine": true
 }
 config.dirname = '/'
 
-config.runtimeDataModel = JSON.parse("{\"models\":{\"BlogPost\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"slug\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"title\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"excerpt\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"content\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"coverGradient\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"category\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"readTime\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"featured\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"published\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"publishedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"}],\"dbName\":null},\"AdminSession\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"token\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"expiresAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"}],\"dbName\":null}},\"enums\":{},\"types\":{}}")
+config.runtimeDataModel = JSON.parse("{\"models\":{\"BlogPost\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"slug\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"title\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"excerpt\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"content\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"coverGradient\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"category\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"readTime\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"featured\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"published\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"publishedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"}],\"dbName\":null},\"AdminSession\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"token\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"expiresAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"}],\"dbName\":null},\"PlatformTenant\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"name\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"slug\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"atsOrgId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"hrmsCompanyId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"isSuspended\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"suspendedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"atsPlan\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"hrmsPlan\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"users\",\"kind\":\"object\",\"type\":\"PlatformUser\",\"relationName\":\"PlatformTenantToPlatformUser\"}],\"dbName\":null},\"PlatformUser\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"email\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"passwordHash\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"name\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"platformTenantId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"atsUserId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"hrmsAuthUserId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"role\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"isActive\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"tokenVersion\",\"kind\":\"scalar\",\"type\":\"Int\"},{\"name\":\"lastLoginAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"platformTenant\",\"kind\":\"object\",\"type\":\"PlatformTenant\",\"relationName\":\"PlatformTenantToPlatformUser\"}],\"dbName\":null}},\"enums\":{},\"types\":{}}")
 defineDmmfProperty(exports.Prisma, config.runtimeDataModel)
 config.engineWasm = {
   getRuntime: async () => require('./query_engine_bg.js'),

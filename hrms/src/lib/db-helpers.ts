@@ -1,7 +1,7 @@
 /**
  * Database-portability helpers.
  *
- * Workflow.mk Suite supports both PostgreSQL and MySQL (see
+ * DevLumiq Suite supports both PostgreSQL and MySQL (see
  * MYSQL_MIGRATION_GUIDE.md). A few Prisma query features behave
  * differently across the two connectors — this file centralizes those
  * differences so route code never has to special-case the database.

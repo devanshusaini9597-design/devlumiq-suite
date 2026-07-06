@@ -277,7 +277,7 @@ export default function FeaturesPage() {
               <Sparkles className="w-3.5 h-3.5" /> Deep dives
             </div>
             <h2 className="text-3xl sm:text-4xl font-black text-stone-900 tracking-tight">Built for how you actually hire</h2>
-            <p className="text-stone-500 text-base mt-3 max-w-xl mx-auto">Three areas where Workflow.mk ATS goes further than the rest.</p>
+            <p className="text-stone-500 text-base mt-3 max-w-xl mx-auto">Three areas where DevLumiq ATS goes further than the rest.</p>
           </motion.div>
 
           <div className="space-y-24 sm:space-y-32">

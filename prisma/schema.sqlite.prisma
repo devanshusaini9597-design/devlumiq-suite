@@ -1,0 +1,83 @@
+// Landing site — Blog CMS database schema
+// Uses PostgreSQL by default. For local dev with SQLite, change provider to "sqlite".
+// To use MySQL, change provider to "mysql".
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model BlogPost {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  title       String
+  excerpt     String
+  content     String    // Full markdown/HTML content
+  coverGradient String  @default("from-teal-500 to-cyan-600")
+  category    String    @default("General")
+  readTime    String    @default("5 min read")
+  featured    Boolean   @default(false)
+  published   Boolean   @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([slug])
+  @@index([published])
+  @@index([publishedAt])
+}
+
+model AdminSession {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([token])
+}
+
+// ── Unified Suite Platform (single identity layer) ───────────────────────────
+
+model PlatformTenant {
+  id            String         @id @default(cuid())
+  name          String
+  slug          String         @unique
+  atsOrgId      String?        @unique
+  hrmsCompanyId String?        @unique
+  isSuspended   Boolean        @default(false)
+  suspendedAt   DateTime?
+  atsPlan       String         @default("FREE")
+  hrmsPlan      String         @default("FREE")
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  users         PlatformUser[]
+
+  @@index([atsOrgId])
+  @@index([hrmsCompanyId])
+  @@index([isSuspended])
+}
+
+model PlatformUser {
+  id               String          @id @default(cuid())
+  email            String          @unique
+  passwordHash     String
+  name             String
+  platformTenantId String?
+  atsUserId        String?         @unique
+  hrmsAuthUserId   String?         @unique
+  role             String          @default("TENANT_ADMIN")
+  isActive         Boolean         @default(true)
+  tokenVersion     Int             @default(0)
+  lastLoginAt      DateTime?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  platformTenant   PlatformTenant? @relation(fields: [platformTenantId], references: [id], onDelete: Cascade)
+
+  @@index([platformTenantId])
+  @@index([role])
+}

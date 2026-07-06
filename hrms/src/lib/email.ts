@@ -13,7 +13,7 @@ const SMTP_PORT = parseInt(process.env.SMTP_PORT || '587', 10);
 const SMTP_SECURE = process.env.SMTP_SECURE === 'true';
 const SMTP_USER = process.env.SMTP_USER;
 const SMTP_PASS = process.env.SMTP_PASS;
-const SMTP_FROM = `${process.env.SMTP_FROM_NAME || 'Workflow.mk HRMS'} <${process.env.SMTP_FROM_EMAIL || 'noreply@workflow.mk'}>`;
+const SMTP_FROM = `${process.env.SMTP_FROM_NAME || 'DevLumiq HRMS'} <${process.env.SMTP_FROM_EMAIL || 'noreply@workflow.mk'}>`;
 
 function createTransporter() {
   if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) return null;
@@ -100,8 +100,8 @@ function emailWrapper(title: string, bodyHtml: string) {
     <div class="header"><h1>${title}</h1></div>
     <div class="content">${bodyHtml}</div>
     <div class="footer">
-      <p>This is an automated message from Workflow.mk HRMS.</p>
-      <p>&copy; ${new Date().getFullYear()} Workflow.mk HRMS. All rights reserved.</p>
+      <p>This is an automated message from DevLumiq HRMS.</p>
+      <p>&copy; ${new Date().getFullYear()} DevLumiq HRMS. All rights reserved.</p>
     </div>
   </div>
 </body>
@@ -114,7 +114,7 @@ export function generatePasswordResetEmail(
   resetUrl: string,
   expiresIn = '1 hour'
 ): { subject: string; html: string; text: string } {
-  const subject = 'Reset your Workflow.mk HRMS password';
+  const subject = 'Reset your DevLumiq HRMS password';
   const body = `
     <p>Hello <strong>${name}</strong>,</p>
     <p>We received a request to reset your password. Click the button below to set a new password:</p>
@@ -134,17 +134,17 @@ export function generateEmployeeInvitationEmail(
   tempPassword: string,
   expiresIn = '7 days'
 ): { subject: string; html: string; text: string } {
-  const subject = `Welcome to ${companyName} — Set your Workflow.mk HRMS password`;
+  const subject = `Welcome to ${companyName} — Set your DevLumiq HRMS password`;
   const body = `
     <p>Hello <strong>${name}</strong>,</p>
-    <p>You have been invited to join <strong>${companyName}</strong> on Workflow.mk HRMS.</p>
+    <p>You have been invited to join <strong>${companyName}</strong> on DevLumiq HRMS.</p>
     <p>Your temporary password is: <code style="background:#f3f4f6;padding:4px 8px;border-radius:4px;font-size:16px;letter-spacing:1px">${tempPassword}</code></p>
     <p>For security, please set your own password by clicking the button below:</p>
     <a href="${setPasswordUrl}" class="button">Set Your Password</a>
     <p style="color:#6b7280;font-size:14px">This invitation link expires in ${expiresIn}. If you did not expect this email, please contact your administrator.</p>
   `;
   const html = emailWrapper(`Welcome to ${companyName}`, body);
-  const text = `Hello ${name},\n\nYou have been invited to join ${companyName} on Workflow.mk HRMS.\n\nYour temporary password: ${tempPassword}\n\nPlease set your own password here:\n${setPasswordUrl}\n\nThis link expires in ${expiresIn}.`;
+  const text = `Hello ${name},\n\nYou have been invited to join ${companyName} on DevLumiq HRMS.\n\nYour temporary password: ${tempPassword}\n\nPlease set your own password here:\n${setPasswordUrl}\n\nThis link expires in ${expiresIn}.`;
   return { subject, html, text };
 }
 
@@ -264,7 +264,7 @@ export function generateApplicationConfirmationEmail(
     <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://hr.workflow.mk'}" class="button">Visit Our Website</a>
   `;
   const html = emailWrapper('Application Received', body);
-  const text = `Hi ${candidateName},\n\nThank you for applying for the ${jobTitle} position.\n\nWe have received your application and our team is reviewing it carefully. We aim to get back to all applicants within 5 business days.\n\nBest regards,\nWorkflow.mk HRMS`;
+  const text = `Hi ${candidateName},\n\nThank you for applying for the ${jobTitle} position.\n\nWe have received your application and our team is reviewing it carefully. We aim to get back to all applicants within 5 business days.\n\nBest regards,\nDevLumiq HRMS`;
   return { subject, html, text };
 }
 

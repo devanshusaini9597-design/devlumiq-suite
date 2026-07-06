@@ -80,17 +80,13 @@ export default function Navbar() {
           <LandingLocaleSwitcher />
 
           <a
-            href={process.env.NEXT_PUBLIC_ATS_URL ?? 'https://ats.workflow.mk'}
-            target="_blank"
-            rel="noopener noreferrer"
+            href="/login"
             className="text-sm font-medium text-white/70 hover:text-white px-2 xl:px-3 py-2 transition-colors whitespace-nowrap"
           >
             {t('nav.login')}
           </a>
           <a
-            href={`${process.env.NEXT_PUBLIC_ATS_URL ?? 'https://ats.workflow.mk'}/register`}
-            target="_blank"
-            rel="noopener noreferrer"
+            href="/register"
             className="group relative inline-flex items-center gap-2 px-4 xl:px-5 py-2 rounded-xl text-sm font-semibold text-white overflow-hidden transition-all duration-300 hover:scale-[1.03] active:scale-[0.97]"
           >
             <div className="absolute inset-0 bg-gradient-to-r from-brand-600 to-brand-500" />
@@ -138,17 +134,13 @@ export default function Navbar() {
               ))}
               <div className="pt-3 border-t border-white/5 space-y-2">
                 <a
-                  href={process.env.NEXT_PUBLIC_ATS_URL ?? 'https://ats.workflow.mk'}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href="/login"
                   className="block px-3 py-2.5 rounded-lg text-sm font-medium text-white/60 hover:text-white hover:bg-white/5 transition-colors"
                 >
                   {t('nav.login')}
                 </a>
                 <a
-                  href={`${process.env.NEXT_PUBLIC_ATS_URL ?? 'https://ats.workflow.mk'}/register`}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href="/register"
                   className="block px-3 py-2.5 rounded-lg text-sm font-semibold text-white bg-brand-600 hover:bg-brand-500 transition-colors text-center"
                 >
                   {t('nav.getStarted')}

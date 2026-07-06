@@ -34,9 +34,9 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const post = await getPost(slug);
-  if (!post) return { title: 'Post not found — Workflow.mk ATS' };
+  if (!post) return { title: 'Post not found — DevLumiq ATS' };
   return {
-    title: `${post.title} — Workflow.mk ATS Blog`,
+    title: `${post.title} — DevLumiq ATS Blog`,
     description: post.excerpt,
   };
 }

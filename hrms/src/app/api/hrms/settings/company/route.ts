@@ -152,7 +152,7 @@ export async function PATCH(request: Request) {
           noticePeriod: body.noticePeriod ?? 60,
           payrollDay: body.payrollDay ?? 1,
           payrollCycle: body.payrollCycle || "MONTHLY",
-          currency: body.currency || "INR",
+          currency: body.currency || "MKD",
           leaveYearStart: body.leaveYearStart || "01-01",
           updatedBy: body.updatedBy || "system",
         },

@@ -121,7 +121,7 @@ export default function HeroContent() {
         custom={3}
         className="flex flex-col sm:flex-row items-start gap-4 mb-12"
       >
-        <a href={`${process.env.NEXT_PUBLIC_ATS_URL ?? 'https://ats.workflow.mk'}/register`} target="_blank" rel="noopener noreferrer" className="group relative inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl text-sm font-semibold text-white overflow-hidden transition-all duration-300 hover:scale-[1.03] hover:shadow-[0_12px_40px_-8px_rgba(13,148,136,0.5)] active:scale-[0.97]">
+        <a href="/register" className="group relative inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl text-sm font-semibold text-white overflow-hidden transition-all duration-300 hover:scale-[1.03] hover:shadow-[0_12px_40px_-8px_rgba(13,148,136,0.5)] active:scale-[0.97]">
           <div className="absolute inset-0 bg-gradient-to-r from-brand-600 via-brand-500 to-brand-600 bg-[length:200%_100%] animate-gradient-x" />
           <div className="absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
           <Zap className="w-4 h-4 relative z-10 transition-transform group-hover:rotate-12" />

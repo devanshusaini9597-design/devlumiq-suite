@@ -1,5 +1,5 @@
 /**
- * prisma/seed.js — Canonical database seed for Workflow.mk ATS
+ * prisma/seed.js — Canonical database seed for DevLumiq ATS
  *
  * Creates all 5 demo role-users + comprehensive sample data.
  * Uses upsert for users/company. Stops immediately if real data
@@ -160,12 +160,12 @@ async function main() {
     where: { slug: 'workflow' },
     update: {},
     create: {
-      name: 'Workflow.mk',
+      name: 'DevLumiq',
       slug: 'workflow',
       description: 'Enterprise-grade recruitment platform trusted by fast-growing teams worldwide.',
       website: 'https://workflow.mk',
-      metaTitle: 'Workflow.mk — Careers',
-      metaDescription: 'Join Workflow.mk and help build the future of intelligent talent acquisition.',
+      metaTitle: 'DevLumiq — Careers',
+      metaDescription: 'Join DevLumiq and help build the future of intelligent talent acquisition.',
       isPublished: true,
     },
   });

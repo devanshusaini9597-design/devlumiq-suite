@@ -1,0 +1,16 @@
+{
+  "productName": "DevLumiq",
+  "urls": {
+    "landing": "http://localhost:3000",
+    "ats": "http://localhost:3001",
+    "hrms": "http://localhost:3002"
+  },
+  "database": {
+    "landing": "file:./prisma/blog.db",
+    "ats": "file:./prisma/dev.db",
+    "hrms": "file:./prisma/dev.db"
+  },
+  "cookieDomain": "",
+  "installDependencies": true,
+  "linkDemoOrgs": true
+}

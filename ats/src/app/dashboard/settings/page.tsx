@@ -126,6 +126,56 @@ export default function SettingsPage() {
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('light');
   const [density, setDensity] = useState<'comfortable' | 'compact'>('comfortable');
 
+  // workspace / tenant branding (buyer-customizable)
+  const [companyName, setCompanyName] = useState('');
+  const [companyWebsite, setCompanyWebsite] = useState('');
+  const [companySlug, setCompanySlug] = useState('');
+  const [workspaceSaving, setWorkspaceSaving] = useState(false);
+  const [workspaceSaved, setWorkspaceSaved] = useState(false);
+
+  useEffect(() => {
+    if (tab !== 'workspace') return;
+    fetch('/api/company', { credentials: 'include', cache: 'no-store' })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.name) setCompanyName(data.name);
+        if (data?.website) setCompanyWebsite(data.website);
+        if (data?.slug) setCompanySlug(data.slug);
+      })
+      .catch(() => {});
+  }, [tab]);
+
+  const handleWorkspaceSave = async () => {
+    const name = companyName.trim();
+    if (!name) {
+      toast.error('Company name required', 'Enter your organisation name.');
+      return;
+    }
+    const slug = companySlug.trim() || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    setWorkspaceSaving(true);
+    try {
+      const res = await fetch('/api/company', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ name, slug, website: companyWebsite.trim() || null }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error('Save failed', data?.error ?? 'Could not update workspace.');
+        return;
+      }
+      setCompanySlug(data.slug ?? slug);
+      setWorkspaceSaved(true);
+      toast.success('Workspace saved', 'Your organisation branding has been updated.');
+      setTimeout(() => setWorkspaceSaved(false), 3000);
+    } catch {
+      toast.error('Save failed', 'Unexpected error');
+    } finally {
+      setWorkspaceSaving(false);
+    }
+  };
+
   useEffect(() => {
     fetch('/api/auth/session', { credentials: 'include', cache: 'no-store' })
       .then((r) => r.json())
@@ -501,33 +551,23 @@ export default function SettingsPage() {
               {tab === 'workspace' && (
                 <div className="space-y-4">
                   <div className="rounded-2xl border border-stone-200/80 bg-white p-6 sm:p-8 shadow-[var(--shadow-card)]">
-                    {sectionHd(<Building2 className="w-4.5 h-4.5 text-teal-600" />, 'Workspace Info', 'Your organisation details and branding')}
+                    {sectionHd(<Building2 className="w-4.5 h-4.5 text-teal-600" />, 'Workspace Info', 'Your organisation details — customize your company name and branding for your tenant')}
                     <div className="space-y-5">
                       <div>
                         <label className="block text-sm font-semibold text-stone-700 mb-1.5">Company Name</label>
-                        <input type="text" defaultValue="Workflow.mk" className={inputCls()} placeholder="Company name" />
+                        <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className={inputCls()} placeholder="Your company name" />
                       </div>
                       <div>
                         <label className="block text-sm font-semibold text-stone-700 mb-1.5">Website</label>
                         <div className="relative">
                           <Globe className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
-                          <input type="url" defaultValue="https://workflow.mk" className={`pl-11 ${inputCls()}`} placeholder="https://yourcompany.com" />
+                          <input type="url" value={companyWebsite} onChange={(e) => setCompanyWebsite(e.target.value)} className={`pl-11 ${inputCls()}`} placeholder="https://yourcompany.com" />
                         </div>
                       </div>
-                      <div>
-                        <label className="block text-sm font-semibold text-stone-700 mb-1.5">Timezone</label>
-                        <div className="relative">
-                          <Clock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
-                          <select className={`pl-11 ${inputCls()}`} defaultValue="UTC">
-                            {['UTC', 'UTC+1', 'UTC+2', 'UTC+5:30', 'UTC-5', 'UTC-8'].map((tz) => (
-                              <option key={tz}>{tz}</option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
+                      <p className="text-xs text-stone-500">For full careers-page branding (logo, colors, hero), use Dashboard → Company Builder.</p>
                     </div>
                     <div className="mt-6">
-                      <SaveBtn saving={false} saved={false} label="Save workspace" onClick={() => toast.success('Workspace saved', 'Workspace settings updated.')} />
+                      <SaveBtn saving={workspaceSaving} saved={workspaceSaved} label="Save workspace" onClick={handleWorkspaceSave} />
                     </div>
                   </div>
 

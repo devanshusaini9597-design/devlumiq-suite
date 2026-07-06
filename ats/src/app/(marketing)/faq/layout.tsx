@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'FAQ - Workflow.mk ATS | Frequently Asked Questions',
+  title: 'FAQ - DevLumiq ATS | Frequently Asked Questions',
   description:
-    'Find answers to common questions about Workflow.mk ATS, pricing, features, security, and more.'
+    'Find answers to common questions about DevLumiq ATS, pricing, features, security, and more.'
 };
 
 export default function FaqLayout({

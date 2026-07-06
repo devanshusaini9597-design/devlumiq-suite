@@ -56,6 +56,39 @@ export function sessionCookieOptions() {
 export async function getSession(): Promise<SessionUser | null> {
   try {
     const cookieStore = await cookies();
+
+    // Unified platform session (cross-app SSO)
+    const platformCookie = cookieStore.get('platform_session')?.value;
+    if (platformCookie) {
+      const platformSecret = process.env.PLATFORM_SESSION_SECRET || process.env.JWT_SECRET;
+      if (platformSecret) {
+        try {
+          const payload = jwt.verify(platformCookie, platformSecret) as {
+            atsUserId?: string;
+            tokenVersion?: number;
+          };
+          if (payload?.atsUserId) {
+            const user = await prisma.user.findUnique({
+              where: { id: payload.atsUserId },
+              select: { id: true, name: true, email: true, role: true, isActive: true, organizationId: true, tokenVersion: true },
+            });
+            if (user?.isActive) {
+              if (payload.tokenVersion !== undefined && user.tokenVersion !== payload.tokenVersion) {
+                return null;
+              }
+              return {
+                id: user.id,
+                name: user.name,
+                email: user.email,
+                role: user.role,
+                organizationId: user.organizationId ?? null,
+              };
+            }
+          }
+        } catch { /* fall through to ats_session */ }
+      }
+    }
+
     const cookieValue = cookieStore.get(SESSION_COOKIE)?.value;
     if (!cookieValue) return null;
 

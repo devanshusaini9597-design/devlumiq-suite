@@ -47,19 +47,19 @@ export default function Hero() {
               initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.2 }}
               className="mt-5 text-lg text-white/60 leading-relaxed max-w-lg"
             >
-              From first-day onboarding to payslip generation — Workflow.mk HRMS gives every role exactly what they need, nothing they don&apos;t.
+              From first-day onboarding to payslip generation — DevLumiq HRMS gives every role exactly what they need, nothing they don&apos;t.
             </motion.p>
 
             <motion.div
               initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.3 }}
               className="mt-8 flex flex-wrap gap-3"
             >
-              <Link href="/signup" className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-brand-500 hover:bg-brand-400 text-white font-bold text-sm shadow-xl shadow-brand-900/40 transition-all hover:-translate-y-0.5">
+              <a href={process.env.NEXT_PUBLIC_LANDING_URL ? `${process.env.NEXT_PUBLIC_LANDING_URL}/register` : '/signup'} className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-brand-500 hover:bg-brand-400 text-white font-bold text-sm shadow-xl shadow-brand-900/40 transition-all hover:-translate-y-0.5">
                 Start free trial <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link href="/login" className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-white font-semibold text-sm backdrop-blur-sm transition-all">
+              </a>
+              <a href={process.env.NEXT_PUBLIC_LANDING_URL ? `${process.env.NEXT_PUBLIC_LANDING_URL}/login` : '/login'} className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-white font-semibold text-sm backdrop-blur-sm transition-all">
                 <Play className="w-3.5 h-3.5 fill-white/60" /> Try live demo
-              </Link>
+              </a>
             </motion.div>
 
             <motion.div

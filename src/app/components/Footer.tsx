@@ -14,6 +14,8 @@ export default function Footer() {
     { label: t('nav.docs'), href: "/docs" },
     { label: t('nav.about'), href: "/about" },
     { label: t('nav.contact'), href: "/contact" },
+    { label: t('nav.login'), href: "/login" },
+    { label: t('nav.getStarted'), href: "/register" },
     { label: t('footer.privacy'), href: "/privacy" },
     { label: t('footer.terms'), href: "/terms" },
   ];
@@ -28,7 +30,7 @@ export default function Footer() {
               <Layers className="w-4 h-4 text-white" />
             </div>
             <span className="text-lg font-bold text-white tracking-tight">
-              Workflow<span className="gradient-text">.mk</span>
+              DevLumiq<span className="gradient-text"> Suite</span>
             </span>
           </div>
 

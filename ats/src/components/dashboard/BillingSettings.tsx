@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Loader2, CreditCard, ArrowUpRight, CheckCircle2, AlertTriangle, Calendar } from 'lucide-react';
+import { formatPlanPrice } from '@/lib/billing-display';
 
 interface SubscriptionData {
   subscription: {
@@ -127,6 +128,11 @@ export default function BillingSettings() {
           </div>
           <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${planColors[sub.plan] ?? ''}`}>
             {data.display.name}
+            {data.display.priceMonthly > 0 && (
+              <span className="ml-1.5 font-normal opacity-80">
+                · {formatPlanPrice(data.display.priceMonthly)}
+              </span>
+            )}
           </span>
         </div>
         <div className="space-y-4">

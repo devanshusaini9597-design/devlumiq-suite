@@ -317,7 +317,7 @@ export async function POST(request: Request) {
           const setPasswordUrl = `${appUrl}/set-password?token=${token}`;
           const emailPayload = generateEmployeeInvitationEmail(
             `${row.firstName} ${row.lastName}`.trim(),
-            company?.name || "Workflow.mk HRMS",
+            company?.name || "DevLumiq HRMS",
             setPasswordUrl,
             tempPassword,
           );

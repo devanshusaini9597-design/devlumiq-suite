@@ -3,11 +3,13 @@
   "version": "2.0.1",
   "private": true,
   "prisma": {
-    "seed": "node prisma/seed.js"
+    "seed": "node prisma/seed.js",
+    "schema": "prisma/schema.sqlite.prisma"
   },
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "prisma generate && next build",
+    "build": "node scripts/detect-db-provider.js && prisma generate && next build",
+    "postinstall": "node scripts/detect-db-provider.js && prisma generate",
     "start": "next start",
     "setup": "node setup.js",
     "seed": "node prisma/seed.js",

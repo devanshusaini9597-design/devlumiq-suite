@@ -83,6 +83,20 @@ const DEMO_WRITE_ALLOWLIST = [
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // Unified platform: redirect legacy super-admin to landing command center
+  if (pathname.startsWith('/super-admin') || pathname.startsWith('/api/super-admin')) {
+    const landing = process.env.NEXT_PUBLIC_LANDING_URL || process.env.LANDING_URL || '';
+    if (landing) {
+      if (pathname.startsWith('/api/')) {
+        return NextResponse.json(
+          { error: 'Super Admin moved to unified platform. Use workflow.mk/super-admin' },
+          { status: 410 },
+        );
+      }
+      return NextResponse.redirect(`${landing.replace(/\/$/, '')}/super-admin`);
+    }
+  }
+
   // ── Phase 9.1: Demo read-only guard ─────────────────────────────────────
   // Block all mutating requests to /api/hrms/* for demo company sessions.
   if (
@@ -124,12 +138,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL("/forgot-password", request.url));
   }
 
-  // ── Super Admin guard ─────────────────────────────────────────────────
-  // /super-admin (page) and /api/super-admin/* (API) are both checked here
-  // for cookie presence + role, in addition to each API route's own
-  // requireSuperAdmin() check (belt-and-suspenders). Checked as its own
-  // block — not folded into isProtectedHrms above — since /super-admin
-  // lives outside the /hrms/* tree entirely.
+  // ── Super Admin guard (legacy — only if landing URL not configured) ─────
   if (pathname.startsWith("/super-admin") || pathname.startsWith("/api/super-admin")) {
     const hrmsSession = request.cookies.get("hrms_session");
     const sessionValue = hrmsSession?.value;
@@ -138,6 +147,10 @@ export function middleware(request: NextRequest) {
     if (!sessionValue || sessionValue.trim() === "" || !role) {
       if (pathname.startsWith("/api/")) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      const landing = process.env.NEXT_PUBLIC_LANDING_URL || process.env.LANDING_URL || '';
+      if (landing) {
+        return NextResponse.redirect(`${landing.replace(/\/$/, '')}/login?redirect=/super-admin`);
       }
       const loginUrl = new URL("/login", request.url);
       loginUrl.searchParams.set("redirect", pathname);
@@ -157,11 +170,34 @@ export function middleware(request: NextRequest) {
     (p) => pathname === p || pathname.startsWith(p + "/"),
   );
   if (isProtectedHrms) {
-    const hrmsSession = request.cookies.get("hrms_session");
-    const sessionValue = hrmsSession?.value;
+    let hrmsSession = request.cookies.get("hrms_session");
+    let sessionValue = hrmsSession?.value;
 
-    // Check if session cookie exists and has a valid value
+    // Fallback: unified platform_session
     if (!sessionValue || sessionValue.trim() === "") {
+      const platformToken = request.cookies.get("platform_session")?.value;
+      if (platformToken?.includes('.')) {
+        try {
+          const json = atob(platformToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'));
+          const p = JSON.parse(json) as { hrmsAuthUserId?: string; role?: string };
+          if (p.hrmsAuthUserId) {
+            const role = p.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'HR_ADMIN';
+            const secret = process.env.SESSION_SECRET || '';
+            if (secret) {
+              const sessionData = `${p.hrmsAuthUserId}|${role}`;
+              // Middleware cannot easily HMAC — rely on hrms_session from unified login
+              // For dev without shared cookies, redirect to landing login
+            }
+          }
+        } catch { /* ignore */ }
+      }
+    }
+
+    if (!sessionValue || sessionValue.trim() === "") {
+      const landing = process.env.NEXT_PUBLIC_LANDING_URL || process.env.LANDING_URL || '';
+      if (landing) {
+        return NextResponse.redirect(`${landing.replace(/\/$/, '')}/login?redirect=${encodeURIComponent(request.url)}`);
+      }
       const loginUrl = new URL("/login", request.url);
       loginUrl.searchParams.set("redirect", pathname);
       return NextResponse.redirect(loginUrl);

@@ -530,12 +530,12 @@ export async function POST(request: NextRequest) {
 
     const meta = DEMO_USERS[role];
 
-    // Ensure the Workflow.mk demo company exists
+    // Ensure the DevLumiq demo company exists
     const company = await prisma.company.upsert({
       where: { slug: 'workflow' },
       update: {},
       create: {
-        name: 'Workflow.mk',
+        name: 'DevLumiq',
         slug: 'workflow',
         description: 'Enterprise-grade recruitment platform trusted by fast-growing teams worldwide.',
         website: 'https://workflow.mk',

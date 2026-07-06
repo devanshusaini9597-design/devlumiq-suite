@@ -209,7 +209,7 @@ async function main() {
   console.log("🏢 Creating demo company...");
   const demoCompany = await prisma.company.create({
     data: {
-      name: "Workflow.mk Demo",
+      name: "Demo Company",
       slug: "workflow-demo",
     },
   });
@@ -219,18 +219,18 @@ async function main() {
   console.log("🏢 Creating company settings...");
   await prisma.companySettings.create({
     data: {
-      companyName: "Workflow.mk Technologies",
-      legalName: "Workflow.mk Technologies Private Limited",
+      companyName: "Demo Company",
+      legalName: "Demo Company Private Limited",
       registrationNumber: "U72900KA2020PTC123456",
       taxId: "AABCD1234E",
       address: JSON.stringify({
-        street: "123 Tech Park, Outer Ring Road",
-        city: "Bangalore",
-        state: "Karnataka",
-        country: "India",
-        zipCode: "560103",
+        street: "123 Tech Park",
+        city: "Skopje",
+        state: "",
+        country: "North Macedonia",
+        zipCode: "1000",
       }),
-      phone: "+91-80-12345678",
+      phone: "+389-2-1234567",
       email: "hr@workflow.mk",
       website: "https://workflow.mk",
       primaryColor: "#6366f1",
@@ -242,7 +242,7 @@ async function main() {
       noticePeriod: 60,
       payrollDay: 1,
       payrollCycle: "MONTHLY",
-      currency: "INR",
+      currency: "MKD",
       leaveYearStart: "01-01",
       pfRegistration: "KARBG12345000001234",
       esiRegistration: "12-34-567890-000-0001",

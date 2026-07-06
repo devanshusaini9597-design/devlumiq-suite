@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Workflow.mk ATS — v1 to v2 Upgrade Helper
+ * DevLumiq ATS — v1 to v2 Upgrade Helper
  *
  * This script safely upgrades an existing v1 database to v2.
  * It NEVER deletes data. It only creates missing structures and backfills.
@@ -125,7 +125,7 @@ async function backfillData(prisma) {
 
 async function main() {
   console.log('\n╔════════════════════════════════════════════════════════════╗');
-  console.log('║   Workflow.mk ATS — v1 → v2 Upgrade Helper                  ║');
+  console.log('║   DevLumiq ATS — v1 → v2 Upgrade Helper                  ║');
   console.log('╚════════════════════════════════════════════════════════════╝');
   console.log('\n⚠️  This script is SAFE — it only creates and backfills.');
   console.log('   It NEVER deletes existing data.\n');

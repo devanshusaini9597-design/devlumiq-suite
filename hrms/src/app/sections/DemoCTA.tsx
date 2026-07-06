@@ -14,15 +14,15 @@ export default function DemoCTA() {
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-white text-xs font-semibold mb-4">
             <Play className="w-3 h-3 fill-white" /> Live demo available
           </span>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-white mb-4">See Workflow.mk in action</h2>
+          <h2 className="text-3xl sm:text-4xl font-extrabold text-white mb-4">See DevLumiq in action</h2>
           <p className="text-white/80 text-lg mb-8 max-w-2xl mx-auto">Log in as HR Admin, Manager, or Employee and explore every feature with realistic sample data — no credit card, no setup.</p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link href="/login" className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white text-brand-700 font-bold text-sm hover:bg-brand-50 transition-colors shadow-xl">
               <Play className="w-4 h-4 fill-brand-600" /> Open live demo
             </Link>
-            <Link href="/signup" className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl border border-white/30 bg-white/10 text-white font-semibold text-sm hover:bg-white/20 transition-colors">
+            <a href={process.env.NEXT_PUBLIC_LANDING_URL ? `${process.env.NEXT_PUBLIC_LANDING_URL}/register` : '/signup'} className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl border border-white/30 bg-white/10 text-white font-semibold text-sm hover:bg-white/20 transition-colors">
               Start free trial <ArrowRight className="w-4 h-4" />
-            </Link>
+            </a>
           </div>
           <p className="mt-4 text-white/50 text-xs">Demo credentials: <code className="bg-white/10 px-2 py-0.5 rounded font-mono">hradmin@workflow.mk</code> / <code className="bg-white/10 px-2 py-0.5 rounded font-mono">Demo@1234</code></p>
         </FadeIn>

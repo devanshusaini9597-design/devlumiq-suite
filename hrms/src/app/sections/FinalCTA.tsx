@@ -18,15 +18,15 @@ export default function FinalCTA() {
             Ready to modernise your HR?
           </h2>
           <p className="text-white/60 text-lg mb-10 max-w-xl mx-auto leading-relaxed">
-            Join hundreds of companies using Workflow.mk to manage their workforce smarter. Set up takes under 10 minutes.
+            Join hundreds of companies using DevLumiq to manage their workforce smarter. Set up takes under 10 minutes.
           </p>
           <div className="flex flex-wrap justify-center gap-4">
-            <Link href="/signup" className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-brand-500 hover:bg-brand-400 text-white font-bold text-base shadow-2xl shadow-brand-900/40 transition-all hover:-translate-y-0.5">
+            <a href={process.env.NEXT_PUBLIC_LANDING_URL ? `${process.env.NEXT_PUBLIC_LANDING_URL}/register` : '/signup'} className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-brand-500 hover:bg-brand-400 text-white font-bold text-base shadow-2xl shadow-brand-900/40 transition-all hover:-translate-y-0.5">
               Start for free <ArrowRight className="w-5 h-5" />
-            </Link>
-            <Link href="/login" className="inline-flex items-center gap-2 px-8 py-4 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-white font-semibold text-base transition-all">
+            </a>
+            <a href={process.env.NEXT_PUBLIC_LANDING_URL ? `${process.env.NEXT_PUBLIC_LANDING_URL}/login` : '/login'} className="inline-flex items-center gap-2 px-8 py-4 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-white font-semibold text-base transition-all">
               <Play className="w-4 h-4 fill-white/50" /> View demo
-            </Link>
+            </a>
           </div>
         </FadeIn>
       </div>

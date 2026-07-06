@@ -25,7 +25,7 @@ export default function FinalCTA() {
             your product in days, not months.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <a href={`${process.env.NEXT_PUBLIC_ATS_URL ?? 'https://ats.workflow.mk'}/register`} target="_blank" rel="noopener noreferrer" className="btn-primary text-base group">
+            <a href="/register" className="btn-primary text-base group">
               <Zap className="w-5 h-5 transition-transform duration-300 group-hover:rotate-12" />
               Get Started
             </a>

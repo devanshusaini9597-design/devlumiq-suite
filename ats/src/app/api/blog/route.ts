@@ -23,7 +23,7 @@ export async function GET() {
     return NextResponse.json(
       posts.map((p) => ({
         ...p,
-        author: p.author?.name ?? 'Workflow.mk Team',
+        author: p.author?.name ?? 'DevLumiq Team',
       })),
     );
   } catch (err) {

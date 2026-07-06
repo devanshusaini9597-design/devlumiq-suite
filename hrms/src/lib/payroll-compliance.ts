@@ -1,7 +1,7 @@
 /**
  * payroll-compliance.ts
  * ─────────────────────
- * Country-aware payroll compliance engine for Workflow.mk HRMS.
+ * Country-aware payroll compliance engine for DevLumiq HRMS.
  *
  * Each country profile defines:
  *   - statutory deductions (employee + employer sides)

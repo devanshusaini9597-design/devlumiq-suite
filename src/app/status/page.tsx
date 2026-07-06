@@ -32,7 +32,7 @@ const stagger = {
 const services = [
   {
     name: "ATS Application",
-    url: process.env.NEXT_PUBLIC_ATS_URL ?? "https://ats.workflow.mk",
+    url: process.env.NEXT_PUBLIC_ATS_URL ?? "https://devlumiq-ats-suite.vercel.app",
     status: "operational",
     uptime: "99.9%",
     region: "cPanel Node.js",
@@ -41,7 +41,7 @@ const services = [
   },
   {
     name: "HRMS Application",
-    url: process.env.NEXT_PUBLIC_HRMS_URL ?? "https://hr.workflow.mk",
+    url: process.env.NEXT_PUBLIC_HRMS_URL ?? "https://devlumiq-hrms-suite.vercel.app",
     status: "operational",
     uptime: "99.9%",
     region: "cPanel Node.js",
@@ -50,7 +50,7 @@ const services = [
   },
   {
     name: "Marketing Site",
-    url: "https://workflow.mk",
+    url: "https://devlumiq-suite.vercel.app",
     status: "operational",
     uptime: "99.9%",
     region: "cPanel Node.js",

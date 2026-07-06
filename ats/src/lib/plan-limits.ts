@@ -70,11 +70,15 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
   },
 };
 
-export const PLAN_DISPLAY: Record<PlanId, { name: string; priceMonthly: number; priceAnnual: number }> = {
-  FREE: { name: 'Free', priceMonthly: 0, priceAnnual: 0 },
-  STARTER: { name: 'Starter', priceMonthly: 29, priceAnnual: 23 },
-  PRO: { name: 'Professional', priceMonthly: 79, priceAnnual: 63 },
-  ENTERPRISE: { name: 'Enterprise', priceMonthly: 199, priceAnnual: 159 },
+/** MKD list prices — create matching Stripe Price IDs in your dashboard. */
+export const PLAN_DISPLAY: Record<
+  PlanId,
+  { name: string; priceMonthly: number; priceAnnual: number; currency: 'MKD' }
+> = {
+  FREE: { name: 'Free', priceMonthly: 0, priceAnnual: 0, currency: 'MKD' },
+  STARTER: { name: 'Starter', priceMonthly: 1990, priceAnnual: 1590, currency: 'MKD' },
+  PRO: { name: 'Professional', priceMonthly: 4990, priceAnnual: 3990, currency: 'MKD' },
+  ENTERPRISE: { name: 'Enterprise', priceMonthly: 12990, priceAnnual: 10390, currency: 'MKD' },
 };
 
 /**

@@ -4,7 +4,7 @@ import { Star } from 'lucide-react';
 import FadeIn from './FadeIn';
 
 const TESTIMONIALS = [
-  { name: 'Priya Menon', title: 'HR Director, TechNova', avatar: 'PM', color: 'bg-brand-600', quote: 'Workflow.mk replaced three separate tools. Our payroll cycle went from 3 days to 4 hours, and managers actually love using it.' },
+  { name: 'Priya Menon', title: 'HR Director, TechNova', avatar: 'PM', color: 'bg-brand-600', quote: 'DevLumiq replaced three separate tools. Our payroll cycle went from 3 days to 4 hours, and managers actually love using it.' },
   { name: 'Rahul Sharma', title: 'Co-founder, Kira Health', avatar: 'RS', color: 'bg-violet-600', quote: "Onboarding new hires used to be a mess of emails and spreadsheets. Now it's a beautiful checklist that completes itself." },
   { name: 'Sarah Chen', title: 'VP People Ops, Flexa', avatar: 'SC', color: 'bg-amber-600', quote: 'The role-based access is exactly right. Managers see what they need, employees see their own data — nothing more, nothing less.' },
 ];

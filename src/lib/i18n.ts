@@ -7,7 +7,7 @@ export const landingLocaleLabels: Record<LandingLocale, string> = {
   mk: 'Македонски',
 };
 
-export const defaultLandingLocale: LandingLocale = 'en';
+export const defaultLandingLocale: LandingLocale = 'mk';
 
 export const LANDING_STORAGE_KEY = 'workflow-landing-locale';
 

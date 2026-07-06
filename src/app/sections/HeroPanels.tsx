@@ -80,7 +80,7 @@ export default function HeroPanels() {
               </div>
               <div className="flex-1 mx-2 sm:mx-4 md:mx-8 min-w-0">
                 <div className="max-w-sm mx-auto h-6 rounded-md bg-white/5 flex items-center justify-center px-2 border border-white/[0.04]">
-                  <span className="text-[10px] sm:text-[11px] text-white/40 font-mono truncate">ats.workflow.mk/dashboard</span>
+                  <span className="text-[10px] sm:text-[11px] text-white/40 font-mono truncate">devlumiq-ats-suite.vercel.app/dashboard</span>
                 </div>
               </div>
             </div>
@@ -105,7 +105,7 @@ export default function HeroPanels() {
                   );
                 })}
                 <a
-                  href={process.env.NEXT_PUBLIC_ATS_URL ?? 'https://ats.workflow.mk'}
+                  href={process.env.NEXT_PUBLIC_ATS_URL ?? 'https://devlumiq-ats-suite.vercel.app'}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-400 hover:text-brand-300 mt-1 transition-colors group/link"
@@ -133,7 +133,7 @@ export default function HeroPanels() {
                   );
                 })}
                 <a
-                  href={process.env.NEXT_PUBLIC_HRMS_URL ?? 'https://hr.workflow.mk'}
+                  href={process.env.NEXT_PUBLIC_HRMS_URL ?? 'https://devlumiq-hrms-suite.vercel.app'}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-cyan hover:text-accent-teal mt-1 transition-colors group/link"

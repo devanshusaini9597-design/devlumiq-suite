@@ -93,8 +93,45 @@ function parseHrmsSessionCookie(cookieValue: string): { userId: string; role: st
  */
 export async function resolveAuthUser(request: Request): Promise<AuthContext | null> {
   try {
-    // 1. Get session cookie
     const cookieStore = await cookies();
+
+    // Unified platform session
+    const platformCookie = cookieStore.get('platform_session')?.value;
+    if (platformCookie && platformCookie.includes('.')) {
+      try {
+        const payloadB64 = platformCookie.split('.')[1];
+        const json = Buffer.from(payloadB64.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+        const payload = JSON.parse(json) as { hrmsAuthUserId?: string; exp?: number };
+        if (payload.hrmsAuthUserId && (!payload.exp || payload.exp > Date.now() / 1000)) {
+          const authUser = await prisma.authUser.findUnique({
+            where: { id: payload.hrmsAuthUserId },
+            select: {
+              id: true, email: true, name: true, companyId: true, role: true, isActive: true,
+            },
+          });
+          if (authUser?.isActive) {
+            const company = await prisma.company.findUnique({
+              where: { id: authUser.companyId },
+              select: { isSuspended: true },
+            });
+            if (!company?.isSuspended) {
+              return {
+                authUser: {
+                  id: authUser.id,
+                  email: authUser.email,
+                  name: authUser.name,
+                  companyId: authUser.companyId,
+                },
+                companyId: authUser.companyId,
+                role: authUser.role,
+              };
+            }
+          }
+        }
+      } catch { /* fall through */ }
+    }
+
+    // 1. Get session cookie
     const sessionCookie = cookieStore.get('hrms_session')?.value;
     
     if (!sessionCookie) {

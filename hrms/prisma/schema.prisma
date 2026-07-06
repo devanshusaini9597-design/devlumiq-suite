@@ -6,11 +6,10 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  // directUrl is only needed for PostgreSQL + PgBouncer (connection pooling).
-  // Leave it unset for MySQL, SQLite, or direct PostgreSQL connections.
-  directUrl = env("DIRECT_URL")
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  // Optional: set DIRECT_URL in .env when using PostgreSQL + PgBouncer (Supabase pooler).
+  // directUrl = env("DIRECT_URL")
 }
 
 // ============================================================

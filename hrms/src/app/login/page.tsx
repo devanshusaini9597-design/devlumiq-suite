@@ -296,7 +296,7 @@ export default function LoginPage() {
               <Logo className="w-5 h-5 text-white" />
             </div>
             <span className="font-extrabold text-xl text-white">
-              Workflow.mk <span className="text-brand-300">HRMS</span>
+              DevLumiq <span className="text-brand-300">HRMS</span>
             </span>
           </Link>
         </div>
@@ -480,7 +480,7 @@ export default function LoginPage() {
           </motion.div>
         </div>
         <div className="relative text-stone-600 text-sm">
-          © {new Date().getFullYear()} Workflow.mk HRMS · All rights reserved
+          © {new Date().getFullYear()} DevLumiq HRMS · All rights reserved
         </div>
       </motion.div>
 
@@ -498,7 +498,7 @@ export default function LoginPage() {
                 <Logo className="w-5 h-5 text-white" />
               </div>
               <span className="font-extrabold text-lg sm:text-xl text-stone-900">
-                Workflow.mk <span className="text-brand-600">HRMS</span>
+                DevLumiq <span className="text-brand-600">HRMS</span>
               </span>
             </div>
             <Link

@@ -21,6 +21,7 @@ const PUBLIC_API_PATHS = [
   '/api/jobs/public',
   '/api/health',
   '/api/blog',
+  '/api/platform/internal',
 ];
 
 /** Edge-compatible session check — no Node.js crypto needed.
@@ -44,18 +45,57 @@ function extractSession(cookieValue: string): { userId: string; role: string; or
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  const isDashboard = pathname.startsWith('/dashboard') || pathname.startsWith('/super-admin');
+  // Unified platform: redirect legacy super-admin to landing command center
+  if (pathname.startsWith('/super-admin')) {
+    const landing = process.env.NEXT_PUBLIC_LANDING_URL || process.env.LANDING_URL || '';
+    if (landing) {
+      return NextResponse.redirect(`${landing.replace(/\/$/, '')}/super-admin`);
+    }
+  }
+
+  const isDashboard = pathname.startsWith('/dashboard');
   const isProtectedApi =
     pathname.startsWith('/api') &&
     !PUBLIC_API_PATHS.some((p) => pathname.startsWith(p));
 
   if (!isDashboard && !isProtectedApi) return NextResponse.next();
 
-  const cookieValue = request.cookies.get('ats_session')?.value;
-  const session = cookieValue ? extractSession(cookieValue) : null;
+  let cookieValue = request.cookies.get('ats_session')?.value;
+  let session = cookieValue ? extractSession(cookieValue) : null;
+
+  // Fallback: unified platform_session (cross-subdomain SSO)
+  if (!session) {
+    const platformToken = request.cookies.get('platform_session')?.value;
+    if (platformToken) {
+      const platformPayload = extractSession(platformToken);
+      if (platformPayload?.userId) {
+        session = {
+          userId: platformPayload.userId,
+          role: platformPayload.role ?? 'ADMIN',
+          organizationId: platformPayload.organizationId ?? null,
+        };
+      } else if (platformToken.includes('.')) {
+        try {
+          const json = atob(platformToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'));
+          const p = JSON.parse(json) as { atsUserId?: string; role?: string; atsOrgId?: string };
+          if (p.atsUserId) {
+            session = {
+              userId: p.atsUserId,
+              role: p.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'ADMIN',
+              organizationId: p.atsOrgId ?? null,
+            };
+          }
+        } catch { /* ignore */ }
+      }
+    }
+  }
 
   if (!session) {
     if (isDashboard) {
+      const landing = process.env.NEXT_PUBLIC_LANDING_URL || process.env.LANDING_URL || '';
+      if (landing) {
+        return NextResponse.redirect(`${landing.replace(/\/$/, '')}/login?redirect=${encodeURIComponent(request.url)}`);
+      }
       const loginUrl = new URL('/login', request.url);
       loginUrl.searchParams.set('from', pathname);
       return NextResponse.redirect(loginUrl);
@@ -63,18 +103,15 @@ export function middleware(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  // Phase 3: Role-based route guards for specific dashboard routes
+  // Role-based route guards
   const role = session.role;
 
-  // SUPER_ADMIN — can access /super-admin but also dashboard normally
-  // Guard /super-admin from non-super-admin users
-  if (pathname.startsWith('/super-admin') && role !== 'SUPER_ADMIN') {
-    return NextResponse.redirect(new URL('/dashboard', request.url));
-  }
-
-  // Guard /api/super-admin from non-super-admin (belt-and-suspenders — withSuperAdmin also checks)
-  if (pathname.startsWith('/api/super-admin') && role !== 'SUPER_ADMIN') {
-    return NextResponse.json({ error: 'Forbidden: Super Admin only' }, { status: 403 });
+  // Guard /api/super-admin — redirect to unified platform (legacy API)
+  if (pathname.startsWith('/api/super-admin')) {
+    return NextResponse.json(
+      { error: 'Super Admin moved to unified platform. Use workflow.mk/super-admin' },
+      { status: 410 },
+    );
   }
 
   // Suspended tenants: block all non-auth API calls and dashboard access

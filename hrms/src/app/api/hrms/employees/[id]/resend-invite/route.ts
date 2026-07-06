@@ -85,7 +85,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     const emailPayload = generateEmployeeInvitationEmail(
       `${employee.firstName} ${employee.lastName}`,
-      company?.name || "Workflow.mk HRMS",
+      company?.name || "DevLumiq HRMS",
       setPasswordUrl,
       tempPassword,
     );
