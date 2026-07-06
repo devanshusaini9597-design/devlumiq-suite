@@ -105,12 +105,10 @@ export default function HeroPanels() {
                   );
                 })}
                 <a
-                  href={process.env.NEXT_PUBLIC_ATS_URL ?? 'https://devlumiq-ats-suite.vercel.app'}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href="/demo"
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-400 hover:text-brand-300 mt-1 transition-colors group/link"
                 >
-                  View ATS Demo <ArrowUpRight className="w-3 h-3 transition-transform group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" />
+                  Try ATS Demo <ArrowUpRight className="w-3 h-3 transition-transform group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" />
                 </a>
               </div>
 
@@ -133,12 +131,10 @@ export default function HeroPanels() {
                   );
                 })}
                 <a
-                  href={process.env.NEXT_PUBLIC_HRMS_URL ?? 'https://devlumiq-hrms-suite.vercel.app'}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href="/demo"
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-cyan hover:text-accent-teal mt-1 transition-colors group/link"
                 >
-                  View HRMS Demo <ArrowUpRight className="w-3 h-3 transition-transform group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" />
+                  Try HRMS Demo <ArrowUpRight className="w-3 h-3 transition-transform group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" />
                 </a>
               </div>
             </div>

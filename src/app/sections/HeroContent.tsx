@@ -125,15 +125,16 @@ export default function HeroContent() {
           <div className="absolute inset-0 bg-gradient-to-r from-brand-600 via-brand-500 to-brand-600 bg-[length:200%_100%] animate-gradient-x" />
           <div className="absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
           <Zap className="w-4 h-4 relative z-10 transition-transform group-hover:rotate-12" />
-          <span className="relative z-10">Get Started</span>
+          <span className="relative z-10">Get Started Free</span>
           <ArrowRight className="w-4 h-4 relative z-10 opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300" />
         </a>
 
-        <a href="#demo" className="group inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl text-sm font-semibold text-brand-200 bg-brand-500/10 border border-brand-500/20 hover:bg-brand-500/20 hover:border-brand-500/40 transition-all duration-300 hover:scale-[1.03] active:scale-[0.97]">
-          <span className="relative flex items-center justify-center w-6 h-6 rounded-full bg-brand-500/20">
+        <a href="/demo" className="group inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl text-sm font-semibold text-white bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all duration-300 hover:scale-[1.03] active:scale-[0.97]">
+          <span className="relative flex items-center justify-center w-6 h-6 rounded-full bg-brand-500/30">
             <Play className="w-3 h-3 fill-current text-brand-300" />
           </span>
-          <span>View Live Demo</span>
+          <span>Try Demo</span>
+          <span className="px-2 py-0.5 text-[10px] font-bold bg-brand-500/20 text-brand-300 rounded-full">No Signup</span>
         </a>
       </motion.div>
 

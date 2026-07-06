@@ -11,6 +11,7 @@ import TechStack from "./sections/TechStack";
 import ComparisonSection from "./sections/Comparison";
 import IntegrationsSection from "./sections/Integrations";
 import SecurityDeepDive from "./sections/SecurityDeepDive";
+import EnterpriseFeatures from "./sections/EnterpriseFeatures";
 import EcosystemSection from "./sections/Ecosystem";
 import CodebaseMetrics from "./sections/CodebaseMetrics";
 import ArchitectureExplorer from "./sections/ArchitectureExplorer";
@@ -38,6 +39,7 @@ export default function Home() {
       <ComparisonSection />
       <IntegrationsSection />
       <SecurityDeepDive />
+      <EnterpriseFeatures />
       <EcosystemSection />
       <CodebaseMetrics />
       <ArchitectureExplorer />

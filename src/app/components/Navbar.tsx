@@ -80,6 +80,12 @@ export default function Navbar() {
           <LandingLocaleSwitcher />
 
           <a
+            href="/demo"
+            className="text-sm font-medium text-brand-400 hover:text-brand-300 px-2 xl:px-3 py-2 transition-colors whitespace-nowrap"
+          >
+            Try Demo
+          </a>
+          <a
             href="/login"
             className="text-sm font-medium text-white/70 hover:text-white px-2 xl:px-3 py-2 transition-colors whitespace-nowrap"
           >
@@ -133,6 +139,12 @@ export default function Navbar() {
                 </a>
               ))}
               <div className="pt-3 border-t border-white/5 space-y-2">
+                <a
+                  href="/demo"
+                  className="block px-3 py-2.5 rounded-lg text-sm font-medium text-brand-400 hover:text-brand-300 hover:bg-white/5 transition-colors"
+                >
+                  Try Demo
+                </a>
                 <a
                   href="/login"
                   className="block px-3 py-2.5 rounded-lg text-sm font-medium text-white/60 hover:text-white hover:bg-white/5 transition-colors"

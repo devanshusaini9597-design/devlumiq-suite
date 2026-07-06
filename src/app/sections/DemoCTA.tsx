@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { Play, Briefcase, Building2, ArrowUpRight, CircleCheckBig } from 'lucide-react';
+import { Play, Briefcase, Building2, ArrowUpRight, CircleCheckBig, Sparkles } from 'lucide-react';
 import { scaleIn } from '@/lib/landing-animations';
 
 export default function DemoCTA() {
@@ -33,14 +33,24 @@ export default function DemoCTA() {
               </h2>
               <p className="max-w-xl mx-auto text-sm sm:text-base md:text-lg text-white/60 mb-10 px-2">
                 Explore the full platform with pre-loaded demo data. No signup required
-                — log in instantly with any role.
+                — choose a role and start exploring instantly.
               </p>
+
+              {/* Main Demo Button */}
+              <a
+                href="/demo"
+                className="inline-flex items-center gap-3 px-10 py-4 rounded-2xl text-lg font-bold text-white bg-gradient-to-r from-brand-500 via-brand-600 to-cyan-500 hover:from-brand-600 hover:via-brand-700 hover:to-cyan-600 shadow-[0_8px_32px_rgba(13,148,136,0.4)] hover:shadow-[0_12px_48px_rgba(13,148,136,0.5)] transition-all duration-300 hover:scale-105 active:scale-[0.98] mb-6"
+              >
+                <Sparkles className="w-6 h-6" />
+                Try Interactive Demo
+                <ArrowUpRight className="w-5 h-5" />
+              </a>
+
+              <p className="text-sm text-white/40 mb-8">No signup required • 2-hour session • All features unlocked</p>
 
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                 <a
-                  href={process.env.NEXT_PUBLIC_ATS_URL ?? 'https://devlumiq-ats-suite.vercel.app'}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href="/demo"
                   className="btn-primary text-base group"
                 >
                   <Briefcase className="w-5 h-5 transition-transform duration-300 group-hover:scale-110" />
@@ -48,9 +58,7 @@ export default function DemoCTA() {
                   <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                 </a>
                 <a
-                  href={process.env.NEXT_PUBLIC_HRMS_URL ?? 'https://devlumiq-hrms-suite.vercel.app'}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href="/demo"
                   className="btn-secondary text-base group"
                 >
                   <Building2 className="w-5 h-5 transition-transform duration-300 group-hover:scale-110" />
