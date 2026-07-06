@@ -166,7 +166,7 @@ export class UnifiedBillingManager {
   constructor() {
     const secretKey = process.env.STRIPE_SECRET_KEY;
     if (secretKey) {
-      this.stripe = new Stripe(secretKey, { apiVersion: '2024-06-20' });
+      this.stripe = new Stripe(secretKey, { apiVersion: '2026-06-24.dahlia' });
     }
   }
 
@@ -297,15 +297,15 @@ export class UnifiedBillingManager {
       }
 
       case 'customer.subscription.updated': {
-        const subscription = event.data.object as Stripe.Subscription;
+        const subscription = event.data.object as any;
         if (subscription.metadata?.type === 'bundle_subscription') {
           return {
             event: 'subscription_updated',
             tenantId: subscription.metadata.tenantId,
             subscription: {
               status: this.mapStripeStatus(subscription.status),
-              currentPeriodStart: new Date(subscription.current_period_start * 1000),
-              currentPeriodEnd: new Date(subscription.current_period_end * 1000),
+              currentPeriodStart: new Date((subscription.current_period_start || 0) * 1000),
+              currentPeriodEnd: new Date((subscription.current_period_end || 0) * 1000),
               cancelAtPeriodEnd: subscription.cancel_at_period_end,
             },
           };
@@ -326,16 +326,18 @@ export class UnifiedBillingManager {
       }
 
       case 'invoice.payment_failed': {
-        const invoice = event.data.object as Stripe.Invoice;
-        const subscription = invoice.subscription as string;
-        // Fetch subscription to get tenant ID
-        const sub = await this.stripe.subscriptions.retrieve(subscription);
-        if (sub.metadata?.type === 'bundle_subscription') {
-          return {
-            event: 'payment_failed',
-            tenantId: sub.metadata.tenantId,
-            subscription: { status: 'PAST_DUE' },
-          };
+        const invoice = event.data.object as any;
+        const subscriptionId = invoice.subscription as string;
+        if (subscriptionId) {
+          // Fetch subscription to get tenant ID
+          const sub = await this.stripe!.subscriptions.retrieve(subscriptionId);
+          if ((sub as any).metadata?.type === 'bundle_subscription') {
+            return {
+              event: 'payment_failed',
+              tenantId: (sub as any).metadata.tenantId,
+              subscription: { status: 'PAST_DUE' },
+            };
+          }
         }
         break;
       }

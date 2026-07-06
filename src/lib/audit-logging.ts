@@ -512,7 +512,7 @@ export function createAuditMiddleware(logger: AuditLogger) {
     handler: () => Promise<Response>
   ): Promise<Response> {
     const startTime = Date.now();
-    let response: Response;
+    let response: Response | undefined;
     let result: AuditResult = 'success';
     let errorMessage: string | undefined;
 

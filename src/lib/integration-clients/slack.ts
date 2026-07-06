@@ -365,7 +365,7 @@ export class SlackClient {
   /**
    * Update a message (for approval status updates)
    */
-  async updateMessage(channel: string, ts: string, message: SlackMessage): Promise<void> {
+  async updateMessage(channel: string, ts: string, message: Omit<SlackMessage, 'channel'>): Promise<void> {
     await this.request('chat.update', {
       channel,
       ts,
