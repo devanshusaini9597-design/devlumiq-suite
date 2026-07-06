@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
   Layers, Briefcase, Users, LogOut, Crown, ChevronRight,
-  Shield, BarChart3, Loader2, ExternalLink,
+  Shield, BarChart3, Loader2, ExternalLink, Puzzle, Settings, 
+  CreditCard, Globe, Key,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
@@ -132,6 +133,60 @@ export default function PortalPage() {
               </motion.a>
             ))}
           </div>
+
+          {/* Enterprise Features */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.25 }}
+            className="mb-10"
+          >
+            <h3 className="text-sm font-semibold text-white/60 uppercase tracking-wider mb-4">
+              Enterprise Features
+            </h3>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              <a
+                href="/portal/integrations"
+                className="group p-4 rounded-xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.06] hover:border-purple-500/30 transition-all"
+              >
+                <Puzzle className="w-8 h-8 text-purple-400 mb-3" />
+                <h4 className="font-semibold text-white text-sm">Integrations</h4>
+                <p className="text-xs text-white/40 mt-1">LinkedIn, Indeed, Slack & more</p>
+              </a>
+              <a
+                href="/portal/settings/enterprise"
+                className="group p-4 rounded-xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.06] hover:border-blue-500/30 transition-all"
+              >
+                <Shield className="w-8 h-8 text-blue-400 mb-3" />
+                <h4 className="font-semibold text-white text-sm">SSO / SAML</h4>
+                <p className="text-xs text-white/40 mt-1">Enterprise identity federation</p>
+              </a>
+              <a
+                href="/portal/settings/enterprise"
+                className="group p-4 rounded-xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.06] hover:border-green-500/30 transition-all"
+              >
+                <CreditCard className="w-8 h-8 text-green-400 mb-3" />
+                <h4 className="font-semibold text-white text-sm">Unified Billing</h4>
+                <p className="text-xs text-white/40 mt-1">One subscription for all</p>
+              </a>
+              <a
+                href="/portal/settings/enterprise"
+                className="group p-4 rounded-xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.06] hover:border-amber-500/30 transition-all"
+              >
+                <Globe className="w-8 h-8 text-amber-400 mb-3" />
+                <h4 className="font-semibold text-white text-sm">Data Residency</h4>
+                <p className="text-xs text-white/40 mt-1">GDPR, HIPAA compliance</p>
+              </a>
+              <a
+                href="/portal/analytics"
+                className="group p-4 rounded-xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.06] hover:border-cyan-500/30 transition-all"
+              >
+                <BarChart3 className="w-8 h-8 text-cyan-400 mb-3" />
+                <h4 className="font-semibold text-white text-sm">Analytics</h4>
+                <p className="text-xs text-white/40 mt-1">Audit logs, API usage</p>
+              </a>
+            </div>
+          </motion.div>
 
           <motion.div
             initial={{ opacity: 0 }}
