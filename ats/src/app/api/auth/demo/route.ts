@@ -14,11 +14,7 @@ const DEMO_USERS = {
 type DemoRole = keyof typeof DEMO_USERS;
 
 function getDemoPassword(): string {
-  const pwd = process.env.DEMO_PASSWORD;
-  if (!pwd) {
-    throw new Error('DEMO_PASSWORD environment variable must be set to use demo login');
-  }
-  return pwd;
+  return process.env.DEMO_PASSWORD || 'Demo@1234';
 }
 
 // ─── Demo seed data ────────────────────────────────────────────────────────────
