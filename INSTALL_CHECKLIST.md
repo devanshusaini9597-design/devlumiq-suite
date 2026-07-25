@@ -8,25 +8,25 @@ npm run setup
 
 Then: `npm run dev:landing`, `dev:ats`, `dev:hrms` — see **[PLUG_AND_PLAY.md](./PLUG_AND_PLAY.md)**.
 
-For production, edit `suite.config.json` (URLs + MySQL `DATABASE_URL`s) and run `npm run setup` again.
+For production, edit `suite.config.json` (URLs + `DATABASE_URL`s) and run `npm run setup` again.
 
 ---
 
-Use this before handing the platform to a commercial buyer (e.g. ATSFlow.mk on `workflow.mk`).
+Use this checklist when installing DevLumiq Suite on your own domain.
 
 **Architecture:** 3 separate Next.js apps, 3 databases, 2 auth systems (bridged via bundle signup + SSO).
 
 | App | Subdomain example | Database |
 |-----|-------------------|----------|
-| Landing | `workflow.mk` | MySQL / SQLite blog DB |
-| ATS | `ats.workflow.mk` | MySQL `*_ats` |
-| HRMS | `hr.workflow.mk` | MySQL `*_hrms` |
+| Landing | `devlumiq-suite.vercel.app` | PostgreSQL recommended (blog DB) |
+| ATS | `devlumiq-ats-suite.vercel.app` | PostgreSQL recommended (MySQL/SQLite also supported) |
+| HRMS | `devlumiq-hrms-suite.vercel.app` | PostgreSQL recommended (MySQL/SQLite also supported) |
 
 ---
 
-## Phase 1 — Local verification (MySQL)
+## Phase 1 — Local verification
 
-- [ ] `cd ats && cp .env.example .env` → set `DATABASE_URL` (mysql://…)
+- [ ] `cd ats && cp .env.example .env` → set `DATABASE_URL` (postgresql://… or mysql://…)
 - [ ] `cd hrms && cp .env.example .env` → set `DATABASE_URL`, `SESSION_SECRET`
 - [ ] `cd .. && cp .env.example .env.local` → set ATS/HRMS URLs
 - [ ] Run `node setup.js` in each app — all succeed
@@ -47,22 +47,22 @@ Generate once (e.g. `openssl rand -hex 32`):
 
 **ATS `.env`:**
 ```env
-HRMS_INTERNAL_URL=https://hr.workflow.mk
+HRMS_INTERNAL_URL=https://devlumiq-hrms-suite.vercel.app
 HRMS_SYNC_SECRET=<same>
 SSO_SHARED_SECRET=<same>
 ```
 
 **HRMS `.env`:**
 ```env
-ATS_URL=https://ats.workflow.mk
+ATS_URL=https://devlumiq-ats-suite.vercel.app
 HRMS_SYNC_SECRET=<same>
 SSO_SHARED_SECRET=<same>
 ```
 
 **Landing `.env.local`:**
 ```env
-NEXT_PUBLIC_ATS_URL=https://ats.workflow.mk
-NEXT_PUBLIC_HRMS_URL=https://hr.workflow.mk
+NEXT_PUBLIC_ATS_URL=https://devlumiq-ats-suite.vercel.app
+NEXT_PUBLIC_HRMS_URL=https://devlumiq-hrms-suite.vercel.app
 HRMS_SYNC_SECRET=<same>
 ```
 
@@ -71,8 +71,8 @@ HRMS_SYNC_SECRET=<same>
 ## Phase 3 — Platform operator (Unified Super Admin)
 
 - [ ] Set `SUPER_ADMIN_BOOTSTRAP_SECRET` in landing `.env.local` (auto via `npm run setup`)
-- [ ] Visit `https://workflow.mk/setup` → create platform operator account
-- [ ] Bookmark: `https://workflow.mk/super-admin`
+- [ ] Visit `https://devlumiq-suite.vercel.app/setup` → create platform operator account
+- [ ] Bookmark: `https://devlumiq-suite.vercel.app/super-admin`
 - [ ] ATS/HRMS `/super-admin` redirect here automatically
 
 **Note:** One Super Admin panel on the landing site — manages all tenants across ATS + HRMS.
@@ -81,10 +81,10 @@ HRMS_SYNC_SECRET=<same>
 
 ## Phase 4 — Customer onboarding (one signup → both apps)
 
-- [ ] Point customers to `https://workflow.mk/register`
+- [ ] Point customers to `https://devlumiq-suite.vercel.app/register`
 - [ ] Registration creates Platform tenant + ATS + HRMS atomically
-- [ ] Customer signs in at `https://workflow.mk/login` → `/portal`
-- [ ] Test: portal → ATS and HRMS open with same session (production: `SESSION_COOKIE_DOMAIN=.workflow.mk`)
+- [ ] Customer signs in at `https://devlumiq-suite.vercel.app/login` → `/portal`
+- [ ] Test: portal → ATS and HRMS open with same session (production: `SESSION_COOKIE_DOMAIN=.devlumiq-suite.vercel.app`)
 
 ---
 
@@ -114,8 +114,8 @@ Create products in Stripe dashboard in **MKD**. List prices in code (align Strip
 **HRMS env:** `STRIPE_HRMS_PRICE_STARTER`, `STRIPE_HRMS_PRICE_PRO`, `STRIPE_HRMS_PRICE_ENTERPRISE`
 
 **Webhooks:**
-- `https://ats.workflow.mk/api/billing/webhook`
-- `https://hr.workflow.mk/api/billing/webhook`
+- `https://devlumiq-ats-suite.vercel.app/api/billing/webhook`
+- `https://devlumiq-hrms-suite.vercel.app/api/billing/webhook`
 
 - [ ] Sandbox checkout tested on both apps
 - [ ] Webhook updates plan after payment
@@ -139,8 +139,8 @@ Already configured in this build:
 
 ## Phase 8 — Production (cPanel)
 
-- [ ] Node.js 18+ for each app
-- [ ] 3 MySQL databases
+- [ ] Node.js 20+ for each app
+- [ ] 3 databases (PostgreSQL recommended, or MySQL on cPanel)
 - [ ] SSL on all subdomains
 - [ ] SMTP configured (both apps)
 - [ ] `NODE_ENV=production`
@@ -168,12 +168,12 @@ MySQL: use `node setup.js` / `prisma db push` — **do not** run PostgreSQL-only
 
 | Works | Limitation |
 |-------|------------|
-| Full ATS + HRMS on separate subdomains | Single login via workflow.mk |
-| One registration on workflow.mk | Platform user table + atomic provision |
+| Full ATS + HRMS on separate subdomains | Single login via devlumiq-suite.vercel.app |
+| One registration on devlumiq-suite.vercel.app | Platform user table + atomic provision |
 | Auto employee on Hired | Automatic — platform links ATS↔HRMS orgs |
 | MKD via Stripe | You configure prices in Stripe |
 | Macedonian UI | Verify coverage on your flows |
-| Unified super-admin | workflow.mk/super-admin only |
+| Unified super-admin | devlumiq-suite.vercel.app/super-admin only |
 | Blog CMS on landing | Homepage/pricing still code-based |
 | Job board “posting” | Stub — DB record only, not live LinkedIn/Indeed |
 

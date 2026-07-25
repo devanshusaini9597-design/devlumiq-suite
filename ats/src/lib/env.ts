@@ -12,7 +12,33 @@ const OPTIONAL_WITH_WARNINGS = [
   'SMTP_PASS',
 ] as const;
 
+function assertProductionFileStorage(): void {
+  const provider = (process.env.FILE_STORAGE_PROVIDER || 'local').toLowerCase();
+  if (provider === 'local') {
+    throw new Error(
+      '[env] FILE_STORAGE_PROVIDER=local is not allowed in production (ephemeral disks lose uploads). ' +
+        'Set FILE_STORAGE_PROVIDER=s3 or FILE_STORAGE_PROVIDER=r2 with the matching credentials.',
+    );
+  }
+  if (provider === 's3') {
+    const needed = ['AWS_S3_BUCKET', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY'];
+    const missing = needed.filter((k) => !process.env[k]);
+    if (missing.length) {
+      throw new Error(`[env] S3 storage selected but missing: ${missing.join(', ')}`);
+    }
+  }
+  if (provider === 'r2') {
+    const needed = ['R2_ACCOUNT_ID', 'R2_BUCKET', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'];
+    const missing = needed.filter((k) => !process.env[k]);
+    if (missing.length) {
+      throw new Error(`[env] R2 storage selected but missing: ${missing.join(', ')}`);
+    }
+  }
+}
+
 export function validateEnv(): void {
+  // `next build` sets NODE_ENV=production; skip storage/runtime checks during compile.
+  if (process.env.NEXT_PHASE === 'phase-production-build') return;
   if (process.env.NODE_ENV !== 'production') return;
 
   const missing = REQUIRED_PROD.filter((key) => !process.env[key]);
@@ -21,6 +47,11 @@ export function validateEnv(): void {
       `[env] Missing required environment variables: ${missing.join(', ')}. ` +
         'Set them in your deployment environment before starting.',
     );
+  }
+
+  // Allow explicit override for persistent VPS deployments that keep local disk.
+  if (process.env.ALLOW_LOCAL_FILE_STORAGE !== 'true') {
+    assertProductionFileStorage();
   }
 
   for (const key of OPTIONAL_WITH_WARNINGS) {
@@ -50,6 +81,6 @@ export const env = {
   get SMTP_USER() { return process.env.SMTP_USER; },
   get SMTP_PASS() { return process.env.SMTP_PASS; },
   get FROM_EMAIL() { return process.env.FROM_EMAIL || process.env.SMTP_FROM || 'noreply@devlumiq.com'; },
-  get FROM_NAME() { return process.env.FROM_NAME || process.env.NEXT_PUBLIC_PRODUCT_NAME || 'DevLumiq ATS'; },
+  get FROM_NAME() { return process.env.FROM_NAME || process.env.NEXT_PUBLIC_PRODUCT_NAME || 'DevLumiq Suite'; },
   isProd: process.env.NODE_ENV === 'production',
 };

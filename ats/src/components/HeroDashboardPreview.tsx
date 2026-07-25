@@ -330,7 +330,7 @@ export default function HeroDashboardPreview() {
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-500/90" />
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/90" />
               </div>
-              <span className="flex-1 text-center text-[10px] sm:text-[11px] text-stone-500 font-mono truncate px-2">ats.workflow.mk/dashboard</span>
+              <span className="flex-1 text-center text-[10px] sm:text-[11px] text-stone-500 font-mono truncate px-2">ats.devlumiq.com/dashboard</span>
               <div className="w-8 sm:w-12 flex-shrink-0" />
             </div>
 
@@ -340,7 +340,7 @@ export default function HeroDashboardPreview() {
                 <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-brand-500 flex items-center justify-center shadow-lg shadow-brand-500/30 flex-shrink-0">
                   <Logo className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
                 </div>
-                <p className="text-[8px] sm:text-[9px] font-bold text-white text-center leading-tight px-0.5 sm:px-1 flex-shrink-0">DevLumiq ATS</p>
+                <p className="text-[8px] sm:text-[9px] font-bold text-white text-center leading-tight px-0.5 sm:px-1 flex-shrink-0">DevLumiq Suite</p>
                 <nav className="flex-1 flex flex-col gap-0.5 sm:gap-1 w-full px-1.5 sm:px-2 min-h-0">
                   {navItems.map((item) => {
                     const Icon = item.icon;

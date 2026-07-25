@@ -138,9 +138,25 @@
   .card-ats-bordered:hover {
     box-shadow: var(--shadow-elevated);
   }
-  /* Icon container - standard size and radius */
+  /* Icon container — matches PageHeader */
   .icon-box-ats {
-    @apply w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0;
+    @apply w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-brand-500 via-brand-600 to-teal-700 shadow-lg shadow-brand-500/20 ring-1 ring-white/20 ring-inset;
+  }
+  .icon-box-ats > svg {
+    @apply w-5 h-5 sm:w-6 sm:h-6 text-white;
+  }
+
+  /* Toolbar / filter row shell */
+  .toolbar-ats {
+    @apply card-ats-bordered p-4;
+  }
+
+  /* Table shell with safe overflow */
+  .table-shell-ats {
+    @apply card-ats-bordered overflow-hidden;
+  }
+  .table-scroll-ats {
+    @apply w-full overflow-x-auto;
   }
   
   /* Shimmer animation */
@@ -369,9 +385,43 @@
     @apply focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500;
   }
   
-  /* Input styling */
+  /* Input styling — consistent py/focus across settings + admin forms */
   .input-ats {
-    @apply w-full px-4 py-3 rounded-xl border border-stone-200 bg-white text-stone-900 placeholder:text-stone-400 focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none transition-all;
+    @apply w-full px-4 py-2.5 rounded-xl border border-stone-200 bg-stone-50 text-sm text-stone-900 placeholder:text-stone-400 focus:bg-white focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none transition-all;
+    background-clip: padding-box;
+  }
+  
+  /* Fix autofill text overlapping with left icons (e.g., pl-11 inputs) */
+  .input-ats:-webkit-autofill,
+  .input-ats:-webkit-autofill:hover,
+  .input-ats:-webkit-autofill:focus,
+  .input-ats:-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0 30px #fafaf9 inset !important;
+    box-shadow: 0 0 0 30px #fafaf9 inset !important;
+    -webkit-text-fill-color: #292524 !important;
+    background-clip: padding-box !important;
+    padding-left: 2.75rem !important;
+  }
+  
+  /* Ensure autofilled inputs inside relative containers respect icon spacing */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 30px #fafaf9 inset !important;
+    box-shadow: 0 0 0 30px #fafaf9 inset !important;
+    -webkit-text-fill-color: #292524 !important;
+    background-clip: padding-box !important;
+  }
+  
+  /* Ensure password fields with pl-11 and pr-11 respect both paddings on autofill */
+  input[type="password"]:-webkit-autofill,
+  input[type="password"]:-webkit-autofill:hover,
+  input[type="password"]:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 30px #fafaf9 inset !important;
+    box-shadow: 0 0 0 30px #fafaf9 inset !important;
+    -webkit-text-fill-color: #292524 !important;
+    padding-left: 2.75rem !important;
+    padding-right: 2.75rem !important;
   }
   
   /* Button base - enhanced hover */

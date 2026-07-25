@@ -35,6 +35,7 @@ export async function GET() {
 
     const list = threads.map((t) => ({
       id: t.id,
+      candidateId: t.candidateId ?? null,
       subject: t.subject,
       createdAt: t.createdAt.toISOString(),
       lastMessageAt: t.lastMessageAt.toISOString(),
@@ -48,6 +49,7 @@ export async function GET() {
             direction: t.messages[0].direction,
             isRead: t.messages[0].isRead,
             sentAt: t.messages[0].sentAt.toISOString(),
+            channel: t.messages[0].channel,
           }
         : null,
     }));

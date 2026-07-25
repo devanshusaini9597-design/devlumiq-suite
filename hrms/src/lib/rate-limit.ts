@@ -125,7 +125,8 @@ export async function checkRateLimit(
 }
 
 export function getRateLimitKey(request: Request, prefix: string): string {
+  const cf = request.headers.get('cf-connecting-ip')?.trim();
   const forwarded = request.headers.get('x-forwarded-for');
-  const ip = forwarded?.split(',')[0]?.trim() ?? '127.0.0.1';
+  const ip = cf || forwarded?.split(',')[0]?.trim() || '127.0.0.1';
   return `${prefix}:${ip}`;
 }

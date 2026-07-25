@@ -1,22 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { withAuth } from '@/lib/with-permission';
+import { withOrg } from '@/lib/with-permission';
 import { sanitizeHtml } from '@/lib/sanitize';
+import { assertCandidateInOrg } from '@/lib/tenant-guards';
 
-export const GET = withAuth(async (
+export const GET = withOrg(async (
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
-  session
+  session,
 ) => {
   try {
     const { id: candidateId } = await params;
-    if (session.organizationId) {
-      const candidate = await prisma.candidate.findUnique({ where: { id: candidateId }, select: { organizationId: true } });
-      if (!candidate) return NextResponse.json({ error: 'Candidate not found' }, { status: 404 });
-      if (candidate.organizationId && candidate.organizationId !== session.organizationId) {
-        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-      }
-    }
+    const check = await assertCandidateInOrg(candidateId, session.organizationId);
+    if (!check.ok) return check.response;
+
     const notes = await prisma.candidateNote.findMany({
       where: { candidateId },
       orderBy: { createdAt: 'desc' },
@@ -27,7 +24,7 @@ export const GET = withAuth(async (
         authorName: n.authorName,
         body: n.body,
         createdAt: n.createdAt.toISOString(),
-      }))
+      })),
     );
   } catch (e) {
     console.error('GET /api/candidates/[id]/notes', e);
@@ -35,26 +32,23 @@ export const GET = withAuth(async (
   }
 });
 
-export const POST = withAuth(async (
+export const POST = withOrg(async (
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
-  session
+  session,
 ) => {
   try {
     const { id: candidateId } = await params;
+    const check = await assertCandidateInOrg(candidateId, session.organizationId);
+    if (!check.ok) return check.response;
+
     const body = await request.json();
-    const authorName = (body?.authorName ?? body?.author ?? 'Recruiter').toString().trim() || 'Recruiter';
+    const authorName = (body?.authorName ?? body?.author ?? session.name ?? 'Recruiter').toString().trim() || 'Recruiter';
     const noteBody = sanitizeHtml((body?.body ?? body?.text ?? '').toString().trim());
     if (!noteBody) {
       return NextResponse.json({ error: 'Body is required' }, { status: 400 });
     }
-    const candidate = await prisma.candidate.findUnique({ where: { id: candidateId } });
-    if (!candidate) {
-      return NextResponse.json({ error: 'Candidate not found' }, { status: 404 });
-    }
-    if (session.organizationId && candidate.organizationId && candidate.organizationId !== session.organizationId) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    }
+
     const note = await prisma.candidateNote.create({
       data: { candidateId, authorName, body: noteBody },
     });

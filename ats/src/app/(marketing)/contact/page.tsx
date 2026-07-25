@@ -15,9 +15,9 @@ import { required, email as validateEmail } from '@/lib/validation';
 /* â”€â”€â”€ Static data â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 const contactInfoKeys = [
-  { icon: Mail,    titleKey: 'contact.emailTitle',  value: 'support@workflow.mk',                    descKey: 'contact.emailDesc',  href: 'mailto:support@workflow.mk', color: 'from-brand-500 to-teal-600',      glow: 'rgba(13,148,136,0.25)'  },
-  { icon: Phone,   titleKey: 'contact.phoneTitle',  value: '+1 (555) 123-4567',                           descKey: 'contact.phoneDesc',  href: 'tel:+15551234567',               color: 'from-violet-500 to-purple-600',  glow: 'rgba(139,92,246,0.2)'   },
-  { icon: MapPin,  titleKey: 'contact.officeTitle', value: '123 Hiring Street, San Francisco, CA 94105', descKey: 'contact.officeDesc', href: 'https://maps.google.com',        color: 'from-rose-500 to-pink-600',     glow: 'rgba(244,63,94,0.2)'    },
+  { icon: Mail,    titleKey: 'contact.emailTitle',  value: 'support@devlumiq.com', descKey: 'contact.emailDesc',  href: 'mailto:support@devlumiq.com', color: 'from-brand-500 to-teal-600', glow: 'rgba(13,148,136,0.25)' },
+  { icon: Clock,   titleKey: 'contact.phoneTitle',  value: 'Email support only',   descKey: 'contact.phoneDesc',  href: 'mailto:support@devlumiq.com', color: 'from-violet-500 to-purple-600', glow: 'rgba(139,92,246,0.2)' },
+  { icon: MapPin,  titleKey: 'contact.officeTitle', value: 'Self-hosted product',  descKey: 'contact.officeDesc', href: '/docs',                       color: 'from-rose-500 to-pink-600',   glow: 'rgba(244,63,94,0.2)' },
 ];
 
 const teamAvatars = [

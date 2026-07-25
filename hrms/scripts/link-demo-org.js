@@ -7,7 +7,7 @@ if (!atsOrgId) {
 const p = new PrismaClient();
 p.company
   .update({
-    where: { slug: 'workflow-demo' },
+    where: { slug: 'devlumiq-demo' },
     data: { atsOrgId },
     select: { id: true, name: true, atsOrgId: true },
   })

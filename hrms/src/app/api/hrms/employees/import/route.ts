@@ -131,7 +131,7 @@ export async function POST(request: Request) {
         }),
         prisma.company.findUnique({
           where: { id: companyId },
-          select: { name: true, maxEmployees: true },
+          select: { name: true, maxEmployees: true, billingMode: true },
         }),
         prisma.companySettings.findUnique({
           where: { companyId },
@@ -172,7 +172,8 @@ export async function POST(request: Request) {
           }
         }
 
-        if (company && company.maxEmployees > 0 && activeCount >= company.maxEmployees) {
+        const isSaas = (company?.billingMode ?? 'SELF_HOSTED').toUpperCase() === 'SAAS';
+        if (isSaas && company && company.maxEmployees > 0 && activeCount >= company.maxEmployees) {
           throw new Error(
             `Employee limit reached (${company.maxEmployees}). Upgrade plan to add more.`,
           );
@@ -317,7 +318,7 @@ export async function POST(request: Request) {
           const setPasswordUrl = `${appUrl}/set-password?token=${token}`;
           const emailPayload = generateEmployeeInvitationEmail(
             `${row.firstName} ${row.lastName}`.trim(),
-            company?.name || "DevLumiq HRMS",
+            company?.name || "DevLumiq Suite",
             setPasswordUrl,
             tempPassword,
           );

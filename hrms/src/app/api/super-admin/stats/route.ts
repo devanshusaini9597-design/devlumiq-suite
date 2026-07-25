@@ -1,12 +1,12 @@
 /**
  * GET /api/super-admin/stats
  *
- * Platform-level usage statistics for the HRMS Super Admin dashboard.
- * Returns tenant counts, plan distribution, recent signups, and activity.
+ * Platform-level usage statistics including MRR and churn overview.
  */
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireSuperAdmin } from '@/lib/server-auth';
+import { PLANS, type PlanKey } from '@/lib/plans';
 
 export async function GET(req: Request) {
   const auth = await requireSuperAdmin(req);
@@ -28,6 +28,10 @@ export async function GET(req: Request) {
     totalEmployees,
     planDistribution,
     recentTenants,
+    activeSubs,
+    canceledLast30d,
+    pastDueCount,
+    payingAtStartOfPeriod,
   ] = await Promise.all([
     prisma.company.count(),
     prisma.company.count({ where: { isSuspended: false } }),
@@ -48,6 +52,27 @@ export async function GET(req: Request) {
         _count: { select: { users: true } },
       },
     }),
+    prisma.hRMSSubscription.findMany({
+      where: { status: { in: ['ACTIVE', 'TRIALING', 'PAST_DUE'] }, plan: { not: 'FREE' } },
+      select: { plan: true, status: true },
+    }),
+    prisma.hRMSSubscription.count({
+      where: {
+        status: 'CANCELED',
+        updatedAt: { gte: thirtyDaysAgo },
+        plan: { not: 'FREE' },
+      },
+    }),
+    prisma.hRMSSubscription.count({ where: { status: 'PAST_DUE' } }),
+    // Approximate "paying base" 30d ago: current paying + canceled in last 30d
+    prisma.hRMSSubscription.count({
+      where: {
+        OR: [
+          { status: { in: ['ACTIVE', 'TRIALING', 'PAST_DUE'] }, plan: { not: 'FREE' } },
+          { status: 'CANCELED', updatedAt: { gte: thirtyDaysAgo }, plan: { not: 'FREE' } },
+        ],
+      },
+    }),
   ]);
 
   const planCounts = planDistribution.reduce(
@@ -58,9 +83,24 @@ export async function GET(req: Request) {
     {} as Record<string, number>,
   );
 
-  // Tenants without an HRMSSubscription record default to FREE
   const tenantsWithSub = (Object.values(planCounts) as number[]).reduce((a, b) => a + b, 0);
   planCounts['FREE'] = ((planCounts['FREE'] as number) ?? 0) + (totalTenants - (tenantsWithSub as number));
+
+  // MRR from active (non-free) subscriptions using list prices
+  let mrr = 0;
+  const mrrByPlan: Record<string, number> = { STARTER: 0, PRO: 0, ENTERPRISE: 0 };
+  for (const sub of activeSubs) {
+    const key = sub.plan as PlanKey;
+    if (key === 'FREE') continue;
+    const price = PLANS[key]?.price ?? 0;
+    mrr += price;
+    if (key in mrrByPlan) mrrByPlan[key] += price;
+  }
+
+  const churnRate =
+    payingAtStartOfPeriod > 0
+      ? Math.round((canceledLast30d / payingAtStartOfPeriod) * 1000) / 10
+      : 0;
 
   return NextResponse.json({
     overview: {
@@ -71,7 +111,14 @@ export async function GET(req: Request) {
       newTenantsLast7d,
       totalUsers,
       totalEmployees,
+      mrr,
+      arr: mrr * 12,
+      churnRate30d: churnRate,
+      canceledLast30d,
+      pastDueCount,
+      payingTenants: activeSubs.length,
     },
+    mrrByPlan,
     planDistribution: {
       FREE: planCounts['FREE'] ?? 0,
       STARTER: planCounts['STARTER'] ?? 0,

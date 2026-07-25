@@ -2,7 +2,7 @@
 
 export const dynamic = 'force-dynamic';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, Suspense, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -11,59 +11,68 @@ import Logo from '@/components/Logo';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import { useToast } from '@/components/ui/Toast';
 import { email as validateEmail } from '@/lib/validation';
+import { clientBundleRegisterUrl } from '@/lib/platform-urls';
 
-const DEMO_ROLES = [
-  {
-    role: 'ADMIN',
+const REGISTER_URL = clientBundleRegisterUrl();
+
+const DEMO_ROLE_UI = {
+  ADMIN: {
     label: 'Admin',
-    email: 'admin@workflow.mk',
     icon: Crown,
     bg: 'bg-orange-500',
     ringColor: 'ring-orange-400/50',
     labelBg: 'bg-orange-50',
     labelText: 'text-orange-700',
   },
-  {
-    role: 'RECRUITER',
+  RECRUITER: {
     label: 'Recruiter',
-    email: 'recruiter@workflow.mk',
     icon: Briefcase,
     bg: 'bg-blue-500',
     ringColor: 'ring-blue-400/50',
     labelBg: 'bg-blue-50',
     labelText: 'text-blue-700',
   },
-  {
-    role: 'HIRING_MANAGER',
+  HIRING_MANAGER: {
     label: 'HR Manager',
-    email: 'hiring@workflow.mk',
     icon: UserCheck,
     bg: 'bg-purple-500',
     ringColor: 'ring-purple-400/50',
     labelBg: 'bg-purple-50',
     labelText: 'text-purple-700',
   },
-  {
-    role: 'INTERVIEWER',
+  INTERVIEWER: {
     label: 'Interviewer',
-    email: 'interviewer@workflow.mk',
     icon: Star,
     bg: 'bg-teal-500',
     ringColor: 'ring-teal-400/50',
     labelBg: 'bg-teal-50',
     labelText: 'text-teal-700',
   },
-  {
-    role: 'VIEWER',
+  VIEWER: {
     label: 'Viewer',
-    email: 'viewer@workflow.mk',
     icon: Eye,
     bg: 'bg-stone-500',
     ringColor: 'ring-stone-400/50',
     labelBg: 'bg-stone-100',
     labelText: 'text-stone-700',
   },
-] as const;
+} as const;
+
+type DemoRoleKey = keyof typeof DEMO_ROLE_UI;
+
+const FALLBACK_DEMO_ROLES = (Object.keys(DEMO_ROLE_UI) as DemoRoleKey[]).map((role) => ({
+  role,
+  email:
+    role === 'ADMIN'
+      ? 'admin@demo.devlumiq.com'
+      : role === 'RECRUITER'
+        ? 'recruiter@demo.devlumiq.com'
+        : role === 'HIRING_MANAGER'
+          ? 'hiring@demo.devlumiq.com'
+          : role === 'INTERVIEWER'
+            ? 'interviewer@demo.devlumiq.com'
+            : 'viewer@demo.devlumiq.com',
+}));
 
 function GoogleIcon({ className }: { className?: string }) {
   return (
@@ -98,6 +107,9 @@ function LoginForm() {
   const { t } = useLocale();
   const toast = useToast();
   const justVerified = searchParams.get('verified') === '1';
+  const demoParam = searchParams.get('demo');
+  const emailParam = searchParams.get('email');
+  const redirectPath = searchParams.get('redirect');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -107,6 +119,27 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({}); 
+  const [demoRoles, setDemoRoles] = useState(FALLBACK_DEMO_ROLES);
+  const [mfaStep, setMfaStep] = useState(false);
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaEnrollmentRequired, setMfaEnrollmentRequired] = useState(false);
+  const [useBackupCode, setUseBackupCode] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/auth/demo', { credentials: 'include' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data?.users) && data.users.length > 0) {
+          setDemoRoles(
+            data.users.map((u: { role: string; email: string }) => ({
+              role: u.role as DemoRoleKey,
+              email: u.email,
+            })),
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -134,6 +167,16 @@ function LoginForm() {
         toast.error(t('login.signIn') + ' failed', msg);
         return;
       }
+      if (data?.mfaRequired) {
+        setMfaStep(true);
+        setMfaCode('');
+        setUseBackupCode(false);
+        return;
+      }
+      if (data?.mfaEnrollmentRequired) {
+        setMfaEnrollmentRequired(true);
+        toast.error('MFA required', data?.message || 'Complete MFA setup in Settings');
+      }
       const user = data?.user ?? {};
       localStorage.setItem('token', data?.token ?? 'demo-' + Date.now());
       localStorage.setItem('userEmail', user.email ?? loginEmail);
@@ -145,7 +188,16 @@ function LoginForm() {
         localStorage.removeItem('loginRememberEmail');
       }
       sessionStorage.removeItem('welcome-shown');
-      router.push('/dashboard');
+      const target = data?.mfaEnrollmentRequired
+        ? '/dashboard/settings?mfa=1'
+        : redirectPath && redirectPath.startsWith('/')
+          ? redirectPath
+          : '/dashboard';
+      if (isDemo || redirectPath || data?.mfaEnrollmentRequired) {
+        window.location.href = target;
+      } else {
+        router.push(target);
+      }
     } catch {
       const msg = t('common.error');
       setError(msg);
@@ -153,6 +205,38 @@ function LoginForm() {
     } finally {
       setLoading(false);
       setDemoLoadingRole(null);
+    }
+  };
+
+  const verifyMfa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch('/api/auth/mfa/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: mfaCode.trim(), useBackupCode }),
+        credentials: 'include',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data?.error || 'Invalid MFA code');
+        toast.error('MFA failed', data?.error || 'Invalid code');
+        return;
+      }
+      const user = data?.user ?? {};
+      localStorage.setItem('token', data?.token ?? 'demo-' + Date.now());
+      localStorage.setItem('userEmail', user.email ?? email);
+      localStorage.setItem('userName', user.name ?? email.split('@')[0]);
+      localStorage.setItem('isLoggedIn', 'true');
+      sessionStorage.removeItem('welcome-shown');
+      const target = redirectPath && redirectPath.startsWith('/') ? redirectPath : '/dashboard';
+      window.location.href = target;
+    } catch {
+      setError(t('common.error'));
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -173,10 +257,10 @@ function LoginForm() {
     await doLogin(email, password);
   };
 
-  const handleDemoRoleLogin = async (_roleEmail: string, roleName: string) => {
-    setFieldErrors({});
-    setError('');
+  const handleDemoRoleLogin = useCallback(async (roleEmail: string, roleName: string) => {
     setDemoLoadingRole(roleName);
+    setError('');
+    setErrorCode('');
     try {
       const res = await fetch('/api/auth/demo', {
         method: 'POST',
@@ -186,25 +270,53 @@ function LoginForm() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const msg = data?.error ?? t('common.error');
+        const msg =
+          data?.code === 'DEMO_NOT_SEEDED'
+            ? 'Demo could not connect to the database. Run npm run prod:setup on the server.'
+            : (data?.error ?? t('common.error'));
         setError(msg);
-        toast.error(t('login.signIn') + ' failed', msg);
+        setErrorCode(data?.code ?? '');
+        toast.error('Demo login failed', msg);
         return;
       }
-      const user = data?.user ?? {};
+      const user = data?.user ?? data ?? {};
       localStorage.setItem('token', 'demo-' + Date.now());
-      localStorage.setItem('userEmail', user.email ?? '');
-      localStorage.setItem('userName', user.name ?? '');
+      localStorage.setItem('userEmail', user.email ?? roleEmail);
+      localStorage.setItem('userName', user.name ?? roleEmail.split('@')[0]);
       localStorage.setItem('isLoggedIn', 'true');
       sessionStorage.removeItem('welcome-shown');
-      router.push('/dashboard');
+      const target =
+        redirectPath && redirectPath.startsWith('/') ? redirectPath : '/dashboard';
+      window.location.href = target;
     } catch {
       const msg = t('common.error');
       setError(msg);
-      toast.error(t('login.signIn') + ' failed', msg);
+      toast.error('Demo login failed', msg);
     } finally {
       setDemoLoadingRole(null);
     }
+  }, [redirectPath, t, toast]);
+
+  useEffect(() => {
+    if (emailParam) {
+      setEmail(emailParam);
+      if (!password) setPassword('Demo@1234');
+      return;
+    }
+    if (demoParam) {
+      const role = demoParam.toUpperCase() as DemoRoleKey;
+      const roleConfig = demoRoles.find((r) => r.role === role) ?? FALLBACK_DEMO_ROLES.find((r) => r.role === role);
+      if (roleConfig) {
+        setEmail(roleConfig.email);
+        setPassword('Demo@1234');
+      }
+    }
+  }, [demoParam, emailParam, demoRoles]);
+
+  const handleSsoLogin = () => {
+    const org = window.prompt('Enter your organization slug or ID for SSO:');
+    if (!org?.trim()) return;
+    window.location.href = `/api/auth/sso/start?org=${encodeURIComponent(org.trim())}`;
   };
 
   const handleSocialLogin = (provider: string) => {
@@ -322,33 +434,42 @@ function LoginForm() {
             <p className="text-stone-500 mb-7 font-medium text-sm">{t('login.signInDesc')}</p>
 
             {/* Social Login Buttons */}
-            <div className="grid grid-cols-3 gap-3 mb-6">
+            <div className="grid grid-cols-4 gap-2 sm:gap-3 mb-6">
               <button
                 type="button"
                 onClick={() => handleSocialLogin('Google')}
                 disabled={isSubmitting}
-                className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 hover:border-stone-300 transition-all text-sm font-semibold text-stone-700 disabled:opacity-50 shadow-sm"
+                className="flex items-center justify-center gap-1 sm:gap-2 py-2.5 sm:py-3 px-2 sm:px-4 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 hover:border-stone-300 transition-all text-xs sm:text-sm font-semibold text-stone-700 disabled:opacity-50 shadow-sm"
               >
-                <GoogleIcon className="w-5 h-5" />
+                <GoogleIcon className="w-4 h-4 sm:w-5 sm:h-5" />
                 <span className="hidden sm:inline">Google</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleSocialLogin('LinkedIn')}
                 disabled={isSubmitting}
-                className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 hover:border-stone-300 transition-all text-sm font-semibold text-stone-700 disabled:opacity-50 shadow-sm"
+                className="flex items-center justify-center gap-1 sm:gap-2 py-2.5 sm:py-3 px-2 sm:px-4 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 hover:border-stone-300 transition-all text-xs sm:text-sm font-semibold text-stone-700 disabled:opacity-50 shadow-sm"
               >
-                <LinkedInIcon className="w-5 h-5 text-[#0A66C2]" />
+                <LinkedInIcon className="w-4 h-4 sm:w-5 sm:h-5 text-[#0A66C2]" />
                 <span className="hidden sm:inline">LinkedIn</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleSocialLogin('GitHub')}
                 disabled={isSubmitting}
-                className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 hover:border-stone-300 transition-all text-sm font-semibold text-stone-700 disabled:opacity-50 shadow-sm"
+                className="flex items-center justify-center gap-1 sm:gap-2 py-2.5 sm:py-3 px-2 sm:px-4 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 hover:border-stone-300 transition-all text-xs sm:text-sm font-semibold text-stone-700 disabled:opacity-50 shadow-sm"
               >
-                <GitHubIcon className="w-5 h-5" />
+                <GitHubIcon className="w-4 h-4 sm:w-5 sm:h-5" />
                 <span className="hidden sm:inline">GitHub</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleSsoLogin}
+                disabled={isSubmitting}
+                className="flex items-center justify-center gap-1 sm:gap-2 py-2.5 sm:py-3 px-2 sm:px-4 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 hover:border-stone-300 transition-all text-xs sm:text-sm font-semibold text-stone-700 disabled:opacity-50 shadow-sm"
+              >
+                <Shield className="w-4 h-4 sm:w-5 sm:h-5 text-teal-600" />
+                <span className="hidden sm:inline">SSO</span>
               </button>
             </div>
 
@@ -362,6 +483,53 @@ function LoginForm() {
               </div>
             </div>
 
+            {mfaStep ? (
+            <form onSubmit={verifyMfa} className="space-y-4">
+              <div className="rounded-xl border border-brand-100 bg-brand-50/40 p-4 text-sm text-stone-700">
+                <p className="font-semibold text-stone-900 mb-1 flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-brand-600" /> Authenticator code
+                </p>
+                <p>Enter the 6-digit code from your authenticator app{useBackupCode ? ' or a backup code' : ''}.</p>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-stone-700 mb-2">
+                  {useBackupCode ? 'Backup code' : 'MFA code'}
+                </label>
+                <input
+                  type="text"
+                  inputMode={useBackupCode ? 'text' : 'numeric'}
+                  autoComplete="one-time-code"
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value)}
+                  placeholder={useBackupCode ? 'XXXXXXXX' : '000000'}
+                  className="w-full px-4 py-3.5 rounded-xl border border-stone-200 bg-stone-50/50 focus:bg-white focus:ring-2 focus:ring-brand-500/15 outline-none font-medium tracking-widest text-center text-lg"
+                />
+              </div>
+              {error && <p className="text-sm text-red-600">{error}</p>}
+              <button
+                type="button"
+                onClick={() => { setUseBackupCode((v) => !v); setMfaCode(''); setError(''); }}
+                className="text-xs font-semibold text-brand-600 hover:text-brand-700"
+              >
+                {useBackupCode ? 'Use authenticator code' : 'Use a backup code instead'}
+              </button>
+              <button
+                type="submit"
+                disabled={loading || !mfaCode.trim()}
+                className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold disabled:opacity-50"
+              >
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Shield className="w-4 h-4" />}
+                Verify and continue
+              </button>
+              <button
+                type="button"
+                onClick={() => { setMfaStep(false); setMfaCode(''); setError(''); }}
+                className="w-full text-sm font-semibold text-stone-500 hover:text-stone-700"
+              >
+                Back to sign in
+              </button>
+            </form>
+            ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-sm font-semibold text-stone-700 mb-2">{t('login.email')}</label>
@@ -454,31 +622,34 @@ function LoginForm() {
                 )}
               </motion.button>
             </form>
+            )}
 
             {/* Live Demo Access Panel */}
             <div className="mt-6 pt-6 border-t border-stone-100">
-              <div className="rounded-2xl bg-gradient-to-br from-amber-50 via-orange-50/50 to-yellow-50 border border-amber-200/60 shadow-sm p-5 sm:p-6">
+              <div className="rounded-2xl bg-gradient-to-br from-amber-50 via-orange-50/50 to-yellow-50 border border-amber-200/60 shadow-sm p-4 sm:p-5 lg:p-6">
                 {/* Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2.5 bg-gradient-to-br from-amber-100 to-orange-100 rounded-xl shadow-sm flex-shrink-0">
-                      <Sparkles className="w-5 h-5 text-amber-600" />
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3 mb-3 sm:mb-4">
+                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                    <div className="p-2 sm:p-2.5 bg-gradient-to-br from-amber-100 to-orange-100 rounded-xl shadow-sm flex-shrink-0">
+                      <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600" />
                     </div>
-                    <div>
-                      <h4 className="font-bold text-stone-900 text-sm">Live Demo Access</h4>
-                      <p className="text-xs text-stone-500 mt-0.5">No sign-up required — pick a role to preview</p>
+                    <div className="min-w-0">
+                      <h4 className="font-bold text-stone-900 text-xs sm:text-sm truncate">Live Demo Access</h4>
+                      <p className="text-xs text-stone-500 mt-0.5 truncate">No sign-up required — pick a role</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-amber-100 font-mono text-xs w-fit">
+                  <div className="flex items-center gap-1 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-white border border-amber-100 font-mono text-[10px] sm:text-xs flex-shrink-0">
                     <span className="text-stone-400">pw:</span>
                     <span className="font-semibold text-amber-700">Demo@1234</span>
                   </div>
                 </div>
 
                 {/* Role grid */}
-                <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-5 gap-2.5 sm:gap-3">
-                  {DEMO_ROLES.map((dr) => {
-                    const DRIcon = dr.icon;
+                <div className="grid grid-cols-3 xs:grid-cols-4 sm:grid-cols-5 gap-1.5 sm:gap-2.5 lg:gap-3">
+                  {demoRoles.map((dr) => {
+                    const ui = DEMO_ROLE_UI[dr.role];
+                    if (!ui) return null;
+                    const DRIcon = ui.icon;
                     const isLoadingThis = demoLoadingRole === dr.role;
                     return (
                       <motion.button
@@ -488,22 +659,22 @@ function LoginForm() {
                         disabled={isSubmitting}
                         whileTap={{ scale: isSubmitting ? 1 : 0.95 }}
                         whileHover={{ scale: isSubmitting ? 1 : 1.03 }}
-                        title={`Sign in as ${dr.label}\n${dr.email}`}
-                        className={`flex flex-col items-center gap-2 py-3 px-2 rounded-xl border-2 transition-all duration-200 ${
+                        title={`Sign in as ${ui.label}\n${dr.email}`}
+                        className={`flex flex-col items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-3 px-1 sm:px-2 rounded-xl border-2 transition-all duration-200 ${
                           isSubmitting && !isLoadingThis
                             ? 'opacity-40 cursor-not-allowed border-transparent'
-                            : `cursor-pointer border-transparent hover:border-white/60 hover:shadow-md hover:ring-2 ${dr.ringColor}`
+                            : `cursor-pointer border-transparent hover:border-white/60 hover:shadow-md hover:ring-2 ${ui.ringColor}`
                         }`}
                       >
-                        <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl ${dr.bg} flex items-center justify-center shadow-sm flex-shrink-0`}>
+                        <div className={`w-8 h-8 sm:w-10 sm:h-10 lg:w-11 lg:h-11 rounded-xl ${ui.bg} flex items-center justify-center shadow-sm flex-shrink-0`}>
                           {isLoadingThis ? (
-                            <Loader2 className="w-5 h-5 text-white animate-spin" />
+                            <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 text-white animate-spin" />
                           ) : (
-                            <DRIcon className="w-5 h-5 text-white" />
+                            <DRIcon className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
                           )}
                         </div>
-                        <span className={`text-[11px] sm:text-xs font-semibold text-center leading-tight ${dr.labelText}`}>
-                          {dr.label}
+                        <span className={`text-[9px] sm:text-xs font-semibold text-center leading-tight line-clamp-2 ${ui.labelText}`}>
+                          {ui.label}
                         </span>
                       </motion.button>
                     );
@@ -514,7 +685,7 @@ function LoginForm() {
 
             <p className="text-center mt-6 text-sm text-stone-500">
               Don&apos;t have an account?{' '}
-              <Link href="/signup" className="font-bold text-brand-600 hover:text-brand-700">
+              <Link href={REGISTER_URL} className="font-bold text-brand-600 hover:text-brand-700">
                 Create one free
               </Link>
             </p>

@@ -11,7 +11,7 @@ interface JobBoard {
   icon: React.ReactNode;
   color: string;
   bgColor: string;
-  status: 'connected' | 'available' | 'pending';
+  status: 'connected' | 'available' | 'pending' | 'planned';
   clicks: number;
   applications: number;
 }
@@ -23,9 +23,9 @@ const BOARDS: JobBoard[] = [
     icon: <Linkedin className="w-5 h-5" />, 
     color: 'text-blue-600', 
     bgColor: 'bg-blue-50',
-    status: 'connected', 
-    clicks: 245, 
-    applications: 12 
+    status: 'available', 
+    clicks: 0, 
+    applications: 0 
   },
   { 
     id: 'indeed', 
@@ -33,13 +33,13 @@ const BOARDS: JobBoard[] = [
     icon: <Search className="w-5 h-5" />, 
     color: 'text-orange-600', 
     bgColor: 'bg-orange-50',
-    status: 'connected', 
-    clicks: 189, 
-    applications: 8 
+    status: 'available', 
+    clicks: 0, 
+    applications: 0 
   },
   { 
-    id: 'glassdoor', 
-    name: 'Glassdoor', 
+    id: 'naukri', 
+    name: 'Naukri', 
     icon: <Building2 className="w-5 h-5" />, 
     color: 'text-emerald-600', 
     bgColor: 'bg-emerald-50',
@@ -54,8 +54,8 @@ const BOARDS: JobBoard[] = [
     color: 'text-brand-600', 
     bgColor: 'bg-brand-50',
     status: 'connected', 
-    clicks: 67, 
-    applications: 5 
+    clicks: 0, 
+    applications: 0 
   },
 ];
 
@@ -70,28 +70,52 @@ export function JobBoardIntegration({ jobId, jobTitle }: JobBoardIntegrationProp
   const toast = useToast();
 
   const postToBoard = async (boardId: string) => {
+    const board = boards.find(b => b.id === boardId);
+    if (board?.status === 'planned') {
+      toast.error(`${board.name} auto-posting is coming soon`, 'Use your careers page today.');
+      return;
+    }
+
     setPosting(boardId);
     try {
-      await fetch(`/api/jobs/${jobId}/integrations`, {
+      if (boardId === 'web') {
+        toast.success('Live on careers page', `${jobTitle} is already public at /careers`);
+        setBoards((prev) =>
+          prev.map((b) => (b.id === boardId ? { ...b, status: 'connected' } : b)),
+        );
+        return;
+      }
+
+      const boardEnum = boardId.toUpperCase();
+      const res = await fetch('/api/jobboards/post', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          board: boardId,
-          postUrl: `https://${boardId}.com/jobs/${jobId}`,
-          externalId: `ext-${jobId}-${Date.now()}`,
-        })
+        body: JSON.stringify({ jobId, boards: [boardEnum] }),
       });
-      
-      toast.success(`Posted to ${boardId} successfully`);
-      
-      // Update local state
-      setBoards(prev => prev.map(b => 
-        b.id === boardId 
-          ? { ...b, status: 'connected', clicks: b.clicks + 1 }
-          : b
-      ));
-    } catch {
-      toast.error(`Failed to post to ${boardId}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          data.error ||
+            data.errors?.[0]?.error ||
+            `Failed to post to ${board?.name || boardId}`,
+        );
+      }
+      const posting = data.postings?.[0];
+      if (posting?.live) {
+        toast.success(`Posted to ${board?.name || boardId}`);
+      } else if (data._stub) {
+        toast.success('Staged (demo)', 'Add BYOK keys in Settings → Integrations for live posting.');
+      } else {
+        toast.success(`Processed ${board?.name || boardId}`);
+      }
+
+      setBoards((prev) =>
+        prev.map((b) =>
+          b.id === boardId ? { ...b, status: posting?.live ? 'connected' : b.status } : b,
+        ),
+      );
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : `Failed to post to ${boardId}`);
     } finally {
       setPosting(null);
     }
@@ -211,6 +235,10 @@ export function JobBoardIntegration({ jobId, jobTitle }: JobBoardIntegrationProp
                     <CheckCircle className="w-3.5 h-3.5" />
                     Active
                   </span>
+                ) : board.status === 'planned' ? (
+                  <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700 border border-amber-200">
+                    Planned
+                  </span>
                 ) : (
                   <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-stone-100 text-stone-600 border border-stone-200">
                     <div className="w-2 h-2 rounded-full bg-stone-400" />
@@ -244,6 +272,10 @@ export function JobBoardIntegration({ jobId, jobTitle }: JobBoardIntegrationProp
                       <CheckCircle className="w-3 h-3" />
                       Active
                     </span>
+                  ) : board.status === 'planned' ? (
+                    <span className="flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-700">
+                      Planned
+                    </span>
                   ) : (
                     <span className="flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-stone-100 text-stone-600">
                       <div className="w-2 h-2 rounded-full bg-stone-400" />
@@ -262,6 +294,10 @@ export function JobBoardIntegration({ jobId, jobTitle }: JobBoardIntegrationProp
                   >
                     <ExternalLink className="w-4 h-4" />
                   </motion.button>
+                ) : board.status === 'planned' ? (
+                  <span className="px-3 py-2 rounded-lg bg-amber-100 text-amber-700 font-semibold text-xs">
+                    Coming soon
+                  </span>
                 ) : (
                   <motion.button
                     whileHover={{ scale: 1.02 }}

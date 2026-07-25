@@ -1,4 +1,4 @@
-﻿# Workflow.mk ATS — Full-Stack Applicant Tracking System
+# DevLumiq Suite — Full-Stack Applicant Tracking System
 
 A modern, production-ready Applicant Tracking System (ATS) built with **Next.js 15**, **React 19**, **TypeScript**, and **Prisma ORM**. Designed for HR teams and recruitment agencies. Fully database-backed with PostgreSQL support, optimized for Vercel serverless deployment.
 
@@ -6,7 +6,7 @@ A modern, production-ready Applicant Tracking System (ATS) built with **Next.js 
 
 ## Overview
 
-Workflow.mk ATS is a complete hiring platform that includes a public-facing marketing website, a full-featured recruitment dashboard, a careers portal, and a suite of premium tools — all in a single codebase.
+DevLumiq Suite is a complete hiring platform that includes a public-facing marketing website, a full-featured recruitment dashboard, a careers portal, and a suite of premium tools — all in a single codebase.
 
 ---
 
@@ -54,7 +54,7 @@ All features work **without AI** using rule-based fallbacks. When you add an Ope
 
 | Feature | Without API Key | With API Key |
 |---------|----------------|---------------|
-| **Resume Parsing** | Regex keyword extraction + confidence scoring | GPT-powered semantic extraction with 95%+ accuracy |
+| **Resume Parsing** | Regex keyword extraction + confidence scoring | GPT-powered semantic extraction |
 | **Candidate Ranking** | Simple skill-match scoring (0–100) | AI scores with reasoning, strengths, and gap analysis |
 | **Candidate Screening** | Rule-based verdict from skill overlap | AI assessment with hiring recommendation |
 | **Job Description** | Structured template output | AI-written inclusive, compelling JD |
@@ -146,11 +146,27 @@ npx prisma migrate deploy
 # 5. Seed sample data (fresh installs only — wipes existing data)
 npm run seed
 
-# 6. Start the development server
-npm run dev
+# 6. Start the development server (use 3001 when landing is also running)
+npm run dev -- --port 3001
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and log in with `demo@workflow.mk` / `Demo@1234`.
+Open [http://localhost:3001](http://localhost:3001) and log in with **`recruiter@demo.devlumiq.com`** / **`Demo@1234`** (after seed).
+
+### Demo accounts (after `npm run seed`)
+
+All use password **`Demo@1234`**. Company slug: `devlumiq-demo` (`isDemo: true`, read-only writes).
+
+| Role | Email |
+|------|-------|
+| Admin | `admin@demo.devlumiq.com` |
+| Recruiter | `recruiter@demo.devlumiq.com` |
+| Hiring Manager | `hiring@demo.devlumiq.com` |
+| Interviewer | `interviewer@demo.devlumiq.com` |
+| Viewer | `viewer@demo.devlumiq.com` |
+
+Demo login uses **`POST /api/auth/login`** — the same path as real users. The seed script **refuses to run** if non-demo customer data exists.
+
+See [PRODUCTION_DEPLOY.md](../PRODUCTION_DEPLOY.md) and [INSTALLATION.md](../INSTALLATION.md) for Vercel + Postgres setup.
 
 ---
 
@@ -176,10 +192,11 @@ The build automatically:
 ### Step 3 — Seed Initial Data (one-time)
 
 ```bash
-npx prisma db push
-npx prisma migrate deploy
-npm run seed
+npm run prod:setup
+# or: npx prisma db push && npm run seed
 ```
+
+Use a **hosted PostgreSQL** `DATABASE_URL` on Vercel — not SQLite.
 
 ---
 
@@ -193,7 +210,8 @@ npm run seed
 | `npm run setup` | One-command setup: env + database + seed |
 | `npm run seed` | Seed sample data (refuses if real data detected) |
 | `node scripts/upgrade-v1-to-v2.js` | Safe v1 → v2 upgrade (creates tables, backfills data, never deletes) |
-| `npm run db:reset` | Wipe the database and re-seed fresh |
+| `npm run prod:setup` | Production DB: push schema + seed demo (empty DB only) |
+| `npm run test:demo` | Smoke tests for demo tenant isolation |
 
 ---
 
@@ -284,17 +302,18 @@ src/
 
 | Integration | Status | Notes |
 |-------------|--------|-------|
-| **Email/SMTP** | ✅ Real | Nodemailer — configure SMTP in .env |
-| **Checkr** | ✅ Real | Background checks via Checkr API |
-| **Zapier** | ✅ Real | Webhook-based integration |
-| **Chrome Extension** | ✅ Real | LinkedIn profile import |
-| **WhatsApp** | ✅ Real | Business API messaging |
-| **AI (OpenAI)** | ✅ Real (optional) | Resume parsing, ranking, screening, JD gen, email drafting |
-| **DocuSign** | 🔧 Stub | Workflow functional, SDK integration required |
-| **Job Boards** | 🔧 Stub | DB records created, board API integration required |
-| **Google Calendar** | 🔧 Local only | Events in DB, external sync requires OAuth setup |
-| **Slack** | ❌ Not connected | Planned integration |
-| **Outlook** | ❌ Not connected | Planned integration |
+| **Email/SMTP** | ✅ Built-in | Nodemailer — configure SMTP in .env |
+| **REST API & Webhooks** | ✅ Built-in | API keys + HMAC webhooks |
+| **Chrome Extension** | ✅ Built-in | LinkedIn profile import |
+| **Careers Portal** | ✅ Built-in | Public job listings |
+| **AI (OpenAI)** | ✅ Optional | Resume parsing, ranking, screening, JD gen, email drafting |
+| **WhatsApp** | 🔧 Stub | Business API — configure credentials |
+| **Checkr** | 🔧 Stub | Background check workflow — bring your API key |
+| **Zapier** | 🔧 Stub | Webhook endpoint; full Zapier app planned |
+| **DocuSign** | 🔧 Stub | OAuth path documented, bring your app key |
+| **Job Boards (LinkedIn, Indeed)** | 📋 Planned | Careers page is live; external auto-post is roadmap |
+| **Google Calendar / Outlook** | 📋 Planned | In-app scheduling works; external sync planned |
+| **Slack / Zoom** | 📋 Planned | On public roadmap |
 
 ---
 

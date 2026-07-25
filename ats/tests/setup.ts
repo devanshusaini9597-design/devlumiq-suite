@@ -40,6 +40,11 @@ vi.mock('@/lib/prisma', () => ({
       findUnique: vi.fn(),
       create: vi.fn(),
     },
+    job: {
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+    },
     backgroundCheck: {
       findMany: vi.fn(),
       findFirst: vi.fn(),

@@ -1,77 +1,50 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
 import { withPermission } from '@/lib/with-permission';
+import { assertCandidateInOrg } from '@/lib/tenant-guards';
+import { parseAndPersistResume } from '@/lib/resume-parse';
+import { enqueueJob, hasAsyncQueue } from '@/lib/job-queue';
 
-export const POST = withPermission('USE_RESUME_PARSER', async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
-  try {
-    const { id } = await params;
-    const data = await req.json();
-    
-    // Parse resume text and extract structured data
-    const parsedData = {
-      skills: extractSkills(data.rawText),
-      experience: extractExperience(data.rawText),
-      education: extractEducation(data.rawText),
-      name: extractName(data.rawText),
-      email: extractEmail(data.rawText),
-      phone: extractPhone(data.rawText)
-    };
+export const POST = withPermission(
+  'USE_RESUME_PARSER',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }, session) => {
+    try {
+      const { id } = await params;
+      const check = await assertCandidateInOrg(id, session.organizationId);
+      if (!check.ok) return check.response;
 
-    const resume = await prisma.resume.create({
-      data: {
+      const data = await req.json();
+      // Prefer async when a durable queue is configured (avoids Vercel timeouts).
+      // Callers can force sync with async=false / ?async=0.
+      const forceSync = data.async === false || req.nextUrl.searchParams.get('async') === '0';
+      const forceAsync = data.async === true || req.nextUrl.searchParams.get('async') === '1';
+      const asyncMode = forceAsync || (hasAsyncQueue() && !forceSync);
+
+      if (asyncMode) {
+        const job = await enqueueJob({
+          name: 'resume.parse',
+          organizationId: session.organizationId!,
+          data: {
+            candidateId: id,
+            organizationId: session.organizationId,
+            rawText: data.rawText,
+            fileName: data.fileName,
+            fileUrl: data.fileUrl,
+          },
+        });
+        return NextResponse.json({ queued: true, job }, { status: 202 });
+      }
+
+      const result = await parseAndPersistResume({
         candidateId: id,
-        fileName: data.fileName,
-        fileUrl: data.fileUrl || '/uploads/resumes/' + data.fileName,
+        organizationId: session.organizationId!,
         rawText: data.rawText,
-        parsedData
-      }
-    });
+        fileName: data.fileName,
+        fileUrl: data.fileUrl,
+      });
 
-    // Update candidate with extracted data
-    await prisma.candidate.update({
-      where: { id },
-      data: {
-        skills: parsedData.skills.length > 0 ? parsedData.skills : undefined,
-        resumeText: data.rawText,
-        ...(parsedData.name && { name: parsedData.name }),
-        ...(parsedData.email && { email: parsedData.email }),
-        ...(parsedData.phone && { phone: parsedData.phone })
-      }
-    });
-
-    return NextResponse.json({ resume, parsedData }, { status: 201 });
-  } catch (error) {
-    return NextResponse.json({ error: 'Failed to parse resume' }, { status: 500 });
-  }
-});
-
-// Simple extraction functions (in production, use AI/ML)
-function extractSkills(text: string): string[] {
-  const skillKeywords = ['JavaScript', 'TypeScript', 'React', 'Node.js', 'Python', 'Java', 'SQL', 'AWS', 'Docker', 'Kubernetes', 'GraphQL', 'Next.js', 'Prisma', 'PostgreSQL', 'MongoDB', 'Redis', 'HTML', 'CSS', 'Tailwind', 'Figma', 'Sketch', 'Adobe XD', 'Python', 'Django', 'Flask', 'Ruby', 'Rails', 'PHP', 'Laravel', 'Go', 'Rust', 'Swift', 'Kotlin', 'Flutter', 'React Native', 'Angular', 'Vue.js'];
-  return skillKeywords.filter(skill => text.toLowerCase().includes(skill.toLowerCase()));
-}
-
-function extractExperience(text: string): number {
-  const match = text.match(/(\d+)\+?\s*years?\s*(of\s*)?experience/i);
-  return match ? parseInt(match[1]) : 0;
-}
-
-function extractEducation(text: string): string[] {
-  const degrees = ['Bachelor', 'Master', 'PhD', 'MBA', 'BS', 'MS', 'BA', 'MA'];
-  return degrees.filter(deg => text.toLowerCase().includes(deg.toLowerCase()));
-}
-
-function extractName(text: string): string | null {
-  const lines = text.split('\n').filter(l => l.trim());
-  return lines[0]?.trim() || null;
-}
-
-function extractEmail(text: string): string | null {
-  const match = text.match(/[\w.-]+@[\w.-]+\.\w+/);
-  return match?.[0] || null;
-}
-
-function extractPhone(text: string): string | null {
-  const match = text.match(/[\+]?[(]?[0-9]{3}[)]?[-\s.]?[0-9]{3}[-\s.]?[0-9]{4}/);
-  return match?.[0] || null;
-}
+      return NextResponse.json(result, { status: 201 });
+    } catch {
+      return NextResponse.json({ error: 'Failed to parse resume' }, { status: 500 });
+    }
+  },
+);

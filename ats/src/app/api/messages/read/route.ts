@@ -1,32 +1,39 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireAuth } from '@/lib/auth';
+import { withOrg } from '@/lib/with-permission';
+import type { SessionUser } from '@/lib/auth';
 
-// POST /api/messages/read - Mark messages as read
-export async function POST(request: NextRequest) {
+export const POST = withOrg(async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
-    const user = await requireAuth();
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
+    const orgId = session.organizationId!;
     const body = await request.json();
     const { messageIds, threadId, markAll = false } = body;
 
-    let where: any = {};
+    const threadScope = { thread: { organizationId: orgId } };
+    let where: Record<string, unknown> = { ...threadScope };
 
     if (markAll) {
-      // Mark all unread inbound messages as read
       where = {
+        ...threadScope,
         isRead: false,
         direction: 'INBOUND',
         isDeleted: false,
       };
     } else if (messageIds && messageIds.length > 0) {
       where = {
+        ...threadScope,
         id: { in: messageIds },
         isRead: false,
       };
     } else if (threadId) {
+      const thread = await prisma.messageThread.findFirst({
+        where: { id: threadId, organizationId: orgId },
+      });
+      if (!thread) {
+        return NextResponse.json({ error: 'Thread not found' }, { status: 404 });
+      }
       where = {
+        ...threadScope,
         threadId,
         isRead: false,
         direction: 'INBOUND',
@@ -51,4 +58,4 @@ export async function POST(request: NextRequest) {
     console.error('POST /api/messages/read', e);
     return NextResponse.json({ error: 'Failed to mark as read' }, { status: 500 });
   }
-}
+});

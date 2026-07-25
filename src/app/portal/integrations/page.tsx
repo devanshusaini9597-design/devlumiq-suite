@@ -183,14 +183,13 @@ export default function IntegrationsPage() {
                 Integrations Marketplace
               </h1>
               <p className="mt-1 text-gray-600 dark:text-gray-400">
-                Connect your favorite tools in just a few clicks
+                Integration catalog — SMTP, REST API, and webhooks are live in ATS/HRMS today. Third-party connectors below are stub or planned.
               </p>
             </div>
-            <div className="flex items-center gap-4">
-              <span className="text-sm text-gray-500">
-                {integrations.filter(i => i.connected).length} connected
-              </span>
-            </div>
+          </div>
+
+          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-900/20 px-4 py-3 text-sm text-amber-900 dark:text-amber-100">
+            This marketplace is a reference catalog, not a live connect flow. Configure built-in integrations in your ATS and HRMS dashboards.
           </div>
 
           {/* Search and Filter */}
@@ -276,7 +275,12 @@ export default function IntegrationsPage() {
                           )}
                           {integration.status === 'coming_soon' && (
                             <span className="text-xs text-amber-600 dark:text-amber-400">
-                              Coming Soon
+                              Planned
+                            </span>
+                          )}
+                          {integration.status === 'available' && !integration.connected && (
+                            <span className="text-xs text-gray-500 dark:text-gray-400">
+                              Catalog / stub
                             </span>
                           )}
                         </div>
@@ -313,26 +317,11 @@ export default function IntegrationsPage() {
                         )}
                       </div>
                       
-                      {integration.status !== 'coming_soon' && (
-                        integration.connected ? (
-                          <button
-                            onClick={() => handleDisconnect(integration)}
-                            className="px-4 py-2 text-sm rounded-lg border border-red-300 text-red-600 
-                                     hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-                          >
-                            Disconnect
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => handleConnect(integration)}
-                            disabled={connecting === integration.id}
-                            className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white 
-                                     hover:bg-blue-700 transition-colors disabled:opacity-50"
-                          >
-                            {connecting === integration.id ? 'Connecting...' : 'Connect'}
-                          </button>
-                        )
-                      )}
+                      <span className="text-xs text-gray-500 dark:text-gray-400">
+                        {integration.status === 'coming_soon'
+                          ? 'On roadmap'
+                          : 'Configure in ATS/HRMS — not connected here'}
+                      </span>
                     </div>
                   </div>
                 </div>

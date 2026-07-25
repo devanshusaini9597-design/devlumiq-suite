@@ -40,14 +40,14 @@ export default function Navbar() {
           : "bg-transparent"
       }`}
     >
-      <div className="max-w-7xl mx-auto px-6 h-[72px] flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 sm:h-[72px] flex items-center justify-between gap-3 min-w-0">
         {/* Logo */}
-        <a href="/" className="flex items-center gap-2.5 group">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-accent-cyan flex items-center justify-center shadow-glow transition-shadow group-hover:shadow-glow-lg">
-            <Layers className="w-5 h-5 text-white" />
+        <a href="/" className="flex items-center gap-2 sm:gap-2.5 group min-w-0 shrink">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-brand-500 to-accent-cyan flex items-center justify-center shadow-glow transition-shadow group-hover:shadow-glow-lg shrink-0">
+            <Layers className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
           </div>
-          <span className="text-xl font-bold text-white tracking-tight">
-            DevLumiq<span className="gradient-text"> Suite</span>
+          <span className="text-base sm:text-xl font-bold text-white tracking-tight truncate">
+            DevLumiq<span className="gradient-text hidden min-[380px]:inline"> Suite</span>
           </span>
         </a>
 
@@ -83,7 +83,7 @@ export default function Navbar() {
             href="/demo"
             className="text-sm font-medium text-brand-400 hover:text-brand-300 px-2 xl:px-3 py-2 transition-colors whitespace-nowrap"
           >
-            Try Demo
+            {t('nav.liveDemo')}
           </a>
           <a
             href="/login"
@@ -123,7 +123,7 @@ export default function Navbar() {
             exit={{ opacity: 0, height: 0 }}
             className="lg:hidden border-t border-white/5 bg-[#041716]/95 backdrop-blur-xl overflow-hidden"
           >
-            <div className="max-w-7xl mx-auto px-6 py-4 space-y-1">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 space-y-1">
               {links.map((link) => (
                 <a
                   key={link.href}
@@ -143,7 +143,7 @@ export default function Navbar() {
                   href="/demo"
                   className="block px-3 py-2.5 rounded-lg text-sm font-medium text-brand-400 hover:text-brand-300 hover:bg-white/5 transition-colors"
                 >
-                  Try Demo
+                  {t('nav.liveDemo')}
                 </a>
                 <a
                   href="/login"

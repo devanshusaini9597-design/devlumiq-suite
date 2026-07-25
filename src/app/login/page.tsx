@@ -4,10 +4,12 @@ import { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, Loader2, AlertCircle, Shield, ArrowRight } from 'lucide-react';
+import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 
 function LoginForm() {
+  const { t } = useLandingLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirect = searchParams.get('redirect') || '/portal';
@@ -30,12 +32,12 @@ function LoginForm() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Login failed');
+        setError(data.error || t('loginPage.error.failed'));
         return;
       }
       router.push(data.redirect || redirect);
     } catch {
-      setError('Network error — please try again.');
+      setError(t('loginPage.error.network'));
     } finally {
       setLoading(false);
     }
@@ -54,24 +56,24 @@ function LoginForm() {
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-brand-500 to-accent-cyan shadow-glow mb-4">
               <Shield className="w-7 h-7 text-white" />
             </div>
-            <h1 className="text-2xl font-black text-white">Unified Platform Login</h1>
-            <p className="text-sm text-white/50 mt-2">One account for ATS, HRMS, and your workspace</p>
+            <h1 className="text-2xl font-black text-white">{t('loginPage.title')}</h1>
+            <p className="text-sm text-white/50 mt-2">{t('loginPage.sub')}</p>
           </div>
 
           <form onSubmit={handleSubmit} className="bg-white/[0.04] border border-white/10 rounded-2xl p-6 space-y-4 backdrop-blur-sm">
             <div>
-              <label className="block text-xs font-medium text-white/60 mb-1.5">Work email</label>
+              <label className="block text-xs font-medium text-white/60 mb-1.5">{t('loginPage.email')}</label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/50"
-                placeholder="you@company.com"
+                placeholder={t('loginPage.emailPlaceholder')}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-white/60 mb-1.5">Password</label>
+              <label className="block text-xs font-medium text-white/60 mb-1.5">{t('loginPage.password')}</label>
               <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}
@@ -99,12 +101,12 @@ function LoginForm() {
               className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-brand-600 hover:bg-brand-500 disabled:opacity-50 transition-colors"
             >
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
-              {loading ? 'Signing in…' : 'Sign in to Suite'}
+              {loading ? t('loginPage.submitting') : t('loginPage.submit')}
             </button>
 
             <p className="text-xs text-white/30 text-center">
-              New customer?{' '}
-              <a href="/register" className="text-brand-400 hover:text-brand-300">Create workspace</a>
+              {t('loginPage.newCustomer')}{' '}
+              <a href="/register" className="text-brand-400 hover:text-brand-300">{t('loginPage.createWorkspace')}</a>
             </p>
           </form>
         </motion.div>

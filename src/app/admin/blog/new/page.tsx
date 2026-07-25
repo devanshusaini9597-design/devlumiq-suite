@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import Link from 'next/link';
+import { BlogMkFieldsEditor, EMPTY_BLOG_MK } from '@/components/admin/BlogMkFieldsEditor';
 
 const GRADIENTS = [
   { label: 'Teal → Cyan',    value: 'from-teal-500 to-cyan-600' },
@@ -27,9 +28,11 @@ export default function NewPostPage() {
     title: '', excerpt: '', content: '', category: 'General',
     readTime: '5 min read', coverGradient: GRADIENTS[0].value,
     featured: false, published: false,
+    ...EMPTY_BLOG_MK,
   });
 
   const set = (k: string, v: string | boolean) => setForm(f => ({ ...f, [k]: v }));
+  const setMk = (k: keyof typeof EMPTY_BLOG_MK, v: string) => setForm(f => ({ ...f, [k]: v }));
 
   const handleSave = async (publish = false) => {
     if (!form.title.trim() || !form.content.trim()) {
@@ -78,6 +81,12 @@ export default function NewPostPage() {
           <div className="p-4 bg-red-50 border border-red-100 rounded-xl text-sm text-red-600">{error}</div>
         )}
 
+        {/* English */}
+        <div className="flex items-center gap-2 px-1">
+          <span className="text-xs font-bold uppercase tracking-widest text-teal-600">English (EN)</span>
+          <span className="text-xs text-slate-400">— required</span>
+        </div>
+
         {/* Title */}
         <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
           <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">Title *</label>
@@ -105,6 +114,17 @@ export default function NewPostPage() {
             rows={20}
             className="w-full text-sm text-slate-700 font-mono border border-slate-100 rounded-xl p-4 outline-none focus:ring-2 focus:ring-teal-500 resize-y bg-slate-50" />
         </div>
+
+        <BlogMkFieldsEditor
+          values={{
+            titleMk: form.titleMk,
+            excerptMk: form.excerptMk,
+            contentMk: form.contentMk,
+            categoryMk: form.categoryMk,
+            readTimeMk: form.readTimeMk,
+          }}
+          onChange={setMk}
+        />
 
         {/* Metadata */}
         <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 grid grid-cols-2 gap-6">

@@ -10,6 +10,8 @@ import {
   Layers,
   CheckCircle2,
 } from "lucide-react";
+import { useLandingLocale } from "@/components/providers/LandingLocaleProvider";
+import { tList } from "@/lib/landing-i18n-helpers";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -20,71 +22,30 @@ const fadeUp = {
   }),
 };
 
-const releases = [
-  {
-    version: "v2.0",
-    date: "Latest",
-    icon: ShieldCheck,
-    color: "text-accent-emerald",
-    bg: "bg-accent-emerald/15",
-    highlights: [
-      "CSRF protection with origin validation",
-      "Redis-backed rate limiting",
-      "API key hashing for secure storage",
-      "Session token versioning & instant invalidation",
-      "Email verification & password reset flows",
-      "Security headers: CSP, HSTS, X-Frame-Options",
-    ],
-  },
-  {
-    version: "v2.0 — RBAC",
-    date: "Latest",
-    icon: Layers,
-    color: "text-brand-300",
-    bg: "bg-brand-500/15",
-    highlights: [
-      "Role-based access control with multiple roles",
-      "Permission guards on API routes",
-      "withPermission() middleware guards",
-      "Organization-scoped queries throughout",
-    ],
-  },
-  {
-    version: "v2.0 — AI",
-    date: "Latest",
-    icon: Cpu,
-    color: "text-accent-cyan",
-    bg: "bg-accent-cyan/15",
-    highlights: [
-      "AI Resume Parsing with regex fallback",
-      "AI Candidate Ranking with skill-match fallback",
-      "AI Screening with rule-based verdict fallback",
-      "AI JD Generator with structured template fallback",
-      "AI Email Drafting with pre-built template fallback",
-    ],
-  },
-  {
-    version: "v2.0 — Integrations",
-    date: "Latest",
-    icon: Globe,
-    color: "text-accent-amber",
-    bg: "bg-accent-amber/15",
-    highlights: [
-      "Checkr background checks with HMAC verification",
-      "Zapier webhook triggers",
-      "Chrome Extension token auth for LinkedIn",
-      "WhatsApp Business API messaging",
-      "DocuSign stub workflow (SDK-ready)",
-      "S3 / Cloudflare R2 file storage",
-    ],
-  },
+const RELEASE_ICONS = [ShieldCheck, Layers, Cpu, Globe];
+const RELEASE_COLORS = [
+  { color: "text-accent-emerald", bg: "bg-accent-emerald/15" },
+  { color: "text-brand-300", bg: "bg-brand-500/15" },
+  { color: "text-accent-cyan", bg: "bg-accent-cyan/15" },
+  { color: "text-accent-amber", bg: "bg-accent-amber/15" },
 ];
+const RELEASE_HIGHLIGHT_COUNTS = [6, 4, 5, 6];
 
 export default function ChangelogPreview() {
+  const { t } = useLandingLocale();
+
+  const releases = RELEASE_ICONS.map((icon, i) => ({
+    version: t(`changelogPreview.releases.${i}.version`),
+    date: t(`changelogPreview.releases.${i}.date`),
+    icon,
+    ...RELEASE_COLORS[i],
+    highlights: tList(t, `changelogPreview.releases.${i}.highlights`, RELEASE_HIGHLIGHT_COUNTS[i]),
+  }));
+
   return (
-    <section id="changelog-preview" className="py-28 relative overflow-hidden">
+    <section id="changelog-preview" className="py-16 sm:py-24 lg:py-28 relative overflow-x-clip">
       <div className="section-divider" />
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-20">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20">
         <motion.div
           variants={fadeUp}
           initial="hidden"
@@ -95,16 +56,15 @@ export default function ChangelogPreview() {
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-strong mb-5">
             <GitBranch className="w-3.5 h-3.5 text-accent-teal" />
             <span className="text-[11px] font-semibold tracking-widest text-white/60 uppercase">
-              What&apos;s New
+              {t("changelogPreview.badge")}
             </span>
           </div>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white mb-5">
-            Continuously{" "}
-            <span className="gradient-text-cool">Improving</span>
+            {t("changelogPreview.title")}{" "}
+            <span className="gradient-text-cool">{t("changelogPreview.titleHighlight")}</span>
           </h2>
           <p className="max-w-xl mx-auto text-base sm:text-lg text-white/40 px-2">
-            Major v2 upgrade brings enterprise security, RBAC, optional AI, and
-            deeper integrations. Check the changelog for full release notes.
+            {t("changelogPreview.sub")}
           </p>
         </motion.div>
 
@@ -138,7 +98,7 @@ export default function ChangelogPreview() {
                   <span
                     className={`self-start sm:self-auto text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full glass ${rel.color}`}
                   >
-                    Included Now
+                    {t("changelogPreview.includedNow")}
                   </span>
                 </div>
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -170,7 +130,7 @@ export default function ChangelogPreview() {
             href="/changelog"
             className="inline-flex items-center gap-2 text-sm font-semibold text-brand-300 hover:text-brand-200 transition-colors group"
           >
-            View Full Changelog
+            {t("changelogPreview.viewFull")}
             <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
           </a>
         </motion.div>

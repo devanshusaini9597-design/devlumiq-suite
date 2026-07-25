@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import { KanbanColumn } from '@/components/kanban/KanbanColumn';
+import { RejectKeepWarmModal, type RejectKeepWarmChoice } from '@/components/kanban/RejectKeepWarmModal';
 
 const CARDS_PER_PAGE = 8;
 
@@ -93,9 +94,9 @@ const stageConfig: Record<string, {
   },
 };
 
-type KanbanCardItem = { id: string; name: string; position: string; source: string; status: string };
+type KanbanCardItem = { id: string; candidateId: string; name: string; position: string; source: string; status: string };
 
-function buildByStageFromApplications(applications: { id: string; stage: string; candidate: { name: string; source?: string }; job: { title: string } }[]): Record<string, KanbanCardItem[]> {
+function buildByStageFromApplications(applications: { id: string; candidateId: string; stage: string; candidate: { name: string; source?: string }; job: { title: string } }[]): Record<string, KanbanCardItem[]> {
   const map: Record<string, KanbanCardItem[]> = {};
   STAGES.forEach((s) => (map[s] = []));
   applications.forEach((a) => {
@@ -103,6 +104,7 @@ function buildByStageFromApplications(applications: { id: string; stage: string;
     if (!map[stage]) map[stage] = [];
     map[stage].push({
       id: a.id,
+      candidateId: a.candidateId,
       name: a.candidate.name,
       position: a.job?.title ?? '',
       source: a.candidate.source ?? '',
@@ -133,6 +135,11 @@ export default function KanbanPage() {
   );
   const [cardsPerPageOptions] = useState([4, 6, 8, 10]);
   const [showCardsPerPage, setShowCardsPerPage] = useState(false);
+  const [rejectPrompt, setRejectPrompt] = useState<{
+    applicationId: string;
+    candidateId: string;
+    candidateName: string;
+  } | null>(null);
 
   const fetchApplications = async () => {
     setLoading(true);
@@ -188,6 +195,21 @@ export default function KanbanPage() {
   );
 
   const moveCardToStage = async (applicationId: string, targetStage: string) => {
+    if (targetStage === 'Rejected') {
+      const card = Object.values(byStage).flat().find((c) => c.id === applicationId);
+      if (card?.candidateId) {
+        setRejectPrompt({
+          applicationId,
+          candidateId: card.candidateId,
+          candidateName: card.name,
+        });
+        return;
+      }
+    }
+    await commitStageMove(applicationId, targetStage);
+  };
+
+  const commitStageMove = async (applicationId: string, targetStage: string) => {
     try {
       const res = await fetch(`/api/applications/${applicationId}`, {
         method: 'PATCH',
@@ -196,6 +218,14 @@ export default function KanbanPage() {
         body: JSON.stringify({ stage: targetStage }),
       });
       if (res.ok) {
+        const data = await res.json().catch(() => ({})) as {
+          hrmsSynced?: boolean;
+          hrmsEmployeeId?: string | null;
+          hrmsEmployeeCode?: string | null;
+          hrmsOnboardingId?: string | null;
+          hrmsError?: string | null;
+          error?: string;
+        };
         setByStage((prev) => {
           const next = JSON.parse(JSON.stringify(prev)) as Record<string, KanbanCardItem[]>;
           let card: KanbanCardItem | null = null;
@@ -213,6 +243,24 @@ export default function KanbanPage() {
           return next;
         });
         toast.success(t('kanban.title'), t('kanban.stageUpdated', { stage: targetStage }));
+        // Surface HRMS hire bridge result (fail-open — ATS stage already updated)
+        if (targetStage === 'Hired') {
+          if (data.hrmsSynced) {
+            const code = data.hrmsEmployeeCode ? ` (${data.hrmsEmployeeCode})` : '';
+            toast.success(
+              'HRMS sync',
+              data.hrmsOnboardingId
+                ? `Employee + onboarding created${code}`
+                : `Employee created${code}`,
+            );
+          } else {
+            toast.warning(
+              'HRMS sync',
+              data.hrmsError
+                || 'Hired in ATS, but HRMS employee was not created. Check HRMS_INTERNAL_URL / HRMS_SYNC_SECRET and org mapping.',
+            );
+          }
+        }
       } else {
         const data = await res.json().catch(() => ({}));
         toast.error(t('common.error'), (data as { error?: string })?.error ?? t('kanban.updateFailed'));
@@ -221,6 +269,43 @@ export default function KanbanPage() {
     } catch {
       toast.error(t('common.error'), t('kanban.updateFailed'));
       fetchApplications();
+    }
+  };
+
+  const handleRejectKeepWarm = async (choice: RejectKeepWarmChoice) => {
+    const prompt = rejectPrompt;
+    setRejectPrompt(null);
+    if (!prompt) return;
+
+    await commitStageMove(prompt.applicationId, 'Rejected');
+
+    if (!choice.addToTalentPool) return;
+
+    try {
+      const res = await fetch('/api/talent-pools/add-on-reject', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          candidateId: prompt.candidateId,
+          grantConsent: choice.grantConsent,
+          poolType: 'silver_medalist',
+          reason: 'rejected_keep_warm',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        toast.success('Talent pool', 'Candidate kept warm in Silver medalists');
+      } else if (data.code === 'CONSENT_REQUIRED') {
+        toast.warning(
+          'Not added to pool',
+          'Rejected without talent-pool consent. You can grant consent later from Talent pools.',
+        );
+      } else {
+        toast.warning('Pool skipped', data.error || 'Could not add to talent pool');
+      }
+    } catch {
+      toast.warning('Pool skipped', 'Rejected, but talent-pool update failed');
     }
   };
 
@@ -520,6 +605,14 @@ export default function KanbanPage() {
           ) : null}
         </DragOverlay>
       </DndContext>
+      )}
+
+      {rejectPrompt && (
+        <RejectKeepWarmModal
+          candidateName={rejectPrompt.candidateName}
+          onConfirm={(choice) => void handleRejectKeepWarm(choice)}
+          onCancel={() => setRejectPrompt(null)}
+        />
       )}
       {/* --- Section: Kanban Root - end --- */}
     </div>

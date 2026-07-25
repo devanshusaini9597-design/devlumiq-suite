@@ -4,6 +4,9 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowRight, Zap, Sparkles, CheckCircle2, Shield, Clock, Users } from 'lucide-react';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import { clientBundleRegisterUrl } from '@/lib/platform-urls';
+
+const REGISTER_URL = clientBundleRegisterUrl();
 
 interface CTASectionProps {
   title?: string;
@@ -141,7 +144,7 @@ export default function CTASection({
                   transition={{ delay: 0.3 }}
                   className="mt-10 flex flex-col xs:flex-row gap-4 justify-center items-stretch xs:items-center w-full max-w-md xs:max-w-none xs:w-auto"
                 >
-                  <Link href="/login" className="w-full xs:w-auto flex justify-center">
+                  <Link href={REGISTER_URL} className="w-full xs:w-auto flex justify-center">
                     <motion.button
                       whileHover={{ scale: 1.03, y: -2 }}
                       whileTap={{ scale: 0.97 }}
@@ -183,7 +186,7 @@ export default function CTASection({
                         <div key={i} className={`w-8 h-8 rounded-full bg-gradient-to-br ${g} border-2 border-teal-800 flex-shrink-0 shadow`} />
                       ))}
                     </div>
-                    <p className="text-white/70 text-sm"><span className="text-white font-bold">500+</span> companies onboarded</p>
+                    <p className="text-white/70 text-sm"><span className="text-white font-bold">Self-hosted</span> · full source code</p>
                   </div>
                   <div className="hidden sm:block w-px h-6 bg-white/15" />
                   {/* Neutral stats (no unverifiable claims) */}

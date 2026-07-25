@@ -1,7 +1,7 @@
-# Workflow.mk Suite — Deployment Checklist
+# DevLumiq Suite — Deployment Checklist
 **Version 8 — June 2026**
 
-Production-ready. Follow this checklist in order for a clean deployment.
+Follow this checklist in order for a clean deployment.
 
 ---
 
@@ -15,26 +15,26 @@ just set `DATABASE_URL` to the right connection string. No schema file swapping 
 # Create two databases in cPanel → MySQL Databases
 cpanelusername_ats
 cpanelusername_hrms
-# Create user cpanelusername_workflow with full privileges on both
+# Create user cpanelusername_devlumiq with full privileges on both
 ```
 
 ```env
 # ATS .env.local
-DATABASE_URL="mysql://cpanelusername_workflow:password@localhost:3306/cpanelusername_ats"
+DATABASE_URL="mysql://cpanelusername_devlumiq:password@localhost:3306/cpanelusername_ats"
 
 # HRMS .env.local
-DATABASE_URL="mysql://cpanelusername_workflow:password@localhost:3306/cpanelusername_hrms"
+DATABASE_URL="mysql://cpanelusername_devlumiq:password@localhost:3306/cpanelusername_hrms"
 ```
 
 ### PostgreSQL (Neon / Supabase / Railway / self-hosted)
 ```env
 # ATS .env.local
-DATABASE_URL="postgresql://user:password@host:5432/workflow_ats?sslmode=require"
+DATABASE_URL="postgresql://user:password@host:5432/devlumiq_ats?sslmode=require"
 
 # HRMS .env.local
-DATABASE_URL="postgresql://user:password@host:5432/workflow_hrms?sslmode=require"
+DATABASE_URL="postgresql://user:password@host:5432/devlumiq_hrms?sslmode=require"
 # Only add DIRECT_URL if using a connection pooler (e.g. Supabase pgBouncer):
-# DIRECT_URL="postgresql://user:password@host:5432/workflow_hrms?sslmode=require"
+# DIRECT_URL="postgresql://user:password@host:5432/devlumiq_hrms?sslmode=require"
 ```
 
 ### SQLite (local dev / single-server)
@@ -53,11 +53,11 @@ Copy `ats/.env.example` → `ats/.env.local` and fill in:
 
 | Variable | Value |
 |----------|-------|
-| `DATABASE_URL` | `mysql://user:pass@localhost:3306/ats_workflow_mk` |
+| `DATABASE_URL` | `mysql://user:pass@localhost:3306/devlumiq_ats` |
 | `JWT_SECRET` | `openssl rand -hex 48` |
-| `NEXT_PUBLIC_APP_URL` | `https://ats.workflow.mk` |
+| `NEXT_PUBLIC_APP_URL` | `https://devlumiq-ats-suite.vercel.app` |
 | `SMTP_HOST/PORT/USER/PASS/FROM` | Your mail server |
-| `HRMS_INTERNAL_URL` | `https://hr.workflow.mk` |
+| `HRMS_INTERNAL_URL` | `https://devlumiq-hrms-suite.vercel.app` |
 | `HRMS_SYNC_SECRET` | `openssl rand -hex 32` **(must match HRMS)** |
 | `SSO_SHARED_SECRET` | `openssl rand -hex 32` **(must match HRMS)** |
 | `STRIPE_SECRET_KEY` | From Stripe dashboard |
@@ -70,11 +70,11 @@ Copy `hrms/.env.example` → `hrms/.env.local` and fill in:
 
 | Variable | Value |
 |----------|-------|
-| `DATABASE_URL` | `mysql://user:pass@localhost:3306/hrms_workflow_mk` |
+| `DATABASE_URL` | `mysql://user:pass@localhost:3306/devlumiq_hrms` |
 | `SESSION_SECRET` | `openssl rand -hex 48` ← **SESSION_SECRET not JWT_SECRET** |
-| `NEXT_PUBLIC_APP_URL` | `https://hr.workflow.mk` |
+| `NEXT_PUBLIC_APP_URL` | `https://devlumiq-hrms-suite.vercel.app` |
 | `SMTP_HOST/PORT/USER/PASS/FROM` | Your mail server |
-| `ATS_URL` | `https://ats.workflow.mk` |
+| `ATS_URL` | `https://devlumiq-ats-suite.vercel.app` |
 | `HRMS_SYNC_SECRET` | Same value as ATS |
 | `SSO_SHARED_SECRET` | Same value as ATS |
 | `STRIPE_SECRET_KEY` | From Stripe dashboard |
@@ -87,10 +87,10 @@ Copy `.env.example` → `.env.local`:
 
 | Variable | Value |
 |----------|-------|
-| `NEXT_PUBLIC_ATS_URL` | `https://ats.workflow.mk` |
-| `NEXT_PUBLIC_HRMS_URL` | `https://hr.workflow.mk` |
-| `ATS_INTERNAL_URL` | `https://ats.workflow.mk` |
-| `HRMS_INTERNAL_URL` | `https://hr.workflow.mk` |
+| `NEXT_PUBLIC_ATS_URL` | `https://devlumiq-ats-suite.vercel.app` |
+| `NEXT_PUBLIC_HRMS_URL` | `https://devlumiq-hrms-suite.vercel.app` |
+| `ATS_INTERNAL_URL` | `https://devlumiq-ats-suite.vercel.app` |
+| `HRMS_INTERNAL_URL` | `https://devlumiq-hrms-suite.vercel.app` |
 | `HRMS_SYNC_SECRET` | Same value as HRMS |
 | `BLOG_ADMIN_PASSWORD` | A secure password for `/admin/blog` |
 
@@ -143,8 +143,8 @@ npm start         # or: pm2 start npm --name "landing" -- start
 ## Step 4 — Create Super Admin
 
 1. Set `SUPER_ADMIN_BOOTSTRAP_SECRET` in both `ats/.env.local` and `hrms/.env.local`
-2. Visit `https://ats.workflow.mk/setup` → fill in the form → Super Admin created ✓
-3. Repeat at `https://hr.workflow.mk/setup` for HRMS
+2. Visit `https://devlumiq-ats-suite.vercel.app/setup` → fill in the form → Super Admin created ✓
+3. Repeat at `https://devlumiq-hrms-suite.vercel.app/setup` for HRMS
 4. Log in at `/super-admin` in each app
 
 > After a Super Admin exists `/setup` is permanently disabled and cannot be re-used.
@@ -166,15 +166,15 @@ Before the first candidate can be hired-and-synced, each company must be linked.
 > WHERE "id" = '<hrms-company-id>';
 > ```
 
-See **ATS_HRMS_SYNC_SETUP.md** for the full guide, troubleshooting, and required HRMS pre-requisites (Department / Designation / Salary Structure must exist before first hire sync).
+See **docs/INTEGRATIONS_SETUP.md** and **PRODUCTION_DEPLOY.md** for hire sync setup, troubleshooting, and required HRMS pre-requisites (Department / Designation / Salary Structure must exist before first hire sync).
 
 ---
 
 ## Step 6 — Register Stripe Webhooks
 
 In the Stripe dashboard, create a webhook pointing to:
-- `https://hr.workflow.mk/api/billing/webhook` (HRMS billing)
-- `https://ats.workflow.mk/api/billing/webhook` (ATS billing)
+- `https://devlumiq-hrms-suite.vercel.app/api/billing/webhook` (HRMS billing)
+- `https://devlumiq-ats-suite.vercel.app/api/billing/webhook` (ATS billing)
 
 Copy the signing secret into `STRIPE_WEBHOOK_SECRET` in each app's `.env.local`.
 
@@ -194,7 +194,7 @@ Copy the signing secret into `STRIPE_WEBHOOK_SECRET` in each app's `.env.local`.
 | MKD currency | HRMS → Settings → Company → Currency → MKD |
 | All-language coverage | Switch to any of 11 languages — no missing key errors |
 | Blog CMS | `/admin/blog` on landing site |
-| Unified signup | `https://workflow.mk/register` → creates ATS + HRMS accounts |
+| Unified signup | `https://devlumiq-suite.vercel.app/register` → creates ATS + HRMS accounts |
 | Payroll engine | Run Payroll end-to-end in staging with real employee data |
 | XSS protection | Blog posts with `<script>` tags should be stripped by DOMPurify |
 
@@ -212,7 +212,7 @@ All integrations are off by default and activate only when their `.env` variable
 | Google Calendar | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth consent screen required |
 | Zoom / Teams meetings | `ZOOM_CLIENT_ID/SECRET`, `TEAMS_CLIENT_ID/SECRET` | OAuth apps required |
 | S3 / R2 file storage | `FILE_STORAGE_PROVIDER=s3` + `AWS_*` vars | Default is local disk |
-| Job board posting | See `ats/src/app/api/jobboards/post/route.ts` | **Stub only** — real API per board required |
+| Job board posting | See `ats/src/app/api/jobboards/post/route.ts` | Live HTTP when partner API keys set; otherwise stub response |
 
 ---
 
@@ -229,7 +229,7 @@ All integrations are off by default and activate only when their `.env` variable
 | `isomorphic-dompurify` added; all `dangerouslySetInnerHTML` sanitized | ✅ |
 | HRMS Prisma aligned to `^6.1.0` (matched ATS) | ✅ |
 | Job board stub clearly documented with integration guide | ✅ |
-| ATS ↔ HRMS sync setup guide written (`ATS_HRMS_SYNC_SETUP.md`) | ✅ |
+| ATS ↔ HRMS sync setup | ✅ Documented in `docs/INTEGRATIONS_SETUP.md` and `PRODUCTION_DEPLOY.md` |
 
 ---
 
@@ -238,9 +238,9 @@ All integrations are off by default and activate only when their `.env` variable
 | Item | Notes |
 |------|-------|
 | Job board live posting | Stub documented. Needs per-board API partnership |
-| Bank disbursement file (NACHA/SEPA) | Manual export step outside app |
-| LOP proration | Payroll pays full CTC regardless of absences |
-| Per-employee tax-regime election | Relevant for India multi-regime; not needed for MK flat tax |
+| Bank disbursement (RazorpayX / Cashfree / NACHA / SEPA) | Wired in payroll `bank_disbursement` step via IntegrationConfig |
+| LOP proration | Applied from ABSENT attendance days in payroll engine |
+| Per-employee tax-regime election | Uses `HrmsTaxFyRecord.regime` (OLD/NEW) when generating payslips |
 | ATS ↔ HRMS company link UI | ✅ Done — HRMS Super Admin → Tenants → chain-link icon per tenant |
 | 9-language human translations | Currently EN fallback; functional, not client-facing localised |
 | Stripe MKD payout eligibility | Confirm with Stripe for MK-registered business |

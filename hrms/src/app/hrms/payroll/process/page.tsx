@@ -1,5 +1,4 @@
 'use client';
-import DOMPurify from 'isomorphic-dompurify';
 
 /**
  * Run Payroll — multi-step payroll processing workflow.
@@ -26,6 +25,18 @@ import { useLocale } from '@/components/providers/LocaleProvider';
 
 // ─── API types ───────────────────────────────────────────────────────────────
 
+interface DisbursementInfo {
+  mode: string;
+  disbursedCount: number;
+  hasFile: boolean;
+  fileName?: string;
+  fileContentBase64?: string;
+  countryCode?: string;
+  currency?: string;
+  label?: string;
+  live?: boolean;
+}
+
 interface ApiPayrollRun {
   id: string;
   name: string;
@@ -43,6 +54,7 @@ interface ApiPayrollRun {
   attendanceSummary?: AttendanceSummary;
   earningsSummary?: EarningsSummary;
   deductionsSummary?: DeductionsSummary;
+  disbursement?: DisbursementInfo;
 }
 
 interface ApiCompanySettings {
@@ -176,6 +188,7 @@ export default function RunPayrollPage() {
   const [activeRun, setActiveRun]       = useState<ApiPayrollRun | null>(null);
   const [profile, setProfile]           = useState<PayrollCountryProfile | null>(null);
   const [stepStatuses, setStepStatuses] = useState<Partial<Record<StepId, StepStatus>>>({});
+  const [disbursement, setDisbursement] = useState<DisbursementInfo | null>(null);
   const [actioningStep, setActioningStep] = useState<StepId | null>(null);
   const [skippingStep, setSkippingStep]   = useState<StepId | null>(null);
   const pollingRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -243,13 +256,30 @@ export default function RunPayrollPage() {
     if (!activeRun) return;
     setActioningStep(stepId);
     try {
-      const res = await api.post<{ data: { stepStatuses: Partial<Record<StepId, StepStatus>>; run: ApiPayrollRun } }>(
+      const res = await api.post<{
+        data: {
+          stepStatuses: Partial<Record<StepId, StepStatus>>;
+          run: ApiPayrollRun;
+          disbursement?: DisbursementInfo;
+        };
+      }>(
         `/api/hrms/payroll/${activeRun.id}/step`,
         { action, stepId },
       );
       if (res.data?.stepStatuses) setStepStatuses(res.data.stepStatuses);
       if (res.data?.run) setActiveRun(res.data.run);
-      toastSuccess('Step complete', `${STEP_DEFS.find((s) => s.id === stepId)?.label} done.`);
+      const d = res.data?.disbursement || res.data?.run?.disbursement;
+      if (d) setDisbursement(d);
+      if (stepId === 'bank_disbursement' && d) {
+        toastSuccess(
+          d.live ? 'Live payout submitted' : 'Bank file ready',
+          d.label
+            ? `${d.label} · ${d.disbursedCount} employee(s) · ${d.countryCode || ''}`
+            : `${STEP_DEFS.find((s) => s.id === stepId)?.label} done.`,
+        );
+      } else {
+        toastSuccess('Step complete', `${STEP_DEFS.find((s) => s.id === stepId)?.label} done.`);
+      }
     } catch (e) {
       setStepStatuses((prev) => ({ ...prev, [stepId]: 'error' }));
       toastError('Step failed', (e as Error).message);
@@ -402,6 +432,44 @@ export default function RunPayrollPage() {
           </div>
         </div>
       </SectionCard>
+
+      {disbursement && (
+        <SectionCard
+          title="Disbursement"
+          description={
+            disbursement.live
+              ? `Live payout via ${disbursement.label || disbursement.mode}`
+              : `Country bank file · ${disbursement.label || disbursement.mode}`
+          }
+        >
+          <div className="flex flex-wrap items-center gap-3 text-sm text-stone-600">
+            <Pill tone="sky">{disbursement.countryCode || p.countryCode}</Pill>
+            <span>{disbursement.disbursedCount} employee(s)</span>
+            <span>{disbursement.currency || p.defaultCurrency}</span>
+            {disbursement.hasFile && disbursement.fileContentBase64 && (
+              <Button
+                variant="primary"
+                size="sm"
+                icon={CreditCard}
+                onClick={() => {
+                  const bin = atob(disbursement.fileContentBase64!);
+                  const bytes = new Uint8Array(bin.length);
+                  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                  const blob = new Blob([bytes], { type: 'application/octet-stream' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = disbursement.fileName || `payroll-${disbursement.countryCode}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+              >
+                Download {disbursement.fileName || 'bank file'}
+              </Button>
+            )}
+          </div>
+        </SectionCard>
+      )}
 
       {/* Steps */}
       <SectionCard title="Workflow" description="Each step unlocks the next once validated">
@@ -583,7 +651,7 @@ function Flag({ tone, title, detail }: { tone: PillTone; title: string; detail: 
         <AlertTriangle className="w-4 h-4" />
       </span>
       <div className="min-w-0">
-        <p className="text-sm font-bold text-stone-900" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(title) }} />
+        <p className="text-sm font-bold text-stone-900">{title}</p>
         <p className="text-[11px] text-stone-500 mt-0.5">{detail}</p>
       </div>
     </li>

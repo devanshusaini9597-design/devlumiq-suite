@@ -84,7 +84,7 @@ function ResetPasswordForm() {
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center shadow-lg shadow-brand-500/30">
               <Logo className="w-5 h-5 text-white" />
             </div>
-            <span className="font-extrabold text-xl text-white">DevLumiq ATS</span>
+            <span className="font-extrabold text-xl text-white">DevLumiq Suite</span>
           </Link>
         </div>
 
@@ -102,7 +102,7 @@ function ResetPasswordForm() {
         </div>
 
         <div className="relative text-stone-600 text-sm">
-          © {new Date().getFullYear()} DevLumiq ATS
+          © {new Date().getFullYear()} DevLumiq Suite
         </div>
       </motion.div>
 
@@ -120,7 +120,7 @@ function ResetPasswordForm() {
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center">
                 <Logo className="w-5 h-5 text-white" />
               </div>
-              <span className="font-extrabold text-xl text-stone-900">DevLumiq ATS</span>
+              <span className="font-extrabold text-xl text-stone-900">DevLumiq Suite</span>
             </Link>
           </div>
 

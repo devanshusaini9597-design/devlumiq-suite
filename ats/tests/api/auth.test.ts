@@ -20,7 +20,7 @@ describe('Authentication API', () => {
     });
 
     it('returns 400 when password is missing', async () => {
-      const response = await loginHandler(makeRequest('http://localhost/api/auth/login', { email: 'admin@workflow.mk', password: '' }));
+      const response = await loginHandler(makeRequest('http://localhost/api/auth/login', { email: 'admin@demo.devlumiq.com', password: '' }));
       const data = await response.json();
       expect(response.status).toBe(400);
       expect(data.error).toBeDefined();
@@ -35,33 +35,16 @@ describe('Authentication API', () => {
   });
 
   describe('POST /api/auth/register', () => {
-    it('returns 400 for invalid email format', async () => {
-      const response = await registerHandler(makeRequest('http://localhost/api/auth/register', {
-        email: 'not-an-email',
-        password: 'Password1!',
-        name: 'Test User',
-      }));
-      expect(response.status).toBe(400);
-    });
-
-    it('returns 400 when password is too short (< 8 chars)', async () => {
+    it('returns 403 — standalone signup disabled; use suite /register', async () => {
       const response = await registerHandler(makeRequest('http://localhost/api/auth/register', {
         email: 'test@example.com',
-        password: 'abc',
+        password: 'Password1!',
         name: 'Test User',
       }));
       const data = await response.json();
-      expect(response.status).toBe(400);
-      expect(data.error).toMatch(/8/);
-    });
-
-    it('returns 400 when name is missing', async () => {
-      const response = await registerHandler(makeRequest('http://localhost/api/auth/register', {
-        email: 'test@example.com',
-        password: 'Password1!',
-        name: '',
-      }));
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(403);
+      expect(data.code).toBe('BUNDLE_SIGNUP_REQUIRED');
+      expect(data.redirect).toBeDefined();
     });
   });
 });

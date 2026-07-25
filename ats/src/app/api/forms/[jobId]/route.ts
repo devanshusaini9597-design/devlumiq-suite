@@ -1,13 +1,38 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getSession } from '@/lib/auth';
+import { withOrgPermission } from '@/lib/with-permission';
+import { assertJobInOrg } from '@/lib/tenant-guards';
+import type { SessionUser } from '@/lib/auth';
 
-// GET /api/forms/[jobId] - Get custom form for a job
+const PUBLIC_JOB_STATUSES = new Set(['Active', 'active', 'open', 'published']);
+
+function isPublicJob(status: string | null | undefined): boolean {
+  return !!status && PUBLIC_JOB_STATUSES.has(status);
+}
+
 export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ jobId: string }> }
+  _request: Request,
+  { params }: { params: Promise<{ jobId: string }> },
 ) {
   try {
     const { jobId } = await params;
+
+    const job = await prisma.job.findUnique({
+      where: { id: jobId },
+      select: { id: true, status: true, companyId: true },
+    });
+
+    if (!job) {
+      return NextResponse.json({ error: 'Job not found' }, { status: 404 });
+    }
+
+    if (!isPublicJob(job.status)) {
+      const session = await getSession();
+      if (!session?.organizationId || job.companyId !== session.organizationId) {
+        return NextResponse.json({ error: 'Job not found' }, { status: 404 });
+      }
+    }
 
     const form = await prisma.jobApplicationForm.findUnique({
       where: { jobId },
@@ -30,16 +55,18 @@ export async function GET(
   }
 }
 
-// POST /api/forms/[jobId] - Create/update custom form
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ jobId: string }> }
-) {
+export const POST = withOrgPermission('EDIT_JOB', async (
+  request: NextRequest,
+  { params }: { params: Promise<{ jobId: string }> },
+  session: SessionUser,
+) => {
   try {
     const { jobId } = await params;
+    const jobCheck = await assertJobInOrg(jobId, session.organizationId);
+    if (!jobCheck.ok) return jobCheck.response;
+
     const { title, description, fields } = await request.json();
 
-    // Upsert form
     const form = await prisma.jobApplicationForm.upsert({
       where: { jobId },
       create: {
@@ -47,7 +74,7 @@ export async function POST(
         title: title || 'Application Form',
         description,
         fields: {
-          create: fields.map((f: any, index: number) => ({
+          create: fields.map((f: { type: string; label: string; placeholder?: string; helpText?: string; isRequired?: boolean; options?: { label: string; value: string }[] }, index: number) => ({
             type: f.type,
             label: f.label,
             placeholder: f.placeholder,
@@ -55,7 +82,7 @@ export async function POST(
             isRequired: f.isRequired ?? false,
             sortOrder: index,
             options: f.options ? {
-              create: f.options.map((o: any, i: number) => ({
+              create: f.options.map((o: { label: string; value: string }, i: number) => ({
                 label: o.label,
                 value: o.value,
                 sortOrder: i,
@@ -69,7 +96,7 @@ export async function POST(
         description,
         fields: {
           deleteMany: {},
-          create: fields.map((f: any, index: number) => ({
+          create: fields.map((f: { type: string; label: string; placeholder?: string; helpText?: string; isRequired?: boolean; options?: { label: string; value: string }[] }, index: number) => ({
             type: f.type,
             label: f.label,
             placeholder: f.placeholder,
@@ -77,7 +104,7 @@ export async function POST(
             isRequired: f.isRequired ?? false,
             sortOrder: index,
             options: f.options ? {
-              create: f.options.map((o: any, i: number) => ({
+              create: f.options.map((o: { label: string; value: string }, i: number) => ({
                 label: o.label,
                 value: o.value,
                 sortOrder: i,
@@ -99,4 +126,4 @@ export async function POST(
     console.error('Error saving form:', error);
     return NextResponse.json({ error: 'Failed to save form' }, { status: 500 });
   }
-}
+});

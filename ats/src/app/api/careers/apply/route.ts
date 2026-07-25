@@ -3,10 +3,21 @@ import { prisma } from '@/lib/prisma';
 import { writeFile } from 'fs/promises';
 import { join } from 'path';
 import { mkdir } from 'fs/promises';
-import { sendEmail, generateApplicationConfirmationEmail, generateNewApplicationNotificationEmail } from '@/lib/email';
+import { generateApplicationConfirmationEmail, generateNewApplicationNotificationEmail } from '@/lib/email';
+import { enqueueEmail } from '@/lib/enqueue-email';
+import { rateLimitAsync, getClientIp } from '@/lib/rate-limit';
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rl = await rateLimitAsync(`careers:apply:${ip}`, 20, 15 * 60 * 1000);
+    if (!rl.success) {
+      return NextResponse.json(
+        { error: 'Too many applications. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } },
+      );
+    }
+
     const formData = await request.formData();
 
     const name = formData.get('name') as string;
@@ -37,7 +48,7 @@ export async function POST(request: Request) {
 
     // Check if job exists and is active
     const job = await prisma.job.findFirst({
-      where: { id: jobId, status: 'Active' },
+      where: { id: jobId, status: 'Active', deletedAt: null },
     });
 
     if (!job) {
@@ -143,6 +154,35 @@ export async function POST(request: Request) {
       },
     });
 
+    // Voluntary EEO self-ID (optional, stored separately from hiring data)
+    const organizationId = job.companyId;
+    if (organizationId) {
+      const declined = formData.get('declinedToSelfId') === 'true';
+      const gender = (formData.get('gender') as string) || '';
+      const ethnicity = (formData.get('ethnicity') as string) || '';
+      const veteranStatus = (formData.get('veteranStatus') as string) || '';
+      const disability = (formData.get('disability') as string) || '';
+      if (declined || gender || ethnicity || veteranStatus || disability) {
+        const deiSettings = await prisma.orgDeiSettings.findUnique({ where: { organizationId } });
+        if (!deiSettings || deiSettings.selfIdFormEnabled !== false) {
+          await prisma.candidateSelfId
+            .create({
+              data: {
+                organizationId,
+                candidateId: candidate.id,
+                applicationId: application.id,
+                gender: gender || null,
+                ethnicity: ethnicity || null,
+                veteranStatus: veteranStatus || null,
+                disability: disability || null,
+                declinedToSelfId: declined,
+              },
+            })
+            .catch(() => {});
+        }
+      }
+    }
+
     // Update job applicant count
     await prisma.job.update({
       where: { id: jobId },
@@ -165,11 +205,12 @@ export async function POST(request: Request) {
 
     // Send confirmation email to candidate
     const confirmationEmail = generateApplicationConfirmationEmail(name, job.title);
-    await sendEmail({
+    await enqueueEmail({
       to: email,
       subject: confirmationEmail.subject,
       html: confirmationEmail.html,
       text: confirmationEmail.text,
+      organizationId: job.companyId,
     });
 
     // Send notification email to hiring team
@@ -179,12 +220,22 @@ export async function POST(request: Request) {
       job.title,
       candidate.id
     );
-    await sendEmail({
+    await enqueueEmail({
       to: process.env.HIRING_TEAM_EMAIL || process.env.SMTP_USER || 'hiring@company.com',
       subject: notificationEmail.subject,
       html: notificationEmail.html,
       text: notificationEmail.text,
+      organizationId: job.companyId,
     });
+
+    // Web push to org recruiters (no-op if VAPID not configured)
+    const { notifyNewApplication } = await import('@/lib/push');
+    await notifyNewApplication({
+      organizationId: job.companyId ?? null,
+      candidateName: name,
+      jobTitle: job.title,
+      candidateId: candidate.id,
+    }).catch(() => {});
 
     return NextResponse.json({
       success: true,

@@ -69,8 +69,9 @@ function loadOrCreateSecrets() {
 
 function configureEnvs(config, secrets) {
   const { urls, database, productName } = config;
-  const atsName = `${productName} ATS`;
-  const hrmsName = `${productName} HRMS`;
+  const suiteName = productName || 'DevLumiq Suite';
+  const atsName = suiteName;
+  const hrmsName = suiteName;
 
   const force = ['DATABASE_URL', 'JWT_SECRET', 'SESSION_SECRET', 'HRMS_SYNC_SECRET', 'SSO_SHARED_SECRET',
     'SUPER_ADMIN_BOOTSTRAP_SECRET', 'NEXT_PUBLIC_APP_URL', 'NEXT_PUBLIC_ATS_URL', 'NEXT_PUBLIC_HRMS_URL',

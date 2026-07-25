@@ -8,12 +8,20 @@
 // Cost: ~$0.15 per 1M input tokens with gpt-4o-mini
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { resolveOpenAIKey } from '@/lib/org-credentials';
+
 const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
 const DEFAULT_MODEL = 'gpt-4o-mini';
 
-/** Check if AI is available (API key configured) */
+/** Host-level AI availability (env). Prefer isAIEnabledForOrg for tenant BYOK. */
 export function isAIEnabled(): boolean {
   return !!process.env.OPENAI_API_KEY;
+}
+
+/** Org-aware: vault / IntegrationConfig / env */
+export async function isAIEnabledForOrg(organizationId?: string | null): Promise<boolean> {
+  const key = await resolveOpenAIKey(organizationId);
+  return !!key;
 }
 
 /** Get configured model or default */
@@ -31,6 +39,8 @@ interface AICallOptions {
   jsonMode?: boolean;
   temperature?: number;
   maxTokens?: number;
+  /** When set, resolves OpenAI key from org BYOK vault first */
+  organizationId?: string | null;
 }
 
 interface AIResponse {
@@ -40,7 +50,7 @@ interface AIResponse {
 
 /** Call OpenAI API. Returns null if key is missing or call fails. */
 export async function callAI(options: AICallOptions): Promise<AIResponse | null> {
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = await resolveOpenAIKey(options.organizationId);
   if (!apiKey) return null;
 
   try {
@@ -122,13 +132,17 @@ Return a JSON object with these exact fields:
 }
 Be accurate. If a field is not found, use empty string or empty array. For experienceYears, calculate from work history dates.`;
 
-export async function parseResumeWithAI(text: string): Promise<AIResumeResult | null> {
+export async function parseResumeWithAI(
+  text: string,
+  organizationId?: string | null,
+): Promise<AIResumeResult | null> {
   const result = await callAI({
     systemPrompt: RESUME_SYSTEM_PROMPT,
     userPrompt: text.slice(0, 8000),
     jsonMode: true,
     temperature: 0.1,
     maxTokens: 2000,
+    organizationId,
   });
 
   if (!result?.content) return null;
@@ -199,7 +213,8 @@ Be objective and fair. Base scores on skill match, experience relevance, and tit
 
 export async function rankCandidatesWithAI(
   candidates: CandidateForRanking[],
-  job: JobForRanking
+  job: JobForRanking,
+  organizationId?: string | null,
 ): Promise<RankedCandidate[] | null> {
   const candidateSummaries = candidates.map(c =>
     `ID: ${c.id} | Name: ${c.name} | Title: ${c.currentTitle || 'N/A'} | Experience: ${c.experience ?? 'N/A'} years | Skills: ${c.skills.join(', ') || 'None listed'}${c.summary ? ` | Summary: ${c.summary.slice(0, 200)}` : ''}`
@@ -213,6 +228,7 @@ export async function rankCandidatesWithAI(
     jsonMode: true,
     temperature: 0.2,
     maxTokens: 3000,
+    organizationId,
   });
 
   if (!result?.content) return null;
@@ -259,6 +275,7 @@ export async function generateJobDescriptionWithAI(input: {
   level?: string;
   type?: string;
   notes?: string;
+  organizationId?: string | null;
 }): Promise<GeneratedJobDescription | null> {
   const prompt = `Generate a job description for:
 Title: ${input.title}
@@ -273,6 +290,7 @@ ${input.notes ? `Additional notes: ${input.notes}` : ''}`;
     jsonMode: true,
     temperature: 0.6,
     maxTokens: 2000,
+    organizationId: input.organizationId,
   });
 
   if (!result?.content) return null;
@@ -311,6 +329,7 @@ export async function draftEmailWithAI(input: {
   interviewDate?: string;
   interviewTime?: string;
   salary?: string;
+  organizationId?: string | null;
 }): Promise<DraftedEmail | null> {
   const prompt = `Draft a ${input.type.replace('_', ' ')} email:
 Candidate: ${input.candidateName}
@@ -328,6 +347,7 @@ ${input.customInstructions ? `Instructions: ${input.customInstructions}` : ''}`;
     jsonMode: true,
     temperature: 0.7,
     maxTokens: 1000,
+    organizationId: input.organizationId,
   });
 
   if (!result?.content) return null;
@@ -381,7 +401,8 @@ export async function screenCandidateWithAI(
     description: string | null;
     requirements: string | null;
     skills: string[];
-  }
+  },
+  organizationId?: string | null,
 ): Promise<ScreeningResult | null> {
   const prompt = `CANDIDATE:
 Name: ${candidate.name}
@@ -402,6 +423,7 @@ Required Skills: ${job.skills.join(', ') || 'None specified'}`;
     jsonMode: true,
     temperature: 0.2,
     maxTokens: 1000,
+    organizationId,
   });
 
   if (!result?.content) return null;
@@ -410,6 +432,83 @@ Required Skills: ${job.skills.join(', ') || 'None specified'}`;
     return JSON.parse(result.content);
   } catch {
     console.error('[AI] Failed to parse screening JSON response');
+    return null;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AI Interview transcript summary
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface InterviewAiSummary {
+  feedbackSummary: string;
+  overallScore: number | null;
+  recommendation: string;
+  keyMoments: { label: string; startMs?: number; note?: string }[];
+  scorecardSuggestions: { name: string; suggestedScore: number; rationale: string }[];
+}
+
+const INTERVIEW_SUMMARY_PROMPT = `You are an interview note assistant. Summarize the transcript for a hiring team.
+Return JSON:
+{
+  "feedbackSummary": "3-6 sentence balanced summary",
+  "overallScore": number 1-5 or null,
+  "recommendation": "strong_hire|hire|leaning_hire|neutral|leaning_no|no_hire",
+  "keyMoments": [{"label":"","startMs":0,"note":""}],
+  "scorecardSuggestions": [{"name":"Communication","suggestedScore":1-5,"rationale":""}]
+}
+Do not invent facts not supported by the transcript. Stay bias-aware: ignore name/gender/school prestige.`;
+
+export async function summarizeInterviewTranscript(
+  transcript: string,
+  context?: {
+    jobTitle?: string;
+    candidateName?: string;
+    criteria?: string[];
+    organizationId?: string | null;
+  },
+): Promise<InterviewAiSummary | null> {
+  const criteria = context?.criteria?.length
+    ? context.criteria.join(', ')
+    : 'Communication, Technical depth, Problem solving, Culture add, Ownership';
+
+  const result = await callAI({
+    systemPrompt: INTERVIEW_SUMMARY_PROMPT,
+    userPrompt: `Job: ${context?.jobTitle || 'N/A'}
+Candidate: ${context?.candidateName || 'Candidate'}
+Scorecard criteria to consider: ${criteria}
+
+TRANSCRIPT:
+${transcript.slice(0, 12000)}`,
+    jsonMode: true,
+    temperature: 0.2,
+    maxTokens: 1500,
+    organizationId: context?.organizationId,
+  });
+
+  if (!result?.content) {
+    const words = transcript.trim().split(/\s+/).length;
+    return {
+      feedbackSummary: `Interview transcript captured (${words} words). AI is not configured — review the transcript manually and fill the scorecard.`,
+      overallScore: null,
+      recommendation: 'neutral',
+      keyMoments: [],
+      scorecardSuggestions: [],
+    };
+  }
+
+  try {
+    const parsed = JSON.parse(result.content);
+    return {
+      feedbackSummary: parsed.feedbackSummary || '',
+      overallScore: typeof parsed.overallScore === 'number' ? parsed.overallScore : null,
+      recommendation: parsed.recommendation || 'neutral',
+      keyMoments: Array.isArray(parsed.keyMoments) ? parsed.keyMoments : [],
+      scorecardSuggestions: Array.isArray(parsed.scorecardSuggestions)
+        ? parsed.scorecardSuggestions
+        : [],
+    };
+  } catch {
     return null;
   }
 }

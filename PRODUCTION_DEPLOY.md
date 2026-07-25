@@ -6,7 +6,7 @@ This document provides complete environment variable references and configuratio
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
-│                        workflow.mk (Landing)                            │
+│                        devlumiq-suite.vercel.app (Landing)                            │
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐    │
 │  │   /login    │  │  /register  │  │   /portal   │  │ /super-admin│    │
 │  │   Unified   │  │   Unified   │  │ App Launcher│  │ Operator Hub│    │
@@ -19,7 +19,7 @@ This document provides complete environment variable references and configuratio
                     │                               │
                     ▼                               ▼
 ┌─────────────────────────────────┐  ┌─────────────────────────────────┐
-│    ats.workflow.mk (ATS)        │  │    hr.workflow.mk (HRMS)        │
+│    devlumiq-ats-suite.vercel.app (ATS)        │  │    devlumiq-hrms-suite.vercel.app (HRMS)        │
 │    Recruitment DB               │  │    HR Data DB                   │
 │    /api/platform/internal/*     │  │    /api/platform/internal/*     │
 └─────────────────────────────────┘  └─────────────────────────────────┘
@@ -43,17 +43,17 @@ openssl rand -hex 32  # for SSO_SHARED_SECRET (ATS + HRMS)
 openssl rand -hex 32  # for SUPER_ADMIN_BOOTSTRAP_SECRET (Landing only, optional legacy in ATS/HRMS)
 ```
 
-### Landing (workflow.mk) — Complete .env
+### Landing (devlumiq-suite.vercel.app) — Complete .env
 
 ```env
 # ── Public URLs ──────────────────────────────────────────────────────────────
-NEXT_PUBLIC_LANDING_URL="https://workflow.mk"
-NEXT_PUBLIC_ATS_URL="https://ats.workflow.mk"
-NEXT_PUBLIC_HRMS_URL="https://hr.workflow.mk"
+NEXT_PUBLIC_LANDING_URL="https://devlumiq-suite.vercel.app"
+NEXT_PUBLIC_ATS_URL="https://devlumiq-ats-suite.vercel.app"
+NEXT_PUBLIC_HRMS_URL="https://devlumiq-hrms-suite.vercel.app"
 
 # ── Internal URLs (server-to-server calls) ───────────────────────────────────
-ATS_INTERNAL_URL="https://ats.workflow.mk"
-HRMS_INTERNAL_URL="https://hr.workflow.mk"
+ATS_INTERNAL_URL="https://devlumiq-ats-suite.vercel.app"
+HRMS_INTERNAL_URL="https://devlumiq-hrms-suite.vercel.app"
 
 # ── Database ─────────────────────────────────────────────────────────────────
 # PostgreSQL (recommended):
@@ -78,18 +78,18 @@ SSO_SHARED_SECRET="<shared-with-ats-hrms-32-hex>"
 SUPER_ADMIN_BOOTSTRAP_SECRET="<strong-32-hex>"
 
 # ── Cookie Domain (CRITICAL for cross-subdomain SSO) ─────────────────────────
-SESSION_COOKIE_DOMAIN=".workflow.mk"
+SESSION_COOKIE_DOMAIN=".yourdomain.com"
 
 # ── Optional: SMTP ───────────────────────────────────────────────────────────
 SMTP_HOST="smtp.yourprovider.com"
 SMTP_PORT="465"
 SMTP_SECURE="true"
-SMTP_USER="noreply@workflow.mk"
+SMTP_USER="noreply@yourdomain.com"
 SMTP_PASS="<smtp-password>"
-SMTP_FROM="noreply@workflow.mk"
+SMTP_FROM="noreply@yourdomain.com"
 ```
 
-### ATS (ats.workflow.mk) — Complete .env
+### ATS (devlumiq-ats-suite.vercel.app) — Complete .env
 
 ```env
 # ── Database ─────────────────────────────────────────────────────────────────
@@ -97,15 +97,15 @@ DATABASE_URL="postgresql://user:pass@host:5432/devlumiq_ats?sslmode=require"
 
 # ── Required ─────────────────────────────────────────────────────────────────
 JWT_SECRET="<same-as-landing-jwt-secret>"
-NEXT_PUBLIC_APP_URL="https://ats.workflow.mk"
+NEXT_PUBLIC_APP_URL="https://devlumiq-ats-suite.vercel.app"
 NEXT_PUBLIC_PRODUCT_NAME="DevLumiq ATS"
 
 # ── Platform URLs ────────────────────────────────────────────────────────────
-NEXT_PUBLIC_LANDING_URL="https://workflow.mk"
-LANDING_URL="https://workflow.mk"
+NEXT_PUBLIC_LANDING_URL="https://devlumiq-suite.vercel.app"
+LANDING_URL="https://devlumiq-suite.vercel.app"
 
 # ── ATS → HRMS Sync ──────────────────────────────────────────────────────────
-HRMS_INTERNAL_URL="https://hr.workflow.mk"
+HRMS_INTERNAL_URL="https://devlumiq-hrms-suite.vercel.app"
 HRMS_SYNC_SECRET="<same-as-landing>"
 
 # ── Cross-App SSO ────────────────────────────────────────────────────────────
@@ -119,9 +119,9 @@ PLATFORM_SESSION_SECRET="<same-as-landing>"
 SMTP_HOST="smtp.yourprovider.com"
 SMTP_PORT="465"
 SMTP_SECURE="true"
-SMTP_USER="noreply@workflow.mk"
+SMTP_USER="noreply@yourdomain.com"
 SMTP_PASS="<smtp-password>"
-SMTP_FROM="noreply@workflow.mk"
+SMTP_FROM="noreply@yourdomain.com"
 FROM_NAME="DevLumiq ATS"
 
 # ── Stripe Billing (MKD) ─────────────────────────────────────────────────────
@@ -139,7 +139,7 @@ FILE_STORAGE_PROVIDER="local"
 SUPER_ADMIN_BOOTSTRAP_SECRET="<same-as-landing>"
 ```
 
-### HRMS (hr.workflow.mk) — Complete .env
+### HRMS (devlumiq-hrms-suite.vercel.app) — Complete .env
 
 ```env
 # ── Database ─────────────────────────────────────────────────────────────────
@@ -147,15 +147,15 @@ DATABASE_URL="postgresql://user:pass@host:5432/devlumiq_hrms?sslmode=require"
 
 # ── Required ─────────────────────────────────────────────────────────────────
 SESSION_SECRET="<same-as-landing-session-secret>"
-NEXT_PUBLIC_APP_URL="https://hr.workflow.mk"
+NEXT_PUBLIC_APP_URL="https://devlumiq-hrms-suite.vercel.app"
 NEXT_PUBLIC_PRODUCT_NAME="DevLumiq HRMS"
 
 # ── Platform URLs ────────────────────────────────────────────────────────────
-NEXT_PUBLIC_LANDING_URL="https://workflow.mk"
-LANDING_URL="https://workflow.mk"
+NEXT_PUBLIC_LANDING_URL="https://devlumiq-suite.vercel.app"
+LANDING_URL="https://devlumiq-suite.vercel.app"
 
 # ── ATS ↔ HRMS Sync ──────────────────────────────────────────────────────────
-ATS_URL="https://ats.workflow.mk"
+ATS_URL="https://devlumiq-ats-suite.vercel.app"
 HRMS_SYNC_SECRET="<same-as-landing>"
 SSO_SHARED_SECRET="<same-as-ats>"
 
@@ -167,9 +167,9 @@ PLATFORM_SESSION_SECRET="<same-as-landing>"
 SMTP_HOST="smtp.yourprovider.com"
 SMTP_PORT="465"
 SMTP_SECURE="true"
-SMTP_USER="noreply@workflow.mk"
+SMTP_USER="noreply@yourdomain.com"
 SMTP_PASS="<smtp-password>"
-SMTP_FROM="noreply@workflow.mk"
+SMTP_FROM="noreply@yourdomain.com"
 
 # ── Stripe Billing (MKD) ─────────────────────────────────────────────────────
 STRIPE_SECRET_KEY="sk_live_..."
@@ -194,9 +194,9 @@ SUPER_ADMIN_BOOTSTRAP_SECRET="<same-as-landing>"
 
 | Record Type | Host | Value |
 |-------------|------|-------|
-| A or CNAME | workflow.mk | Landing host IP/CNAME |
-| A or CNAME | ats.workflow.mk | ATS host IP/CNAME |
-| A or CNAME | hr.workflow.mk | HRMS host IP/CNAME |
+| A or CNAME | devlumiq-suite.vercel.app | Landing host IP/CNAME |
+| A or CNAME | devlumiq-ats-suite.vercel.app | ATS host IP/CNAME |
+| A or CNAME | devlumiq-hrms-suite.vercel.app | HRMS host IP/CNAME |
 
 ### Vercel Deployment
 
@@ -206,7 +206,7 @@ SUPER_ADMIN_BOOTSTRAP_SECRET="<same-as-landing>"
 
 ### cPanel Deployment
 
-1. Create Node.js 18+ app for each subdomain
+1. Create Node.js 20+ app for each subdomain
 2. Create 3 MySQL databases:
    - `yourprefix_landing`
    - `yourprefix_ats`
@@ -219,16 +219,16 @@ SUPER_ADMIN_BOOTSTRAP_SECRET="<same-as-landing>"
 {
   "productName": "Workflow",
   "urls": {
-    "landing": "https://workflow.mk",
-    "ats": "https://ats.workflow.mk",
-    "hrms": "https://hr.workflow.mk"
+    "landing": "https://devlumiq-suite.vercel.app",
+    "ats": "https://devlumiq-ats-suite.vercel.app",
+    "hrms": "https://devlumiq-hrms-suite.vercel.app"
   },
   "database": {
     "landing": "mysql://user:pass@localhost:3306/yourprefix_landing",
     "ats": "mysql://user:pass@localhost:3306/yourprefix_ats",
     "hrms": "mysql://user:pass@localhost:3306/yourprefix_hrms"
   },
-  "cookieDomain": ".workflow.mk",
+  "cookieDomain": ".yourdomain.com",
   "installDependencies": true,
   "linkDemoOrgs": false
 }
@@ -272,14 +272,14 @@ The `detect-db-provider.js` script automatically selects the correct Prisma sche
 
 ### One-Time Bootstrap
 
-1. Visit `https://workflow.mk/setup`
+1. Visit `https://devlumiq-suite.vercel.app/setup`
 2. Enter your `SUPER_ADMIN_BOOTSTRAP_SECRET`
 3. Create platform operator account (email + password)
 4. Verify `/setup` is now disabled (shows "already exists")
 
 ### Operator Dashboard
 
-Bookmark: `https://workflow.mk/super-admin`
+Bookmark: `https://devlumiq-suite.vercel.app/super-admin`
 
 **Capabilities:**
 - View all tenants
@@ -292,15 +292,15 @@ Bookmark: `https://workflow.mk/super-admin`
 ## Phase 7: Customer Journey Verification
 
 ### Signup Flow
-1. ✅ Homepage "Get Started" → `workflow.mk/register`
+1. ✅ Homepage "Get Started" → `devlumiq-suite.vercel.app/register`
 2. ✅ Registration form creates PlatformTenant + PlatformUser
 3. ✅ Atomic provisioning: ATS org + HRMS company created
 4. ✅ Redirect to `/portal` with both app cards
 
 ### Login Flow
-1. ✅ Homepage "Login" → `workflow.mk/login`
+1. ✅ Homepage "Login" → `devlumiq-suite.vercel.app/login`
 2. ✅ Same email/password works
-3. ✅ Cookies set on `.workflow.mk` domain
+3. ✅ Cookies set on `.devlumiq-suite.vercel.app` domain
 4. ✅ Redirect to `/portal` (tenants) or `/super-admin` (operators)
 
 ### Daily Use
@@ -323,8 +323,8 @@ Bookmark: `https://workflow.mk/super-admin`
 
 ### Webhook Endpoints
 
-- ATS: `https://ats.workflow.mk/api/billing/webhook`
-- HRMS: `https://hr.workflow.mk/api/billing/webhook`
+- ATS: `https://devlumiq-ats-suite.vercel.app/api/billing/webhook`
+- HRMS: `https://devlumiq-hrms-suite.vercel.app/api/billing/webhook`
 
 ---
 
@@ -356,13 +356,15 @@ Configure on ATS + HRMS:
 - [ ] File uploads configured (local or S3/R2)
 - [ ] Database backups scheduled (daily minimum)
 
+**Rate limiting note:** Auth rate limits use an in-process counter by default (fine for single-Node / typical cPanel). If you run multiple app instances behind a load balancer, set `REDIS_URL` (ATS) or `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` (HRMS) so limits are shared; otherwise each instance keeps its own counter and limits are weaker.
+
 ---
 
 ## Phase 11: Pre-Marketing Smoke Test
 
 | # | Test | Pass |
 |---|------|------|
-| 1 | workflow.mk loads in Macedonian | ☐ |
+| 1 | devlumiq-suite.vercel.app loads in Macedonian | ☐ |
 | 2 | Register new company | ☐ |
 | 3 | Login → portal | ☐ |
 | 4 | Open ATS from portal | ☐ |
@@ -394,5 +396,5 @@ Configure on ATS + HRMS:
 
 ## Support
 
-- Support email: hello@workflow.mk
-- Status page: workflow.mk/status
+- Support email: support@devlumiq.com
+- Status page: devlumiq-suite.vercel.app/status

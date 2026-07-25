@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/server-auth";
 import { Prisma } from "@prisma/client";
+import { enforcePlanFeature } from "@/lib/plan-gate";
+import { recordUsage } from "@/lib/usage-meter";
 
 const HR_ROLES = ["SUPER_ADMIN", "HR_ADMIN", "HR_MANAGER"];
 
@@ -39,6 +41,11 @@ export async function GET(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const { companyId } = auth;
+
+    const blocked = await enforcePlanFeature(companyId, "performance");
+    if (blocked) return blocked;
+    void recordUsage(companyId, "api_calls");
+
     const { id } = await params;
     const goal = await prisma.performanceGoal.findFirst({
       where: { id, employee: { companyId } },
@@ -68,6 +75,11 @@ export async function PATCH(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const { companyId, role, authUser } = auth;
+
+    const blocked = await enforcePlanFeature(companyId, "performance");
+    if (blocked) return blocked;
+    void recordUsage(companyId, "api_calls");
+
     const { id } = await params;
 
     const currentEmployee = await prisma.employee.findFirst({
@@ -150,6 +162,11 @@ export async function DELETE(
       );
     }
     const { companyId } = auth;
+
+    const blocked = await enforcePlanFeature(companyId, "performance");
+    if (blocked) return blocked;
+    void recordUsage(companyId, "api_calls");
+
     const { id } = await params;
     const existing = await prisma.performanceGoal.findFirst({ where: { id, employee: { companyId } } });
     if (!existing) {

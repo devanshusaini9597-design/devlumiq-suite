@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { withAuth, withPermission } from '@/lib/with-permission';
+import { withAuth, withOrgPermission } from '@/lib/with-permission';
+import { assertCandidateInOrg } from '@/lib/tenant-guards';
+import { allowIntegrationStubs } from '@/lib/integration-stubs';
+import { resolveOrgCredential, revealSecret } from '@/lib/org-credentials';
 
-// DocuSign Integration API
+// DocuSign Integration API — host env OR per-org BYOK (Settings → Integrations → DocuSign)
 const DOCUSIGN_BASE_URL = process.env.DOCUSIGN_BASE_URL || 'https://demo.docusign.net/restapi/v2.1';
 const DOCUSIGN_ACCOUNT_ID = process.env.DOCUSIGN_ACCOUNT_ID || '';
-const DOCUSIGN_ACCESS_TOKEN_CACHE: { token: string; expiresAt: number } | null = null;
 
 // POST /api/esignature/send - Send document for signature
-export const POST = withPermission('USE_ESIGNATURE', async (request: NextRequest) => {
+export const POST = withOrgPermission('USE_ESIGNATURE', async (request: NextRequest, _ctx, session) => {
   try {
     const { 
       candidateId, 
@@ -20,9 +22,12 @@ export const POST = withPermission('USE_ESIGNATURE', async (request: NextRequest
       recipients 
     } = await request.json();
 
-    // Get candidate details
-    const candidate = await prisma.candidate.findUnique({
-      where: { id: candidateId },
+    const ownership = await assertCandidateInOrg(candidateId, session.organizationId);
+    if (!ownership.ok) return ownership.response;
+
+    // Get candidate details (org already verified)
+    const candidate = await prisma.candidate.findFirst({
+      where: { id: candidateId, organizationId: session.organizationId! },
     });
 
     if (!candidate) {
@@ -55,18 +60,54 @@ export const POST = withPermission('USE_ESIGNATURE', async (request: NextRequest
     let externalId: string;
     let signUrl: string | null = null;
 
-    if (process.env.DOCUSIGN_CLIENT_ID && process.env.DOCUSIGN_CLIENT_SECRET && DOCUSIGN_ACCOUNT_ID) {
+    const orgCred = await resolveOrgCredential(session.organizationId, 'docusign', {
+      requireEnabled: true,
+    });
+    const orgMeta = (orgCred?.metadata || {}) as {
+      clientId?: string;
+      accountId?: string;
+      baseUrl?: string;
+      authServer?: string;
+    };
+    const clientId = orgMeta.clientId || process.env.DOCUSIGN_CLIENT_ID || '';
+    const clientSecret = orgCred?.secret || process.env.DOCUSIGN_CLIENT_SECRET || '';
+    const accountId = orgMeta.accountId || DOCUSIGN_ACCOUNT_ID;
+    const baseUrl = orgMeta.baseUrl || DOCUSIGN_BASE_URL;
+    const authServer =
+      orgMeta.authServer || process.env.DOCUSIGN_AUTH_SERVER || 'https://account-d.docusign.com';
+
+    const docusignConfigured = !!(clientId && clientSecret && accountId);
+
+    if (docusignConfigured) {
       const result = await sendToDocuSign({
         templateId,
         emailSubject: emailSubject || `Please sign your offer letter — ${candidate.name}`,
         emailBody: emailBody || 'Please review and sign the attached offer letter.',
         recipients: [{ email: candidate.email, name: candidate.name, role: 'signer' }],
         documents,
+        clientId,
+        clientSecret,
+        accountId,
+        baseUrl,
+        authServer,
+        organizationId: session.organizationId!,
       });
       externalId = result.envelopeId;
       signUrl = result.signingUrl || null;
-    } else {
+    } else if (allowIntegrationStubs()) {
       externalId = `stub-${Date.now()}`;
+    } else {
+      await prisma.eSignatureRequest.update({
+        where: { id: eSignature.id },
+        data: { status: 'failed' as any },
+      });
+      return NextResponse.json(
+        {
+          error:
+            'DocuSign is not configured. Add credentials in Settings → Integrations → DocuSign, or set DOCUSIGN_CLIENT_ID / DOCUSIGN_CLIENT_SECRET / DOCUSIGN_ACCOUNT_ID.',
+        },
+        { status: 503 },
+      );
     }
 
     await prisma.eSignatureRequest.update({
@@ -82,9 +123,10 @@ export const POST = withPermission('USE_ESIGNATURE', async (request: NextRequest
       eSignatureId: eSignature.id,
       externalId,
       signUrl,
-      message: process.env.DOCUSIGN_CLIENT_ID
+      message: docusignConfigured
         ? 'Signature request sent via DocuSign'
-        : 'Signature request created (DocuSign not configured — using stub ID)',
+        : 'Signature request created (stub mode — DocuSign not configured)',
+      _stub: !docusignConfigured,
     });
   } catch (error) {
     console.error('Error sending eSignature:', error);
@@ -118,7 +160,7 @@ export const GET = withAuth(async (request: NextRequest) => {
 });
 
 // PATCH /api/esignature - DocuSign event handler (resend, webhook events)
-export const PATCH = withPermission('USE_ESIGNATURE', async (request: NextRequest) => {
+export const PATCH = withOrgPermission('USE_ESIGNATURE', async (request: NextRequest) => {
   try {
     const payload = await request.json();
     
@@ -176,16 +218,42 @@ export const PATCH = withPermission('USE_ESIGNATURE', async (request: NextReques
 // If you prefer Authorization Code Grant, swap getDocuSignAccessToken() for
 // the stored token from the OAuth callback at /api/auth/docusign/callback.
 
-let _tokenCache: { token: string; expiresAt: number } | null = null;
+const _tokenCacheByKey = new Map<string, { token: string; expiresAt: number }>();
 
-async function getDocuSignAccessToken(): Promise<string> {
-  // Return cached token if still valid (5-min buffer)
-  if (_tokenCache && _tokenCache.expiresAt > Date.now() + 5 * 60 * 1000) {
-    return _tokenCache.token;
+async function getDocuSignAccessToken(opts: {
+  clientId: string;
+  clientSecret: string;
+  authServer: string;
+  organizationId?: string;
+}): Promise<string> {
+  const cacheKey = `${opts.organizationId || 'host'}:${opts.clientId}`;
+  const cached = _tokenCacheByKey.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now() + 5 * 60 * 1000) {
+    return cached.token;
   }
 
-  // Try to load a stored OAuth token from the database first
-  // (set by the /api/auth/docusign/callback flow when a user connects their account)
+  // Prefer org IntegrationConfig OAuth token when a refresh token is also stored
+  // (BYOK client-secret path stores only accessToken = client secret, no refreshToken)
+  if (opts.organizationId) {
+    const cfg = await prisma.integrationConfig.findUnique({
+      where: {
+        organizationId_provider: {
+          organizationId: opts.organizationId,
+          provider: 'docusign',
+        },
+      },
+    });
+    const stored = revealSecret(cfg?.accessToken);
+    if (stored && cfg?.refreshToken) {
+      _tokenCacheByKey.set(cacheKey, {
+        token: stored,
+        expiresAt: Date.now() + 50 * 60 * 1000,
+      });
+      return stored;
+    }
+  }
+
+  // Legacy user-scoped Integration table
   const storedAuth = await prisma.integration.findFirst({
     where: {
       provider: 'DOCUSIGN',
@@ -196,25 +264,18 @@ async function getDocuSignAccessToken(): Promise<string> {
   }).catch(() => null);
 
   if (storedAuth?.accessToken) {
-    _tokenCache = {
+    _tokenCacheByKey.set(cacheKey, {
       token: storedAuth.accessToken,
       expiresAt: storedAuth.expiresAt?.getTime() ?? Date.now() + 3600 * 1000,
-    };
+    });
     return storedAuth.accessToken;
   }
 
-  // Fallback: Client Credentials / JWT assertion grant
-  // This path works when DOCUSIGN_CLIENT_SECRET is configured and you've
-  // granted "impersonation" consent for your integration key in DocuSign.
-  const authServer = process.env.DOCUSIGN_AUTH_SERVER || 'https://account-d.docusign.com';
-  const clientId = process.env.DOCUSIGN_CLIENT_ID!;
-  const clientSecret = process.env.DOCUSIGN_CLIENT_SECRET!;
-
-  const credentials = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
-  const tokenRes = await fetch(`${authServer}/oauth/token`, {
+  const credentials = Buffer.from(`${opts.clientId}:${opts.clientSecret}`).toString('base64');
+  const tokenRes = await fetch(`${opts.authServer}/oauth/token`, {
     method: 'POST',
     headers: {
-      'Authorization': `Basic ${credentials}`,
+      Authorization: `Basic ${credentials}`,
       'Content-Type': 'application/x-www-form-urlencoded',
     },
     body: 'grant_type=client_credentials&scope=signature%20impersonation',
@@ -226,10 +287,10 @@ async function getDocuSignAccessToken(): Promise<string> {
   }
 
   const tokenData = await tokenRes.json();
-  _tokenCache = {
+  _tokenCacheByKey.set(cacheKey, {
     token: tokenData.access_token,
     expiresAt: Date.now() + (tokenData.expires_in - 60) * 1000,
-  };
+  });
   return tokenData.access_token;
 }
 
@@ -239,10 +300,21 @@ async function sendToDocuSign(params: {
   emailBody?: string;
   recipients: { email: string; name: string; role: string }[];
   documents?: Array<{ name?: string; url?: string; base64?: string; fileExtension?: string }>;
+  clientId: string;
+  clientSecret: string;
+  accountId: string;
+  baseUrl: string;
+  authServer: string;
+  organizationId?: string;
 }): Promise<{ envelopeId: string; signingUrl: string | null }> {
-  const accessToken = await getDocuSignAccessToken();
-  const accountId = DOCUSIGN_ACCOUNT_ID;
-  const baseUrl = DOCUSIGN_BASE_URL;
+  const accessToken = await getDocuSignAccessToken({
+    clientId: params.clientId,
+    clientSecret: params.clientSecret,
+    authServer: params.authServer,
+    organizationId: params.organizationId,
+  });
+  const accountId = params.accountId;
+  const baseUrl = params.baseUrl;
 
   // Build the envelope definition
   // DocuSign supports two flows: template-based or document-based.

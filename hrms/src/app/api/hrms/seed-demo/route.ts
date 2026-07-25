@@ -19,18 +19,11 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/server-auth';
+import { DEMO_USERS_BY_ROLE } from '@/lib/demo-users';
 
 const SEED_SECRET = process.env.SEED_SECRET ?? '';
 
-const DEMO_EMAILS = [
-  'superadmin@workflow.mk',
-  'hradmin@workflow.mk',
-  'hrmanager@workflow.mk',
-  'payroll@workflow.mk',
-  'manager@workflow.mk',
-  'employee@workflow.mk',
-  'recruiter@workflow.mk',
-];
+const DEMO_EMAILS = Object.values(DEMO_USERS_BY_ROLE).map((u) => u.email);
 
 const DOC_POOL = [
   { category: 'CONTRACT',    name: 'Employment Contract.pdf',        confidential: true,  expDays: null },
@@ -80,7 +73,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'No demo employees found — run main seed first' }, { status: 404 });
     }
 
-    const uploader = demoEmployees.find(e => e.email === 'hradmin@workflow.mk') ?? demoEmployees[0];
+    const uploader = demoEmployees.find(e => e.email === DEMO_USERS_BY_ROLE.HR_ADMIN.email) ?? demoEmployees[0];
     const trainingPrograms = await prisma.trainingProgram.findMany({ take: 10 });
 
     for (const emp of demoEmployees) {
@@ -102,7 +95,7 @@ export async function GET(request: Request) {
                 employeeId: emp.id,
                 companyId: emp.companyId,
                 name: doc.name,
-                fileUrl: `https://files.workflow.mk/${emp.id}/${doc.name.replace(/\s+/g, '-').toLowerCase()}`,
+                fileUrl: `/uploads/demo/${emp.id}/${doc.name.replace(/\s+/g, '-').toLowerCase()}`,
                 fileType: 'application/pdf',
                 fileSize: rnd(50_000, 3_000_000),
                 category: doc.category as never,

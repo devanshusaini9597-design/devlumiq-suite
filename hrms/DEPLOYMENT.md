@@ -1,13 +1,13 @@
-# Workflow.mk HRMS — Deployment Guide
+# DevLumiq Suite HRMS — Deployment Guide
 
-This guide covers deploying Workflow.mk HRMS to production. Three paths are documented:
+This guide covers deploying DevLumiq Suite HRMS to production. Three paths are documented:
 Vercel (recommended), any Node.js server, and Docker.
 
 ---
 
 ## Prerequisites
 
-- Node.js 18.18 or later
+- Node.js 20 or later
 - PostgreSQL 14 or later (Neon, Supabase, Railway, or self-hosted)
 - SMTP credentials for transactional email (invitation and password-reset emails)
 - A `SESSION_SECRET` value — generate a strong random string:
@@ -46,7 +46,7 @@ the schema and manage future schema changes as numbered migrations.
 npm run db:seed
 ```
 
-This creates the `workflow-demo` company and its six demo user accounts. Skip this step
+This creates the **Demo Company** workspace and its demo user accounts. Skip this step
 if you do not want demo data in production.
 
 ---
@@ -67,7 +67,7 @@ in your hosting dashboard (production).
 | `SMTP_SECURE` | Recommended | `true` for TLS/465, `false` for STARTTLS/587 |
 | `SMTP_USER` | Recommended | SMTP authentication username |
 | `SMTP_PASS` | Recommended | SMTP authentication password |
-| `SMTP_FROM_NAME` | Optional | Display name for outbound emails (default: `Workflow.mk HRMS`) |
+| `SMTP_FROM_NAME` | Optional | Display name for outbound emails (default: `DevLumiq Suite HRMS`) |
 | `SMTP_FROM_EMAIL` | Optional | From address for outbound emails |
 | `BLOB_READ_WRITE_TOKEN` | Optional | Vercel Blob token — enables direct file uploads in `/api/hrms/upload` |
 
@@ -118,7 +118,7 @@ npm start
 Use a process manager such as [PM2](https://pm2.keymetrics.io/) to keep the process running:
 
 ```bash
-pm2 start npm --name "workflow-hrms" -- start
+pm2 start npm --name "devlumiq-hrms" -- start
 pm2 save
 ```
 
@@ -201,7 +201,7 @@ other source files need to change.
 
 ## 6. Email
 
-Workflow.mk HRMS sends transactional emails for:
+DevLumiq Suite HRMS sends transactional emails for:
 
 - Employee invitation (new account welcome + set-password link)
 - Password reset
@@ -250,5 +250,5 @@ Before going live with real employee data, verify:
 - [ ] The application is served over HTTPS only.
 - [ ] `NODE_ENV=production` is set (enables secure cookie flag).
 - [ ] SMTP credentials are for a dedicated sending identity, not a personal mailbox.
-- [ ] The demo company (`workflow-demo`) is not seeded into a production instance
+- [ ] The demo company (**Demo Company**) is not seeded into a production instance
       that will hold real employee data, or it is removed after testing.

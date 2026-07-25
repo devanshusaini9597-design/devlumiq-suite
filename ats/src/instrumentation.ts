@@ -16,7 +16,9 @@ export async function register() {
       tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
       debug: false,
     });
-    console.log('[Sentry] Initialised');
+    if (process.env.NODE_ENV !== 'production') {
+      console.info('[Sentry] Initialised');
+    }
   } catch {
     console.warn('[Sentry] @sentry/nextjs not installed — skipping. Run: npm i @sentry/nextjs');
   }

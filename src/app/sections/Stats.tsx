@@ -4,6 +4,10 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { DatabaseZap, Layers, Globe, Workflow } from 'lucide-react';
 import { fadeUp, useCounter } from '@/lib/landing-animations';
+import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
+
+const STAT_VALUES = [80, 15, 2, 150];
+const STAT_ICONS = [DatabaseZap, Layers, Globe, Workflow];
 
 function StatCounter({ stat, index }: { stat: { value: number; suffix: string; label: string; icon: React.ElementType }; index: number }) {
   const { count, ref } = useCounter(stat.value);
@@ -30,15 +34,16 @@ function StatCounter({ stat, index }: { stat: { value: number; suffix: string; l
 }
 
 export default function Stats() {
-  const stats = [
-    { value: 80, suffix: '+', label: 'Prisma Database Models', icon: DatabaseZap },
-    { value: 15, suffix: '+', label: 'HRMS Modules', icon: Layers },
-    { value: 10, suffix: '', label: 'Languages Supported', icon: Globe },
-    { value: 150, suffix: '+', label: 'API Endpoints', icon: Workflow },
-  ];
+  const { t } = useLandingLocale();
+  const stats = STAT_VALUES.map((value, i) => ({
+    value,
+    suffix: t(`stats.${i}.suffix`),
+    label: t(`stats.${i}.label`),
+    icon: STAT_ICONS[i],
+  }));
 
   return (
-    <section className="py-24 relative mesh-gradient overflow-hidden">
+    <section className="py-16 sm:py-20 lg:py-24 relative mesh-gradient overflow-x-clip">
       <div className="section-divider" />
       <motion.div
         animate={{ rotate: 360 }}

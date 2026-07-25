@@ -1,18 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { constructWebhookEvent } from '@/lib/stripe';
+import { planSeats, normalizePlan } from '@/lib/plans';
+import { clearPastDue, markPastDueWithGrace, syncCompanyPlanLimits } from '@/lib/plan-gate';
 
 /**
  * POST /api/billing/webhook
  * Handles Stripe webhook events for HRMS subscriptions.
  *
- * Add this endpoint in your Stripe dashboard under:
- *   Developers → Webhooks → Add endpoint → /api/billing/webhook
- *
  * Required events:
  *   checkout.session.completed
  *   customer.subscription.updated
  *   customer.subscription.deleted
+ *   invoice.payment_failed
+ *   invoice.paid
  *
  * Set STRIPE_HRMS_WEBHOOK_SECRET in HRMS .env.local (different from ATS webhook secret).
  */
@@ -20,7 +21,6 @@ export async function POST(req: NextRequest) {
   const rawBody = await req.text();
   const sig = req.headers.get('stripe-signature') ?? '';
 
-  // Use STRIPE_HRMS_WEBHOOK_SECRET if set, fall back to STRIPE_WEBHOOK_SECRET
   const webhookSecret =
     process.env.STRIPE_HRMS_WEBHOOK_SECRET ?? process.env.STRIPE_WEBHOOK_SECRET ?? '';
   if (!webhookSecret) {
@@ -35,12 +35,11 @@ export async function POST(req: NextRequest) {
   const { type, data } = event;
   const obj = data.object;
 
-  // Seats per plan — adjust to match your pricing
   const PLAN_SEATS: Record<string, number> = {
-    FREE: 10,
-    STARTER: 25,
-    PRO: 100,
-    ENTERPRISE: 999,
+    FREE: planSeats('FREE'),
+    STARTER: planSeats('STARTER'),
+    PRO: planSeats('PRO'),
+    ENTERPRISE: planSeats('ENTERPRISE'),
   };
 
   switch (type) {
@@ -48,6 +47,11 @@ export async function POST(req: NextRequest) {
       const companyId = obj.metadata?.orgId;
       const stripeSubId = obj.subscription;
       if (companyId && stripeSubId) {
+        // Paying via Stripe → SAAS mode (self-hosted Codester tenants never hit this unless they opt in)
+        await prisma.company.update({
+          where: { id: companyId },
+          data: { billingMode: 'SAAS', subscriptionStatus: 'ACTIVE', gracePeriodEndsAt: null },
+        });
         await prisma.hRMSSubscription.upsert({
           where: { companyId },
           create: {
@@ -64,6 +68,7 @@ export async function POST(req: NextRequest) {
             status: 'ACTIVE',
           },
         });
+        await clearPastDue(companyId);
       }
       break;
     }
@@ -76,15 +81,14 @@ export async function POST(req: NextRequest) {
         if (process.env.STRIPE_HRMS_PRICE_STARTER) planMap[process.env.STRIPE_HRMS_PRICE_STARTER] = 'STARTER';
         if (process.env.STRIPE_HRMS_PRICE_PRO) planMap[process.env.STRIPE_HRMS_PRICE_PRO] = 'PRO';
         if (process.env.STRIPE_HRMS_PRICE_ENTERPRISE) planMap[process.env.STRIPE_HRMS_PRICE_ENTERPRISE] = 'ENTERPRISE';
-        // Fallback to ATS price env vars if HRMS-specific ones not set
         if (process.env.STRIPE_PRICE_STARTER) planMap[process.env.STRIPE_PRICE_STARTER] ??= 'STARTER';
         if (process.env.STRIPE_PRICE_PRO) planMap[process.env.STRIPE_PRICE_PRO] ??= 'PRO';
         if (process.env.STRIPE_PRICE_ENTERPRISE) planMap[process.env.STRIPE_PRICE_ENTERPRISE] ??= 'ENTERPRISE';
 
         const priceId = obj.items?.data?.[0]?.price?.id;
-        const plan = (priceId ? (planMap[priceId] ?? sub.plan) : sub.plan) as any;
+        const plan = normalizePlan(priceId ? (planMap[priceId] ?? sub.plan) : sub.plan);
 
-        let status: any = sub.status;
+        let status: 'ACTIVE' | 'PAST_DUE' | 'CANCELED' | 'TRIALING' = 'ACTIVE';
         if (obj.status === 'active') status = 'ACTIVE';
         else if (obj.status === 'past_due') status = 'PAST_DUE';
         else if (obj.status === 'canceled') status = 'CANCELED';
@@ -95,7 +99,7 @@ export async function POST(req: NextRequest) {
           data: {
             plan,
             status,
-            seats: PLAN_SEATS[plan as string] ?? sub.seats,
+            seats: PLAN_SEATS[plan] ?? sub.seats,
             cancelAtPeriodEnd: obj.cancel_at_period_end ?? false,
             currentPeriodEnd: obj.current_period_end
               ? new Date(obj.current_period_end * 1000)
@@ -103,15 +107,18 @@ export async function POST(req: NextRequest) {
           },
         });
 
-        // Sync plan string back to Company.plan field
-        await prisma.company.update({
-          where: { id: sub.companyId },
-          data: {
-            plan: plan as string,
-            subscriptionStatus: status as string,
-            maxEmployees: PLAN_SEATS[plan as string] ?? 10,
-          },
-        });
+        await syncCompanyPlanLimits(sub.companyId, plan);
+
+        if (status === 'PAST_DUE') {
+          await markPastDueWithGrace(sub.companyId);
+        } else if (status === 'ACTIVE' || status === 'TRIALING') {
+          await clearPastDue(sub.companyId, plan);
+        } else {
+          await prisma.company.update({
+            where: { id: sub.companyId },
+            data: { subscriptionStatus: status },
+          });
+        }
       }
       break;
     }
@@ -128,12 +135,40 @@ export async function POST(req: NextRequest) {
             stripeSubId: null,
             cancelAtPeriodEnd: false,
             seats: PLAN_SEATS['FREE'],
+            gracePeriodEndsAt: null,
           },
         });
+        await syncCompanyPlanLimits(sub.companyId, 'FREE');
         await prisma.company.update({
           where: { id: sub.companyId },
-          data: { plan: 'FREE', subscriptionStatus: 'CANCELED', maxEmployees: PLAN_SEATS['FREE'] },
+          data: { subscriptionStatus: 'CANCELED', gracePeriodEndsAt: null },
         });
+      }
+      break;
+    }
+
+    case 'invoice.payment_failed': {
+      const customerId = obj.customer as string | undefined;
+      if (customerId) {
+        const sub = await prisma.hRMSSubscription.findUnique({
+          where: { stripeCustomerId: customerId },
+        });
+        if (sub) {
+          await markPastDueWithGrace(sub.companyId);
+        }
+      }
+      break;
+    }
+
+    case 'invoice.paid': {
+      const customerId = obj.customer as string | undefined;
+      if (customerId) {
+        const sub = await prisma.hRMSSubscription.findUnique({
+          where: { stripeCustomerId: customerId },
+        });
+        if (sub) {
+          await clearPastDue(sub.companyId, sub.plan);
+        }
       }
       break;
     }

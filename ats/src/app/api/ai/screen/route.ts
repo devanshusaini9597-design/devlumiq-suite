@@ -1,20 +1,22 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { withPermission } from '@/lib/with-permission';
-import { isAIEnabled, screenCandidateWithAI } from '@/lib/ai';
+import { isAIEnabledForOrg, screenCandidateWithAI } from '@/lib/ai';
 import { hasFeature } from '@/lib/plan-limits';
 import { getPlanContext } from '@/lib/with-plan';
+import { requireMeterQuota, recordMeteredSuccess } from '@/lib/meter-gate';
 
 // POST /api/ai/screen — Screen a candidate against a job using AI
 // Falls back to simple skill-matching if AI is not configured
 export const POST = withPermission('VIEW_CANDIDATES', async (request: NextRequest, _ctx, session) => {
   try {
-    // Plan feature gate: AI screening requires AI-enabled plan
     if (session.organizationId) {
       const { plan } = await getPlanContext(session.organizationId);
       if (!hasFeature(plan, 'ai')) {
         return NextResponse.json({ error: 'AI features require a STARTER or higher plan.', code: 'PLAN_UPGRADE_REQUIRED' }, { status: 403 });
       }
+      const quotaError = await requireMeterQuota(session.organizationId, 'ai_calls');
+      if (quotaError) return quotaError;
     }
 
     const { candidateId, jobId } = await request.json();
@@ -34,15 +36,13 @@ export const POST = withPermission('VIEW_CANDIDATES', async (request: NextReques
     if (!candidate) return NextResponse.json({ error: 'Candidate not found' }, { status: 404 });
     if (!job) return NextResponse.json({ error: 'Job not found' }, { status: 404 });
 
-    // Extract skill-like keywords from job requirements text
     const extractSkillsFromText = (text: string | null): string[] => {
       if (!text) return [];
       return text.split(/[,;\n•\-]+/).map(w => w.trim()).filter(w => w.length > 1 && w.length < 40);
     };
     const jobSkillsList = extractSkillsFromText(job.requirements);
 
-    // ── AI Screening ───────────────────────────────────────────────────────
-    if (isAIEnabled()) {
+    if (await isAIEnabledForOrg(session.organizationId)) {
       const aiResult = await screenCandidateWithAI(
         {
           name: candidate.name,
@@ -56,10 +56,12 @@ export const POST = withPermission('VIEW_CANDIDATES', async (request: NextReques
           description: job.description,
           requirements: job.requirements,
           skills: jobSkillsList,
-        }
+        },
+        session.organizationId,
       );
 
       if (aiResult) {
+        await recordMeteredSuccess(session.organizationId, 'ai_calls');
         return NextResponse.json({
           ...aiResult,
           candidateId,
@@ -70,7 +72,6 @@ export const POST = withPermission('VIEW_CANDIDATES', async (request: NextReques
       }
     }
 
-    // ── Fallback: Simple skill-matching ──────────────────────────────────
     const jobSkillsLower = jobSkillsList.map(s => s.toLowerCase());
     const candidateSkills = ((candidate.skills as unknown as string[]) ?? []).map((s: string) => s.toLowerCase());
     const matchingSkills = candidateSkills.filter((s: string) => jobSkillsLower.some(js => s.includes(js) || js.includes(s)));
@@ -83,6 +84,7 @@ export const POST = withPermission('VIEW_CANDIDATES', async (request: NextReques
     if (score >= 70) verdict = 'strong_match';
     else if (score >= 40) verdict = 'potential_match';
 
+    await recordMeteredSuccess(session.organizationId, 'ai_calls');
     return NextResponse.json({
       verdict,
       score,

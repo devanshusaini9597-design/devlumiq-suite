@@ -1,9 +1,10 @@
 import type { LandingLocale } from './i18n';
 export { defaultLandingLocale } from './i18n';
+import { landingSectionEn, landingSectionMk } from './landing-section-translations';
 
 type TranslationMap = Record<string, string>;
 
-const en: TranslationMap = {
+const baseEn: TranslationMap = {
   // Nav
   'nav.home': 'Home',
   'nav.features': 'Features',
@@ -13,38 +14,59 @@ const en: TranslationMap = {
   'nav.about': 'About',
   'nav.contact': 'Contact',
   'nav.login': 'Login',
-  'nav.getStarted': 'Get Started',
-  'nav.liveDemo': 'Live Demo',
+  'nav.getStarted': 'Create Workspace',
+  'nav.liveDemo': 'Try Demo',
 
   // Hero
   'hero.badge': 'Full-Stack HR & Recruitment Platform',
   'hero.headline1': 'Hire Smarter.',
   'hero.headline2': 'Manage Better.',
-  'hero.sub': 'A complete Applicant Tracking System and Human Resource Management System in one unified platform.',
-  'hero.cta.start': 'Get Started',
-  'hero.cta.demo': 'View Live Demo',
+  'hero.sub': 'One signup for linked ATS + HRMS workspaces — hiring pipeline, AI screening, attendance, payroll, and people ops in one suite.',
+  'hero.cta.start': 'Create Workspace',
+  'hero.cta.demo': 'Try Demo',
   'hero.pill.ai': 'AI-Powered',
   'hero.pill.tenant': 'Multi-Tenant',
-  'hero.pill.i18n': 'i18n Ready',
+  'hero.pill.i18n': 'EN + MK',
 
   // Footer
   'footer.copyright': '© {year} DevLumiq Suite. All rights reserved.',
   'footer.privacy': 'Privacy',
   'footer.terms': 'Terms',
+  'footer.status': 'Status',
 
   // Pricing page
   'pricing.title': 'Simple, Transparent Pricing',
-  'pricing.sub': 'One license. All features. No recurring fees.',
+  'pricing.sub': 'One license. Full source code. No recurring license fees.',
   'pricing.cta': 'Get Instant Access',
 
   // Features page
   'features.title': 'Everything You Need to Hire & Manage',
-  'features.sub': 'A fully-featured ATS and HRMS built for modern teams.',
+  'features.sub': 'A fully-featured ATS and HRMS — BYOK integrations, SSO/MFA, payroll disbursement, and OpenAPI included.',
 
   // Blog
   'blog.title': 'Latest from the Blog',
   'blog.readMore': 'Read More',
   'blog.back': '← Back to Blog',
+
+  // Blog page
+  'blogPage.badge': 'Blog',
+  'blogPage.title': 'Insights & Resources',
+  'blogPage.subtitle': 'HR tech guides, product updates, and best practices for modern teams.',
+  'blogPage.noPosts': 'No posts published yet.',
+  'blogPage.featured': 'Featured',
+  'blogPage.allPosts': 'All Posts',
+  'blogPage.backToBlog': 'Back to blog',
+  'blogPage.allPostsLink': 'All posts',
+  'blogPage.writtenBy': 'DevLumiq Team',
+  'blogPage.sampleNotice': 'Starter sample content — edit or replace any time in /admin/blog',
+  'blogPage.relatedPosts': 'Related posts',
+  'blogPage.readArticle': 'Read article',
+  'blogPage.ctaTitle': 'Ready to try DevLumiq Suite?',
+  'blogPage.ctaSub': 'Explore the live demo or create your own ATS + HRMS workspace.',
+  'blogPage.ctaDemo': 'Try Demo',
+  'blogPage.ctaRegister': 'Create Workspace',
+  'blogPage.dbConnected': 'Posts loaded from Blog CMS database',
+  'blogPage.dbFallback': 'Blog CMS database not reachable — showing bundled demo posts',
 
   // Docs
   'docs.title': 'Documentation',
@@ -63,9 +85,9 @@ const en: TranslationMap = {
   'contact.send': 'Send Message',
 
   // CTA section
-  'cta.title': 'Ready to transform your hiring?',
-  'cta.sub': 'Join hundreds of teams already using DevLumiq Suite.',
-  'cta.button': 'Start Free Today',
+  'cta.title': 'Ready to explore DevLumiq Suite?',
+  'cta.sub': 'Try the read-only demo or create a unified ATS + HRMS workspace at /register.',
+  'cta.button': 'Create Workspace',
 
   // Language switcher
   'lang.label': 'Language',
@@ -82,8 +104,8 @@ const en: TranslationMap = {
   'status.operational': 'All systems operational',
   'changelog.title': 'Changelog',
   'changelog.sub': 'Every update, fix and improvement to DevLumiq Suite.',
-  'caseStudies.title': 'Customer Stories',
-  'caseStudies.sub': 'See how teams use DevLumiq Suite to hire and manage better.',
+  'caseStudies.title': 'Use Cases',
+  'caseStudies.sub': 'Honest deployment scenarios — no fake companies or metrics.',
   'privacy.title': 'Privacy Policy',
   'privacy.sub': 'How we collect, use, and protect your data.',
   'terms.title': 'Terms of Service',
@@ -107,7 +129,7 @@ const en: TranslationMap = {
   'register.error': 'Registration failed. Please try again.',
 };
 
-const mk: TranslationMap = {
+const baseMk: TranslationMap = {
   // Nav
   'nav.home': 'Почетна',
   'nav.features': 'Функции',
@@ -117,38 +139,59 @@ const mk: TranslationMap = {
   'nav.about': 'За нас',
   'nav.contact': 'Контакт',
   'nav.login': 'Најава',
-  'nav.getStarted': 'Започни',
-  'nav.liveDemo': 'Живо демо',
+  'nav.getStarted': 'Креирај простор',
+  'nav.liveDemo': 'Пробај демо',
 
   // Hero
   'hero.badge': 'Целосна HR и регрутациска платформа',
   'hero.headline1': 'Вработувај попаметно.',
   'hero.headline2': 'Управувај подобро.',
-  'hero.sub': 'Комплетен систем за следење на апликанти и управување со човечки ресурси во една обединета платформа.',
-  'hero.cta.start': 'Започни',
-  'hero.cta.demo': 'Погледни живо демо',
+  'hero.sub': 'Една регистрација за поврзани ATS + HRMS простори — pipeline за вработување, ВИ screening, присуство, плата и people ops во еден suite.',
+  'hero.cta.start': 'Креирај простор',
+  'hero.cta.demo': 'Пробај демо',
   'hero.pill.ai': 'Управуван со ВИ',
   'hero.pill.tenant': 'Повеќе-клиентски',
-  'hero.pill.i18n': 'Поддржува јазици',
+  'hero.pill.i18n': 'EN + MK',
 
   // Footer
   'footer.copyright': '© {year} DevLumiq Suite. Сите права задржани.',
   'footer.privacy': 'Приватност',
   'footer.terms': 'Услови',
+  'footer.status': 'Статус',
 
   // Pricing page
   'pricing.title': 'Едноставни, транспарентни цени',
-  'pricing.sub': 'Една лиценца. Сите функции. Без месечни надоместоци.',
+  'pricing.sub': 'Една лиценца. Целосен изворен код. Без повторливи лиценцни надоместоци.',
   'pricing.cta': 'Добиј пристап',
 
   // Features page
   'features.title': 'Сè што ти треба за вработување и управување',
-  'features.sub': 'Целосен ATS и HRMS изграден за современи тимови.',
+  'features.sub': 'Целосен ATS и HRMS — BYOK интеграции, SSO/MFA, исплата на плата и OpenAPI вклучени.',
 
   // Blog
   'blog.title': 'Најново од блогот',
   'blog.readMore': 'Прочитај повеќе',
   'blog.back': '← Назад кон блогот',
+
+  // Blog page
+  'blogPage.badge': 'Блог',
+  'blogPage.title': 'Увиди и ресурси',
+  'blogPage.subtitle': 'HR технички водичи, ажурирања на производот и најдобри практики за модерни тимови.',
+  'blogPage.noPosts': 'Сè уште нема објавени написи.',
+  'blogPage.featured': 'Истакнати',
+  'blogPage.allPosts': 'Сите написи',
+  'blogPage.backToBlog': 'Назад кон блогот',
+  'blogPage.allPostsLink': 'Сите написи',
+  'blogPage.writtenBy': 'DevLumiq тим',
+  'blogPage.sampleNotice': 'Примерна содржина — уредете или заменете во /admin/blog',
+  'blogPage.relatedPosts': 'Поврзани написи',
+  'blogPage.readArticle': 'Прочитај напис',
+  'blogPage.ctaTitle': 'Подготвен да го пробаш DevLumiq Suite?',
+  'blogPage.ctaSub': 'Истражи го live демото или креирај сопствен ATS + HRMS работен простор.',
+  'blogPage.ctaDemo': 'Пробај демо',
+  'blogPage.ctaRegister': 'Креирај простор',
+  'blogPage.dbConnected': 'Написите се вчитани од Blog CMS базата',
+  'blogPage.dbFallback': 'Blog CMS базата не е достапна — се прикажуваат вградени демо написи',
 
   // Docs
   'docs.title': 'Документација',
@@ -167,9 +210,9 @@ const mk: TranslationMap = {
   'contact.send': 'Испрати порака',
 
   // CTA section
-  'cta.title': 'Подготвен да го трансформираш вработувањето?',
-  'cta.sub': 'Придружи им се на стотици тимови кои веќе го користат DevLumiq Suite.',
-  'cta.button': 'Започни бесплатно денес',
+  'cta.title': 'Подготвен да го истражиш DevLumiq Suite?',
+  'cta.sub': 'Пробај read-only демо или креирај обединет ATS + HRMS работен простор.',
+  'cta.button': 'Креирај простор',
 
   // Language switcher
   'lang.label': 'Јазик',
@@ -186,8 +229,8 @@ const mk: TranslationMap = {
   'status.operational': 'Сите системи работат',
   'changelog.title': 'Дневник на промени',
   'changelog.sub': 'Секое ажурирање, поправка и подобрување на DevLumiq Suite.',
-  'caseStudies.title': 'Приказни на клиенти',
-  'caseStudies.sub': 'Погледнете како тимовите го користат DevLumiq Suite за подобро вработување и управување.',
+  'caseStudies.title': 'Сценарија на употреба',
+  'caseStudies.sub': 'Искрени deployment сценарија — без лажни компании или метрики.',
   'privacy.title': 'Политика за приватност',
   'privacy.sub': 'Како собираме, користиме и штитиме ваши податоци.',
   'terms.title': 'Услови за користење',
@@ -210,6 +253,9 @@ const mk: TranslationMap = {
   'register.success': 'Сметката е успешно создадена!',
   'register.error': 'Регистрацијата не успеа. Обидете се повторно.',
 };
+
+const en: TranslationMap = { ...baseEn, ...landingSectionEn };
+const mk: TranslationMap = { ...baseMk, ...landingSectionMk };
 
 export const landingTranslations: Record<LandingLocale, TranslationMap> = { en, mk };
 

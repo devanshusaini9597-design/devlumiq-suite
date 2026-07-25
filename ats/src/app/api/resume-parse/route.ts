@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAuth } from '@/lib/with-permission';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
-import { isAIEnabled, parseResumeWithAI } from '@/lib/ai';
+import { isAIEnabledForOrg, parseResumeWithAI } from '@/lib/ai';
 import { hasFeature } from '@/lib/plan-limits';
 import { getPlanContext } from '@/lib/with-plan';
 
@@ -506,8 +506,8 @@ export const POST = withAuth(async (req: NextRequest, _ctx, session) => {
       const { plan } = await getPlanContext(session.organizationId);
       aiAllowed = hasFeature(plan, 'ai');
     }
-    if (aiAllowed && isAIEnabled() && text.length > 50) {
-      const aiResult = await parseResumeWithAI(text);
+    if (aiAllowed && (await isAIEnabledForOrg(session?.organizationId)) && text.length > 50) {
+      const aiResult = await parseResumeWithAI(text, session?.organizationId);
       if (aiResult) {
         // Backfill from raw buffer if AI didn't find email/phone
         if (!aiResult.email && rawEmail) aiResult.email = rawEmail;

@@ -14,6 +14,10 @@ import { motion } from 'framer-motion';
 import { Mail, Twitter, Linkedin, Github, Send, Check, Star, Users, Globe, Shield, ArrowUpRight, Play, Zap, TrendingUp, Award } from 'lucide-react';
 import Logo from './Logo';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import { clientBundleRegisterUrl, clientLandingUrl } from '@/lib/platform-urls';
+
+const REGISTER_URL = clientBundleRegisterUrl();
+const DEMO_URL = `${clientLandingUrl()}/demo`;
 
 interface FooterLink {
   href: string;
@@ -88,7 +92,7 @@ export default function MarketingFooter() {
             {t('footer.heroDesc')}
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
-            <Link href="/signup">
+            <Link href={REGISTER_URL}>
               <motion.button
                 whileHover={{ scale: 1.04, boxShadow: '0 8px 32px rgba(13,148,136,0.35)' }}
                 whileTap={{ scale: 0.97 }}
@@ -98,7 +102,7 @@ export default function MarketingFooter() {
                 <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
               </motion.button>
             </Link>
-            <Link href="/contact">
+            <a href={DEMO_URL}>
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
@@ -106,7 +110,7 @@ export default function MarketingFooter() {
               >
                 <Play className="w-3.5 h-3.5" /> {t('footer.watchDemo')}
               </motion.button>
-            </Link>
+            </a>
           </div>
         </div>
 
@@ -176,7 +180,7 @@ export default function MarketingFooter() {
               </motion.div>
               <div className="flex items-baseline gap-0.5">
                 <span className="font-black text-white">DevLumiq</span>
-                <span className="font-bold text-brand-400 text-xs uppercase tracking-wider ml-0.5">ATS</span>
+                <span className="font-bold text-brand-400 text-xs uppercase tracking-wider ml-0.5">Suite</span>
               </div>
             </Link>
             <p className="text-sm text-stone-400 leading-relaxed max-w-[220px]">
@@ -241,7 +245,7 @@ export default function MarketingFooter() {
           </div>
           {/* Row 2: Copyright + Legal */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5">
-            <p className="text-xs text-stone-600 order-2 sm:order-1">© {new Date().getFullYear()} DevLumiq ATS. {t('footer.copyright')}</p>
+            <p className="text-xs text-stone-600 order-2 sm:order-1">© {new Date().getFullYear()} DevLumiq Suite. {t('footer.copyright')}</p>
             <div className="flex items-center gap-4 sm:gap-6 order-1 sm:order-2">
               <Link href="/privacy" className="text-xs text-stone-500 hover:text-stone-300 transition-colors">{t('footer.link.privacy')}</Link>
               <span className="w-px h-3 bg-stone-800" />

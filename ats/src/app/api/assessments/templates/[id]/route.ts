@@ -1,15 +1,17 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { withOrgPermission } from '@/lib/with-permission';
+import type { SessionUser } from '@/lib/auth';
 
-// GET /api/assessments/templates/[id] - Get single template with questions
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const GET = withOrgPermission('VIEW_ASSESSMENTS', async (
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+  session: SessionUser,
+) => {
   try {
     const { id } = await params;
-    const template = await prisma.assessmentTemplate.findUnique({
-      where: { id },
+    const template = await prisma.assessmentTemplate.findFirst({
+      where: { id, organizationId: session.organizationId! },
       include: {
         questions: { orderBy: { sortOrder: 'asc' } },
         _count: { select: { assignments: true, questions: true } },
@@ -25,17 +27,24 @@ export async function GET(
     console.error('Error fetching assessment template:', error);
     return NextResponse.json({ error: 'Failed to fetch template' }, { status: 500 });
   }
-}
+});
 
-// PATCH /api/assessments/templates/[id] - Update template
-export async function PATCH(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const PATCH = withOrgPermission('MANAGE_ASSESSMENTS', async (
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+  session: SessionUser,
+) => {
   try {
     const { id } = await params;
     const body = await request.json();
     const { name, description, category, type, duration, difficulty, passingScore, isActive } = body;
+
+    const existing = await prisma.assessmentTemplate.findFirst({
+      where: { id, organizationId: session.organizationId! },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: 'Template not found' }, { status: 404 });
+    }
 
     const template = await prisma.assessmentTemplate.update({
       where: { id },
@@ -60,27 +69,30 @@ export async function PATCH(
     console.error('Error updating assessment template:', error);
     return NextResponse.json({ error: 'Failed to update template' }, { status: 500 });
   }
-}
+});
 
-// DELETE /api/assessments/templates/[id] - Delete template with all related data
-export async function DELETE(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const DELETE = withOrgPermission('MANAGE_ASSESSMENTS', async (
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+  session: SessionUser,
+) => {
   try {
     const { id } = await params;
 
-    // Must delete in order: responses → assignments → template (questions cascade from template)
+    const existing = await prisma.assessmentTemplate.findFirst({
+      where: { id, organizationId: session.organizationId! },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: 'Template not found' }, { status: 404 });
+    }
+
     await prisma.$transaction(async (tx) => {
-      // 1. Delete all assessment responses for any assignment of this template
       await tx.assessmentResponse.deleteMany({
         where: { assignment: { templateId: id } },
       });
-      // 2. Delete all assignments for this template
       await tx.assessmentAssignment.deleteMany({
         where: { templateId: id },
       });
-      // 3. Delete the template (questions cascade via onDelete: Cascade)
       await tx.assessmentTemplate.delete({
         where: { id },
       });
@@ -91,4 +103,4 @@ export async function DELETE(
     console.error('Error deleting assessment template:', error);
     return NextResponse.json({ error: 'Failed to delete template' }, { status: 500 });
   }
-}
+});

@@ -219,6 +219,12 @@ export async function POST(request: Request) {
       }
     }
 
+    const fileSizeBytes = parseInt(body.fileSize, 10) || 0;
+    const additionalMb = Math.max(1, Math.ceil(fileSizeBytes / (1024 * 1024)));
+    const { assertStorageAvailable, incrementStorageUsed } = await import("@/lib/plan-gate");
+    const storageBlocked = await assertStorageAvailable(companyId, additionalMb);
+    if (storageBlocked) return storageBlocked;
+
     const employee = await prisma.employee.findFirst({
       where: { id: body.employeeId, companyId }, // ✅ MANDATORY tenant filter
     });
@@ -232,7 +238,7 @@ export async function POST(request: Request) {
         name: body.name,
         fileUrl: body.fileUrl,
         fileType: body.fileType,
-        fileSize: parseInt(body.fileSize, 10),
+        fileSize: fileSizeBytes,
         category: body.category,
         tags: JSON.stringify(body.tags ?? []),
         confidential: body.confidential === true,
@@ -246,6 +252,8 @@ export async function POST(request: Request) {
       },
       include: docInclude,
     });
+
+    await incrementStorageUsed(companyId, additionalMb);
 
     return NextResponse.json(
       { message: "Document uploaded successfully", data: formatDocument(created) },

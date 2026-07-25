@@ -1,8 +1,8 @@
-# Workflow.mk HRMS
+# DevLumiq Suite
 
 A full-stack, multi-tenant Human Resource Management System built with Next.js 15, Prisma ORM, and Tailwind CSS. Designed for HR teams at small-to-mid-size organisations that need a self-hosted or cloud-deployed platform covering the complete employee lifecycle.
 
-**Live demo:** https://hr.workflow.mk
+**Live demo:** https://devlumiq-hrms-suite.vercel.app
 
 ---
 
@@ -22,13 +22,14 @@ A full-stack, multi-tenant Human Resource Management System built with Next.js 1
 | Framework | Next.js 15 (App Router) |
 | UI | React 19, Tailwind CSS, Framer Motion, Lucide Icons |
 | Language | TypeScript (strict mode) |
-| ORM | Prisma 5 |
+| ORM | Prisma 6 |
 | Database | PostgreSQL (Neon, Supabase, Railway, or self-hosted) |
 | Charts | Chart.js + react-chartjs-2 |
 | Tables | TanStack Table v8 |
 | Rich text | Tiptap |
 | PDF | jsPDF + jspdf-autotable |
-| Auth | Cookie-based sessions (HMAC-signed, httpOnly) |
+| Spreadsheets | SheetJS (`xlsx` from official CDN build) |
+| Auth | Cookie-based sessions (HMAC-signed, httpOnly) + optional MFA / SSO |
 | Email | Nodemailer (any SMTP provider) |
 
 ---
@@ -76,7 +77,7 @@ A full-stack, multi-tenant Human Resource Management System built with Next.js 1
 
 ## Quick Start (Development)
 
-**Prerequisites:** Node.js 18.18+, a PostgreSQL database (or [Neon](https://neon.tech) free tier).
+**Prerequisites:** Node.js 20+, a PostgreSQL database (or [Neon](https://neon.tech) free tier).
 
 ```bash
 # 1. Install dependencies
@@ -92,31 +93,34 @@ npx prisma db push
 # 4. Seed the demo company and demo accounts
 npm run db:seed
 
-# 5. Start the development server
-npm run dev
+# 5. Start the development server (use 3002 when landing + ATS are also running)
+npm run dev -- --port 3002
 ```
 
-Open `http://localhost:3000`. Use the **Demo Login** buttons on the sign-in page to
+Open `http://localhost:3002`. Use the **Demo Login** buttons on the sign-in page to
 explore each role instantly without registering.
 
 ---
 
 ## Demo Accounts
 
-All demo accounts use password `Demo@1234` and belong to the `workflow-demo` company.
+All demo accounts use password **`Demo@1234`** and belong to company slug **`devlumiq-demo`** (`isDemo: true`).
 
 | Role | Email |
 |---|---|
-| Super Admin | superadmin@workflow.mk |
-| HR Admin | hradmin@workflow.mk |
-| HR Manager | hrmanager@workflow.mk |
-| Payroll Admin | payroll@workflow.mk |
-| Manager | manager@workflow.mk |
-| Recruiter | recruiter@workflow.mk |
-| Employee | employee@workflow.mk |
+| Super Admin | superadmin@demo.devlumiq.com |
+| HR Admin | hradmin@demo.devlumiq.com |
+| HR Manager | hrmanager@demo.devlumiq.com |
+| Payroll Admin | payroll@demo.devlumiq.com |
+| Manager | manager@demo.devlumiq.com |
+| Recruiter | recruiter@demo.devlumiq.com |
+| Employee | employee@demo.devlumiq.com |
 
-> Demo sessions are **read-only** — all write operations (POST / PATCH / DELETE) are blocked
-> at the middleware layer so demo data stays intact.
+Login via **`POST /api/auth/login`** (same as real users). Seed **refuses to run** if non-demo customer data exists.
+
+> Demo sessions are **read-only** — writes return `DEMO_READONLY` (403).
+
+See [PRODUCTION_DEPLOY.md](../PRODUCTION_DEPLOY.md) and [INSTALLATION.md](../INSTALLATION.md) for production Postgres + Vercel setup.
 
 ---
 
@@ -128,7 +132,8 @@ All demo accounts use password `Demo@1234` and belong to the `workflow-demo` com
 | `npm run build` | Production build |
 | `npm start` | Start the production server |
 | `npm run db:push` | Push schema changes to the database |
-| `npm run db:seed` | Seed the demo company and accounts |
+| `npm run db:seed` | Seed the demo company and accounts (empty DB only) |
+| `npm run prod:setup` | Production: push schema + seed demo workspace |
 | `npm run prisma:generate` | Regenerate the Prisma client |
 | `npm run prisma:migrate` | Run pending Prisma migrations |
 | `npm run prisma:studio` | Open Prisma Studio (database GUI) |

@@ -1,24 +1,34 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { verifyOptionalWebhookSecret } from '@/lib/webhook-secrets';
 
 // Zapier Webhook Integration API
 // These endpoints allow Zapier to receive webhooks from the ATS
 
-function verifyZapierSecret(request: Request): boolean {
-  const zapierSecret = process.env.ZAPIER_WEBHOOK_SECRET;
-  if (!zapierSecret) return true; // Secret not configured — skip check (dev mode)
-  const incomingSecret =
-    request.headers.get('x-zapier-secret') ??
-    request.headers.get('authorization')?.replace('Bearer ', '') ??
-    '';
-  return incomingSecret === zapierSecret;
+function verifyZapierSecret(request: Request): { ok: boolean; status?: number; error?: string } {
+  const result = verifyOptionalWebhookSecret(request, 'ZAPIER_WEBHOOK_SECRET', [
+    'x-zapier-secret',
+    'authorization',
+  ]);
+  if (!result.ok) {
+    if (result.reason === 'missing_secret') {
+      return {
+        ok: false,
+        status: 503,
+        error: 'ZAPIER_WEBHOOK_SECRET is not configured. Rejecting webhook in production.',
+      };
+    }
+    return { ok: false, status: 401, error: 'Unauthorized' };
+  }
+  return { ok: true };
 }
 
 // POST /api/zapier/webhook - Receive webhook from Zapier
 export async function POST(request: Request) {
   try {
-    if (!verifyZapierSecret(request)) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const auth = verifyZapierSecret(request);
+    if (!auth.ok) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status || 401 });
     }
 
     const { 
@@ -113,8 +123,9 @@ export async function POST(request: Request) {
 // GET /api/zapier/webhook - Get webhook configuration
 export async function GET(request: Request) {
   try {
-    if (!verifyZapierSecret(request)) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const auth = verifyZapierSecret(request);
+    if (!auth.ok) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status || 401 });
     }
 
     const { searchParams } = new URL(request.url);

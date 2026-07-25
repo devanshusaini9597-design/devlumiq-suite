@@ -43,6 +43,11 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       ...(body.coverGradient !== undefined && { coverGradient: String(body.coverGradient) }),
       ...(body.featured  !== undefined && { featured: Boolean(body.featured) }),
       ...(body.published !== undefined && { published: Boolean(body.published) }),
+      ...(body.titleMk     !== undefined && { titleMk: String(body.titleMk).trim() || null }),
+      ...(body.excerptMk   !== undefined && { excerptMk: String(body.excerptMk).trim() || null }),
+      ...(body.contentMk   !== undefined && { contentMk: String(body.contentMk).trim() || null }),
+      ...(body.categoryMk  !== undefined && { categoryMk: String(body.categoryMk).trim() || null }),
+      ...(body.readTimeMk  !== undefined && { readTimeMk: String(body.readTimeMk).trim() || null }),
       publishedAt,
     },
   });

@@ -1,0 +1,8 @@
+# Keep audit extracts / release zips / nested apps out of landing deploys
+_standalone_ats_audit
+devlumiq-ats-v2.1.zip
+*.zip
+ats
+hrms
+.git
+node_modules

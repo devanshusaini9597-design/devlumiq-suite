@@ -12,7 +12,6 @@ import {
   createColumnHelper,
   type ColumnFiltersState,
 } from '@tanstack/react-table';
-import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
@@ -27,6 +26,7 @@ import { useToast } from '@/components/ui/Toast';
 import { Modal } from '@/components/ui/Modal';
 import { required, email as validateEmail } from '@/lib/validation';
 import { PermissionGate } from '@/components/PermissionGate';
+import { CandidateCsvImport } from '@/components/dashboard/CandidateCsvImport';
 
 // Portal Dropdown Component - Clean Professional Style (No Animation)
 function ActionDropdownPortal({
@@ -232,6 +232,7 @@ export default function CandidatesPage() {
   const columnsButtonRef = useRef<HTMLButtonElement>(null);
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: PER_PAGE });
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [formName, setFormName] = useState('');
   const [formEmail, setFormEmail] = useState('');
   const [formPosition, setFormPosition] = useState('');
@@ -544,18 +545,35 @@ export default function CandidatesPage() {
   });
 
   const exportExcel = () => {
-    const rows = filteredData.map((c) => ({
-      [t('candidates.candidate')]: c.name,
-      [t('candidates.position')]: c.position,
-      [t('candidates.experience') || 'Experience']: c.experience !== null && c.experience !== undefined ? `${c.experience} years` : '-',
-      [t('candidates.source')]: c.source,
-      [t('candidates.status')]: c.status,
-      [t('candidates.smartMatch')]: `${c.smartMatch ?? 0}%`,
-    }));
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Candidates');
-    XLSX.writeFile(wb, 'candidates.xlsx');
+    const headers = [
+      t('candidates.candidate'),
+      t('candidates.position'),
+      t('candidates.experience') || 'Experience',
+      t('candidates.source'),
+      t('candidates.status'),
+      t('candidates.smartMatch'),
+    ];
+    const escapeCsv = (value: unknown) => {
+      const s = String(value ?? '');
+      if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+      return s;
+    };
+    const rows = filteredData.map((c) => [
+      c.name,
+      c.position,
+      c.experience !== null && c.experience !== undefined ? `${c.experience} years` : '-',
+      c.source,
+      c.status,
+      `${c.smartMatch ?? 0}%`,
+    ]);
+    const csv = [headers, ...rows].map((row) => row.map(escapeCsv).join(',')).join('\r\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'candidates.csv';
+    a.click();
+    URL.revokeObjectURL(url);
     toast.success(t('candidates.exportExcelSuccess'), t('candidates.exportExcelDone'));
   };
 
@@ -598,18 +616,39 @@ export default function CandidatesPage() {
         subtitle={loading ? '...' : `${data.length} ${t('candidates.totalCount')}`}
       >
         <PermissionGate permission="CREATE_CANDIDATE">
-          <motion.button
-            type="button"
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => setAddModalOpen(true)}
-            className="flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl font-semibold bg-gradient-to-r from-brand-600 via-teal-600 to-brand-700 text-white shadow-lg shadow-brand-500/25 hover:shadow-brand-500/35 transition-all"
-          >
-            <Plus className="w-5 h-5" />
-            {t('candidates.addCandidate')}
-          </motion.button>
+          <div className="flex flex-wrap items-center gap-2">
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={() => setCsvImportOpen(true)}
+              className="flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl font-semibold border-2 border-stone-200 bg-white text-stone-700 hover:border-brand-300 transition-all"
+            >
+              <FileSpreadsheet className="w-5 h-5 text-brand-600" />
+              Import CSV
+            </motion.button>
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={() => setAddModalOpen(true)}
+              className="flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl font-semibold bg-gradient-to-r from-brand-600 via-teal-600 to-brand-700 text-white shadow-lg shadow-brand-500/25 hover:shadow-brand-500/35 transition-all"
+            >
+              <Plus className="w-5 h-5" />
+              {t('candidates.addCandidate')}
+            </motion.button>
+          </div>
         </PermissionGate>
       </PageHeader>
+
+      <CandidateCsvImport
+        open={csvImportOpen}
+        onClose={() => setCsvImportOpen(false)}
+        onImported={() => {
+          setCsvImportOpen(false);
+          void fetchCandidates();
+        }}
+      />
 
       <div
         className="rounded-2xl border border-stone-200 bg-white overflow-hidden shadow-[var(--shadow-card)] min-h-[320px]"

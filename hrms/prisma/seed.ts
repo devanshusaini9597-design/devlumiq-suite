@@ -170,8 +170,35 @@ const streets = [
   "HSR Layout",
 ];
 
-async function main() {
+export async function main() {
   console.log("🌱 Starting seed...");
+
+  // Safety guard: refuse to wipe databases that contain real buyer data
+  const DEMO_EMAILS_LIST = [
+    "superadmin@demo.devlumiq.com",
+    "hradmin@demo.devlumiq.com",
+    "hrmanager@demo.devlumiq.com",
+    "payroll@demo.devlumiq.com",
+    "manager@demo.devlumiq.com",
+    "employee@demo.devlumiq.com",
+    "recruiter@demo.devlumiq.com",
+    "hr@demo.devlumiq.com",
+  ];
+  const demoEmailSet = new Set(DEMO_EMAILS_LIST.map((e) => e.toLowerCase()));
+  const existingUsers = await prisma.authUser.findMany({ select: { email: true } }).catch(() => []);
+  const nonDemoUsers = existingUsers.filter((u) => !demoEmailSet.has(u.email.toLowerCase()));
+  const nonDemoCompanies = await prisma.company.findMany({
+    where: { NOT: { OR: [{ slug: "devlumiq-demo" }, { isDemo: true }] } },
+    select: { slug: true },
+  }).catch(() => []);
+
+  if (nonDemoUsers.length > 0 || nonDemoCompanies.length > 0) {
+    const lines = ['REFUSING TO SEED — Real data detected in database:'];
+    if (nonDemoUsers.length > 0) lines.push(`• ${nonDemoUsers.length} non-demo user(s)`);
+    if (nonDemoCompanies.length > 0) lines.push(`• ${nonDemoCompanies.length} non-demo company(ies): ${nonDemoCompanies.map((c) => c.slug).join(', ')}`);
+    lines.push('No customer data was changed.');
+    throw new Error(lines.join('\n'));
+  }
 
   // Clear existing data
   console.log("🗑️  Clearing existing data...");
@@ -210,7 +237,8 @@ async function main() {
   const demoCompany = await prisma.company.create({
     data: {
       name: "Demo Company",
-      slug: "workflow-demo",
+      slug: "devlumiq-demo",
+      isDemo: true,
     },
   });
   const companyId = demoCompany.id;
@@ -231,8 +259,8 @@ async function main() {
         zipCode: "1000",
       }),
       phone: "+389-2-1234567",
-      email: "hr@workflow.mk",
-      website: "https://workflow.mk",
+      email: "hr@demo.devlumiq.com",
+      website: "https://devlumiq.com",
       primaryColor: "#6366f1",
       workStartTime: "09:00",
       workEndTime: "18:00",
@@ -689,7 +717,7 @@ async function main() {
       const designation = randomElement(deptDesignations);
       const firstName = randomElement(firstNames);
       const lastName = randomElement(lastNames);
-      const email = `${firstName.toLowerCase()}.${lastName.toLowerCase()}${employeeCount}@workflow.mk`;
+      const email = `${firstName.toLowerCase()}.${lastName.toLowerCase()}${employeeCount}@demo.devlumiq.com`;
       const joiningDate = subDays(new Date(), randomInt(30, 1095));
 
       const salaryStructure =
@@ -769,7 +797,7 @@ async function main() {
   console.log("👤 Creating demo users...");
   const demoUsers = [
     {
-      email: "superadmin@workflow.mk",
+      email: "superadmin@demo.devlumiq.com",
       firstName: "Alex",
       lastName: "Admin",
       role: "SUPER_ADMIN",
@@ -777,7 +805,7 @@ async function main() {
       designation: designations.find((d) => d.code === "ENG-STAFF")!,
     },
     {
-      email: "hradmin@workflow.mk",
+      email: "hradmin@demo.devlumiq.com",
       firstName: "Harper",
       lastName: "HR",
       role: "HR_ADMIN",
@@ -785,7 +813,7 @@ async function main() {
       designation: designations.find((d) => d.code === "HR-MGR")!,
     },
     {
-      email: "hrmanager@workflow.mk",
+      email: "hrmanager@demo.devlumiq.com",
       firstName: "Morgan",
       lastName: "Manager",
       role: "HR_MANAGER",
@@ -793,7 +821,7 @@ async function main() {
       designation: designations.find((d) => d.code === "HR-MGR")!,
     },
     {
-      email: "payroll@workflow.mk",
+      email: "payroll@demo.devlumiq.com",
       firstName: "Priya",
       lastName: "Payroll",
       role: "PAYROLL_ADMIN",
@@ -801,7 +829,7 @@ async function main() {
       designation: designations.find((d) => d.code === "FIN-MGR")!,
     },
     {
-      email: "manager@workflow.mk",
+      email: "manager@demo.devlumiq.com",
       firstName: "Jordan",
       lastName: "Lead",
       role: "MANAGER",
@@ -809,7 +837,7 @@ async function main() {
       designation: designations.find((d) => d.code === "ENG-MGR")!,
     },
     {
-      email: "employee@workflow.mk",
+      email: "employee@demo.devlumiq.com",
       firstName: "Emma",
       lastName: "Employee",
       role: "EMPLOYEE",
@@ -817,7 +845,7 @@ async function main() {
       designation: designations.find((d) => d.code === "ENG-SE1")!,
     },
     {
-      email: "recruiter@workflow.mk",
+      email: "recruiter@demo.devlumiq.com",
       firstName: "Riley",
       lastName: "Recruiter",
       role: "RECRUITER",
@@ -908,9 +936,9 @@ async function main() {
   }
 
   // Assign 5 subordinates to the demo manager
-  const demoManager = employees.find((e) => e.email === "manager@workflow.mk")!;
+  const demoManager = employees.find((e) => e.email === "manager@demo.devlumiq.com")!;
   const subordinateCandidates = employees.filter(
-    (e) => e.email !== "manager@workflow.mk" && e.departmentId === engineering.id,
+    (e) => e.email !== "manager@demo.devlumiq.com" && e.departmentId === engineering.id,
   );
   const subordinates = subordinateCandidates.slice(0, 5);
   for (const sub of subordinates) {
@@ -1531,7 +1559,7 @@ async function main() {
         data: {
           employeeId: emp.id,
           name,
-          fileUrl: `https://files.workflow.mk/${emp.id}/${name.replace(/\s+/g, "-").toLowerCase()}`,
+          fileUrl: `https://files.devlumiq.com/${emp.id}/${name.replace(/\s+/g, "-").toLowerCase()}`,
           fileType: name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream",
           fileSize: randomInt(50_000, 5_000_000),
           category: cat,
@@ -1767,12 +1795,15 @@ async function main() {
   );
 }
 
-main()
-  .then(async () => {
-    await prisma.$disconnect();
-  })
-  .catch(async (e) => {
-    console.error(e);
-    await prisma.$disconnect();
-    process.exit(1);
-  });
+const seedEntry = process.argv[1]?.replace(/\\/g, '/') ?? '';
+if (seedEntry.endsWith('prisma/seed.ts')) {
+  main()
+    .then(async () => {
+      await prisma.$disconnect();
+    })
+    .catch(async (e) => {
+      console.error(e);
+      await prisma.$disconnect();
+      process.exit(1);
+    });
+}

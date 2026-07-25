@@ -1,6 +1,6 @@
 /**
  * seed-emma-data.ts
- * Guarantees that all 6 demo employees (especially Emma Employee / employee@workflow.mk)
+ * Guarantees that all demo employees (especially Emma Employee / employee@demo.devlumiq.com)
  * have documents, training enrollments, and at least one asset assignment in the DB.
  *
  * Safe to re-run — skips records that already exist.
@@ -19,12 +19,13 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 const DEMO_EMAILS = [
-  'superadmin@workflow.mk',
-  'hradmin@workflow.mk',
-  'hrmanager@workflow.mk',
-  'payroll@workflow.mk',
-  'manager@workflow.mk',
-  'employee@workflow.mk',
+  'superadmin@demo.devlumiq.com',
+  'hradmin@demo.devlumiq.com',
+  'hrmanager@demo.devlumiq.com',
+  'payroll@demo.devlumiq.com',
+  'manager@demo.devlumiq.com',
+  'employee@demo.devlumiq.com',
+  'recruiter@demo.devlumiq.com',
 ];
 
 function rnd(min: number, max: number) {
@@ -68,7 +69,7 @@ async function main() {
 
   console.log(`✅  Found ${demoEmployees.length} demo employees`);
 
-  const uploader = demoEmployees.find(e => e.email === 'hradmin@workflow.mk') ?? demoEmployees[0];
+  const uploader = demoEmployees.find(e => e.email === 'hradmin@demo.devlumiq.com') ?? demoEmployees[0];
   const trainingPrograms = await prisma.trainingProgram.findMany({ take: 10 });
 
   if (trainingPrograms.length === 0) {
@@ -93,7 +94,7 @@ async function main() {
             data: {
               employeeId: emp.id,
               name: doc.name,
-              fileUrl: `https://files.workflow.mk/${emp.id}/${doc.name.replace(/\s+/g, '-').toLowerCase()}`,
+              fileUrl: `/uploads/demo/${emp.id}/${doc.name.replace(/\s+/g, '-').toLowerCase()}`,
               fileType: 'application/pdf',
               fileSize: rnd(50_000, 3_000_000),
               category: doc.category as any,

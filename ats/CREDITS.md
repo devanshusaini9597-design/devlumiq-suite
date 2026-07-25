@@ -1,6 +1,6 @@
 # Credits
 
-Workflow.mk ATS is built on top of the following open-source libraries and assets.
+DevLumiq Suite ATS is built on top of the following open-source libraries and assets.
 All licenses are respected and acknowledged below.
 
 ---
@@ -45,8 +45,9 @@ All licenses are respected and acknowledged below.
 |---------|---------|------|
 | [jspdf](https://www.npmjs.com/package/jspdf) | MIT | https://github.com/parallax/jsPDF |
 | [jspdf-autotable](https://www.npmjs.com/package/jspdf-autotable) | MIT | https://github.com/simonbengtsson/jsPDF-AutoTable |
-| [xlsx](https://www.npmjs.com/package/xlsx) | Apache-2.0 | https://github.com/SheetJS/sheetjs |
 | [nodemailer](https://nodemailer.com) | MIT | https://github.com/nodemailer/nodemailer |
+| [isomorphic-dompurify](https://github.com/kkomelin/isomorphic-dompurify) | MIT | https://github.com/kkomelin/isomorphic-dompurify |
+| [@node-saml/node-saml](https://github.com/node-saml/node-saml) | MIT | https://github.com/node-saml/node-saml |
 | [pdf-parse](https://www.npmjs.com/package/pdf-parse) | MIT | https://gitlab.com/autokent/pdf-parse |
 | [mammoth](https://www.npmjs.com/package/mammoth) | BSD-2-Clause | https://github.com/mwilliamson/mammoth.js |
 

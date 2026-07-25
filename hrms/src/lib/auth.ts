@@ -39,7 +39,7 @@ export async function getSession(): Promise<SessionUser | null> {
     return {
       id: session.userId,
       name: session.name || 'Demo User',
-      email: session.email || 'demo@workflow.mk',
+      email: session.email || 'employee@demo.devlumiq.com',
       role: session.role || 'ADMIN',
     };
   } catch (error) {

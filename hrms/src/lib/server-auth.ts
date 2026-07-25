@@ -33,10 +33,19 @@ export interface AuthContext {
   role: string;
 }
 
-if (!process.env.SESSION_SECRET) {
-  throw new Error('SESSION_SECRET environment variable must be set');
+/**
+ * Fail-hard: never fall back to a known demo secret.
+ * Throws at first use if SESSION_SECRET is missing (boot / request time).
+ */
+function getSessionSecret(): string {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret) {
+    throw new Error(
+      'SESSION_SECRET environment variable must be set. Refusing to start with a fallback secret.',
+    );
+  }
+  return secret;
 }
-const SESSION_SECRET = process.env.SESSION_SECRET;
 
 /**
  * Parse and verify the hrms_session cookie with HMAC signature.
@@ -59,7 +68,11 @@ function parseHrmsSessionCookie(cookieValue: string): { userId: string; role: st
       
       // Verify HMAC signature
       const expectedData = `${userId}|${role}`;
-      const expectedSignature = crypto.createHmac('sha256', SESSION_SECRET).update(expectedData).digest('hex').slice(0, 16);
+      const expectedSignature = crypto
+        .createHmac('sha256', getSessionSecret())
+        .update(expectedData)
+        .digest('hex')
+        .slice(0, 16);
       
       if (signature !== expectedSignature) {
         return null;
@@ -112,19 +125,33 @@ export async function resolveAuthUser(request: Request): Promise<AuthContext | n
           if (authUser?.isActive) {
             const company = await prisma.company.findUnique({
               where: { id: authUser.companyId },
-              select: { isSuspended: true },
+              select: {
+                isSuspended: true,
+                subscriptionStatus: true,
+                gracePeriodEndsAt: true,
+                billingMode: true,
+              },
             });
             if (!company?.isSuspended) {
-              return {
-                authUser: {
-                  id: authUser.id,
-                  email: authUser.email,
-                  name: authUser.name,
+              const isSaas = (company?.billingMode ?? 'SELF_HOSTED').toUpperCase() === 'SAAS';
+              const locked =
+                isSaas &&
+                company?.subscriptionStatus === 'PAST_DUE' &&
+                company.gracePeriodEndsAt &&
+                company.gracePeriodEndsAt.getTime() < Date.now() &&
+                authUser.role !== 'SUPER_ADMIN';
+              if (!locked) {
+                return {
+                  authUser: {
+                    id: authUser.id,
+                    email: authUser.email,
+                    name: authUser.name,
+                    companyId: authUser.companyId,
+                  },
                   companyId: authUser.companyId,
-                },
-                companyId: authUser.companyId,
-                role: authUser.role,
-              };
+                  role: authUser.role,
+                };
+              }
             }
           }
         }
@@ -144,7 +171,7 @@ export async function resolveAuthUser(request: Request): Promise<AuthContext | n
       return null; // Invalid cookie format
     }
 
-    const { userId } = session;
+    const { userId, role: sessionRole } = session;
 
     // 3. Verify user exists and get companyId from database
     // ✅ MANDATORY: Never trust client data for companyId
@@ -169,12 +196,29 @@ export async function resolveAuthUser(request: Request): Promise<AuthContext | n
     }
 
     // Check if the company is suspended — suspended tenants cannot use the app.
+    // Also lock access when PAST_DUE grace period has expired (dunning).
     const company = await prisma.company.findUnique({
       where: { id: authUser.companyId },
-      select: { isSuspended: true },
+      select: {
+        isSuspended: true,
+        subscriptionStatus: true,
+        gracePeriodEndsAt: true,
+        billingMode: true,
+      },
     });
     if (company?.isSuspended) {
       return null; // Tenant suspended — treat as unauthorized
+    }
+    // Dunning lock only applies to SAAS tenants — never lock SELF_HOSTED / Codester buyers
+    const isSaas = (company?.billingMode ?? 'SELF_HOSTED').toUpperCase() === 'SAAS';
+    if (
+      isSaas &&
+      company?.subscriptionStatus === 'PAST_DUE' &&
+      company.gracePeriodEndsAt &&
+      company.gracePeriodEndsAt.getTime() < Date.now() &&
+      authUser.role !== 'SUPER_ADMIN'
+    ) {
+      return null; // Payment grace expired — treat as unauthorized
     }
 
     // 4. Return verified auth context

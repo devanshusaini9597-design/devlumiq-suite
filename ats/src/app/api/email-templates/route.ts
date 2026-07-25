@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { withAuth, withPermission } from '@/lib/with-permission';
+import { requireOrgId } from '@/lib/tenant-guards';
 
 export const GET = withAuth(async (_req, _ctx, session) => {
+  const org = requireOrgId(session.organizationId);
+  if (!org.ok) return org.response;
+
   try {
     const templates = await prisma.emailTemplate.findMany({
       where: {
         OR: [
           { isSystem: true },
-          { organizationId: session.organizationId ?? undefined },
+          { organizationId: org.orgId },
         ],
       },
       orderBy: { createdAt: 'desc' },
@@ -20,6 +24,9 @@ export const GET = withAuth(async (_req, _ctx, session) => {
 });
 
 export const POST = withPermission('USE_EMAIL_TEMPLATES', async (req: NextRequest, _ctx, session) => {
+  const org = requireOrgId(session.organizationId);
+  if (!org.ok) return org.response;
+
   try {
     const data = await req.json();
     const template = await prisma.emailTemplate.create({
@@ -30,11 +37,11 @@ export const POST = withPermission('USE_EMAIL_TEMPLATES', async (req: NextReques
         category: data.category || 'general',
         variables: data.variables || '{{candidateName}},{{position}},{{companyName}}',
         isDefault: data.isDefault || false,
-        organizationId: session.organizationId ?? undefined,
+        organizationId: org.orgId,
       },
     });
     return NextResponse.json({ template }, { status: 201 });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: 'Failed to create template' }, { status: 500 });
   }
 });

@@ -1,33 +1,64 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withPermission } from '@/lib/with-permission';
+import { sendWhatsAppTemplate } from '@/lib/integrations/whatsapp';
+import { resolveWhatsAppCreds } from '@/lib/org-credentials';
 
 /**
  * POST /api/whatsapp/send
  *
- * Sends a WhatsApp message via the WhatsApp Business Cloud API.
- * Requires WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID environment variables.
- * If they are not configured the route returns a 503 so callers can show
- * a helpful error instead of silently failing.
+ * Prefers per-tenant IntegrationConfig / vault (BYOK).
+ * Falls back to WHATSAPP_TOKEN / WHATSAPP_PHONE_NUMBER_ID env vars.
  */
-export const POST = withPermission('USE_EMAIL_TEMPLATES', async (request: NextRequest) => {
-  const { phone, message, candidateId } = await request.json();
+export const POST = withPermission('USE_EMAIL_TEMPLATES', async (request: NextRequest, _ctx, session) => {
+  const { phone, message, candidateId, templateName, languageCode, bodyParams } = await request.json();
 
-  if (!phone || !message) {
-    return NextResponse.json({ error: 'phone and message are required' }, { status: 400 });
-  }
-
-  const token = process.env.WHATSAPP_TOKEN;
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-
-  if (!token || !phoneNumberId) {
+  if (!phone || (!message && !templateName)) {
     return NextResponse.json(
-      { error: 'WhatsApp Business API is not configured. Set WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID environment variables.' },
-      { status: 503 }
+      { error: 'phone and message (or templateName) are required' },
+      { status: 400 },
     );
   }
 
-  // Normalise phone: strip spaces / dashes, ensure leading +
-  const to = phone.replace(/[\s\-()]/g, '');
+  const to = String(phone).replace(/[\s\-()]/g, '');
+  const organizationId = session.organizationId;
+
+  if (organizationId && templateName) {
+    const result = await sendWhatsAppTemplate(
+      organizationId,
+      to,
+      String(templateName),
+      languageCode ? String(languageCode) : 'en',
+      Array.isArray(bodyParams) ? bodyParams.map(String) : [],
+    );
+    if (!result.sent) {
+      return NextResponse.json(
+        { error: result.error || 'WhatsApp template delivery failed' },
+        { status: 502 },
+      );
+    }
+    return NextResponse.json({
+      ok: true,
+      candidateId,
+      messageId: result.messageId,
+      mode: 'tenant-template',
+    });
+  }
+
+  const creds = organizationId
+    ? await resolveWhatsAppCreds(organizationId)
+    : null;
+  const token = creds?.token || process.env.WHATSAPP_TOKEN;
+  const phoneNumberId = creds?.phoneNumberId || process.env.WHATSAPP_PHONE_NUMBER_ID;
+
+  if (!token || !phoneNumberId || !message) {
+    return NextResponse.json(
+      {
+        error:
+          'WhatsApp is not configured. Connect WhatsApp in Settings → Integrations, or set WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID.',
+      },
+      { status: 503 },
+    );
+  }
 
   const res = await fetch(
     `https://graph.facebook.com/v20.0/${phoneNumberId}/messages`,
@@ -41,9 +72,9 @@ export const POST = withPermission('USE_EMAIL_TEMPLATES', async (request: NextRe
         messaging_product: 'whatsapp',
         to,
         type: 'text',
-        text: { body: message },
+        text: { body: String(message) },
       }),
-    }
+    },
   );
 
   if (!res.ok) {
@@ -51,9 +82,13 @@ export const POST = withPermission('USE_EMAIL_TEMPLATES', async (request: NextRe
     console.error('WhatsApp API error', err);
     return NextResponse.json(
       { error: 'WhatsApp delivery failed', detail: err },
-      { status: res.status }
+      { status: res.status },
     );
   }
 
-  return NextResponse.json({ ok: true, candidateId });
+  return NextResponse.json({
+    ok: true,
+    candidateId,
+    mode: creds ? 'tenant-text' : 'env',
+  });
 });

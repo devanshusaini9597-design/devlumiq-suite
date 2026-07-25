@@ -34,6 +34,7 @@ interface JobBoard {
   borderColor: string;
   textColor: string;
   connected: boolean;
+  planned: boolean;
   clicks: number;
   applications: number;
   postUrl?: string;
@@ -50,12 +51,12 @@ const INITIAL_BOARDS: JobBoard[] = [
     bgLight: 'bg-blue-50',
     borderColor: 'border-blue-200',
     textColor: 'text-blue-600',
-    connected: true,
-    clicks: 245,
-    applications: 12,
-    postUrl: 'https://linkedin.com/jobs',
-    description: 'Reach 900M+ professionals worldwide',
-    tag: 'Most Popular',
+    connected: false,
+    planned: false,
+    clicks: 0,
+    applications: 0,
+    description: 'Reach 900M+ professionals worldwide (BYOK partner API)',
+    tag: 'BYOK',
   },
   {
     id: 'indeed',
@@ -65,26 +66,27 @@ const INITIAL_BOARDS: JobBoard[] = [
     bgLight: 'bg-orange-50',
     borderColor: 'border-orange-200',
     textColor: 'text-orange-600',
-    connected: true,
-    clicks: 189,
-    applications: 8,
-    postUrl: 'https://indeed.com',
-    description: '#1 job site with 250M+ unique visitors',
-    tag: 'High Volume',
+    connected: false,
+    planned: false,
+    clicks: 0,
+    applications: 0,
+    description: '#1 job site — paste API key in Settings → Integrations',
+    tag: 'BYOK',
   },
   {
-    id: 'glassdoor',
-    name: 'Glassdoor',
-    logo: 'GD',
+    id: 'naukri',
+    name: 'Naukri',
+    logo: 'NK',
     gradient: 'from-emerald-500 to-teal-600',
     bgLight: 'bg-emerald-50',
     borderColor: 'border-emerald-200',
     textColor: 'text-emerald-600',
     connected: false,
+    planned: false,
     clicks: 0,
     applications: 0,
-    description: 'Attract candidates who research culture first',
-    tag: 'Brand Aware',
+    description: 'India job board — paste API key in Settings → Integrations',
+    tag: 'BYOK',
   },
   {
     id: 'website',
@@ -95,11 +97,11 @@ const INITIAL_BOARDS: JobBoard[] = [
     borderColor: 'border-brand-200',
     textColor: 'text-brand-600',
     connected: true,
-    clicks: 67,
-    applications: 5,
-    postUrl: 'https://careers.yourcompany.com',
-    description: 'Your own careers page — always free',
-    tag: 'Direct',
+    planned: false,
+    clicks: 0,
+    applications: 0,
+    description: 'Your careers page — live today via public job portal',
+    tag: 'Live',
   },
   {
     id: 'angellist',
@@ -110,10 +112,11 @@ const INITIAL_BOARDS: JobBoard[] = [
     borderColor: 'border-rose-200',
     textColor: 'text-rose-600',
     connected: false,
+    planned: true,
     clicks: 0,
     applications: 0,
     description: 'Top destination for startup talent',
-    tag: 'Startups',
+    tag: 'Planned',
   },
   {
     id: 'ziprecruiter',
@@ -124,10 +127,11 @@ const INITIAL_BOARDS: JobBoard[] = [
     borderColor: 'border-violet-200',
     textColor: 'text-violet-600',
     connected: false,
+    planned: true,
     clicks: 0,
     applications: 0,
     description: 'Smart matching for quality hires',
-    tag: 'Smart Match',
+    tag: 'Planned',
   },
 ];
 
@@ -290,30 +294,54 @@ function JobBoardsPage() {
       return;
     }
 
+    const board = boards.find(b => b.id === boardId);
+    if (board?.planned) {
+      toast.error(`${board.name} auto-posting is coming soon`, 'Use your careers page today — external boards are on the roadmap.');
+      return;
+    }
+
     setPosting(boardId);
     try {
-      const res = await fetch(`/api/jobs/${selectedJob.id}/integrations`, {
+      if (boardId === 'website') {
+        toast.success('Live on careers page', `${selectedJob.title} is already public at /careers`);
+        return;
+      }
+
+      const res = await fetch('/api/jobboards/post', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({
-          board: boardId,
-          externalId: `ext-${Date.now()}`,
-          postUrl: `https://${boardId}.com/jobs/${selectedJob.id}`,
+          jobId: selectedJob.id,
+          boards: [boardId.toUpperCase()],
         }),
       });
 
-      if (!res.ok) throw new Error('Failed to post');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || data.errors?.[0]?.error || 'Failed to post');
+      }
 
       const boardName = boards.find(b => b.id === boardId)?.name || boardId;
-      toast.success(`Posted to ${boardName}`, `${selectedJob.title} is now live`);
+      const live = !!data.postings?.[0]?.live;
+      toast.success(
+        live ? `Posted to ${boardName}` : `Staged on ${boardName}`,
+        live
+          ? `${selectedJob.title} is now live`
+          : 'Add BYOK keys in Settings → Integrations for live partner APIs',
+      );
       setBoards(prev => prev.map(b =>
         b.id === boardId
-          ? { ...b, connected: true, clicks: b.clicks + 1, postUrl: b.postUrl || `https://${boardId}.com/jobs/${selectedJob.id}` }
+          ? {
+              ...b,
+              connected: live,
+              clicks: b.clicks + 1,
+              postUrl: data.postings?.[0]?.postUrl || b.postUrl,
+            }
           : b
       ));
-    } catch {
-      toast.error('Failed to post to job board');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to post to job board');
     } finally {
       setPosting(null);
     }
@@ -374,10 +402,10 @@ function JobBoardsPage() {
       <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-sm">
         <AlertCircle className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
         <div>
-          <span className="font-semibold text-amber-800">External API keys required. </span>
+          <span className="font-semibold text-amber-800">LinkedIn / Indeed / Naukri need BYOK keys in Settings → Integrations. </span>
           <span className="text-amber-700">
-            Posting to LinkedIn, Indeed, and other boards requires purchasing API access from each platform separately.
-            Until configured, posts are recorded locally only. See <code className="font-mono text-xs bg-amber-100 px-1 rounded">.env.example</code> for setup instructions.
+            LinkedIn, Indeed, and other third-party boards are on the public roadmap — not live yet.
+            Your built-in careers page is available today for public job listings.
           </span>
         </div>
       </div>

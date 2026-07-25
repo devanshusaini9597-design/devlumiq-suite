@@ -12,6 +12,8 @@ import {
   RefreshCw,
   Check,
 } from "lucide-react";
+import { useLandingLocale } from "@/components/providers/LandingLocaleProvider";
+import { tList } from "@/lib/landing-i18n-helpers";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -22,69 +24,37 @@ const fadeUp = {
   }),
 };
 
-const stagger = {
-  visible: { transition: { staggerChildren: 0.08 } },
-};
-
-const layers = [
-  {
-    icon: Lock,
-    title: "Authentication",
-    items: [
-      "Session-based auth with httpOnly cookies",
-      "bcrypt password hashing (salt rounds: 10)",
-      "Email verification & password reset flows",
-      "Invite-token based user onboarding",
-      "Session token versioning for instant invalidation",
-    ],
-    color: "text-accent-emerald",
-    bg: "bg-accent-emerald/15",
-  },
-  {
-    icon: Eye,
-    title: "Authorization",
-    items: [
-      "Role-based access control in ATS and HRMS",
-      "Permission guards enforced on API routes",
-      "Permission guards via withPermission() middleware",
-      "Organization-scoped queries for multi-tenant isolation",
-    ],
-    color: "text-brand-300",
-    bg: "bg-brand-500/15",
-  },
-  {
-    icon: Server,
-    title: "Infrastructure",
-    items: [
-      "Redis-backed rate limiting (falls back to in-memory)",
-      "API key hashing for secure third-party storage",
-      "CSP, HSTS, X-Frame-Options, X-Content-Type-Options headers",
-      "CSRF protection with origin validation",
-      "Input sanitization on all public-facing routes",
-    ],
-    color: "text-accent-cyan",
-    bg: "bg-accent-cyan/15",
-  },
-  {
-    icon: Fingerprint,
-    title: "Data Protection",
-    items: [
-      "Company-level data isolation (organizationId on all models)",
-      "No hardcoded demo data in production API responses",
-      "S3 / Cloudflare R2 file storage with local fallback",
-      "HMAC webhook signature verification",
-      "Audit-friendly schema design with createdAt / updatedAt",
-    ],
-    color: "text-accent-amber",
-    bg: "bg-accent-amber/15",
-  },
+const LAYER_ICONS = [Lock, Eye, Server, Fingerprint];
+const LAYER_ITEM_COUNTS = [5, 4, 5, 5];
+const LAYER_COLORS = [
+  { color: "text-accent-emerald", bg: "bg-accent-emerald/15" },
+  { color: "text-brand-300", bg: "bg-brand-500/15" },
+  { color: "text-accent-cyan", bg: "bg-accent-cyan/15" },
+  { color: "text-accent-amber", bg: "bg-accent-amber/15" },
 ];
 
+const BOTTOM_CARD_ICONS = [AlertTriangle, RefreshCw, FileCheck];
+
 export default function SecurityDeepDive() {
+  const { t } = useLandingLocale();
+
+  const layers = LAYER_ICONS.map((icon, i) => ({
+    icon,
+    title: t(`security.layers.${i}.title`),
+    items: tList(t, `security.layers.${i}.items`, LAYER_ITEM_COUNTS[i]),
+    ...LAYER_COLORS[i],
+  }));
+
+  const bottomCards = BOTTOM_CARD_ICONS.map((icon, i) => ({
+    icon,
+    label: t(`security.bottomCards.${i}.label`),
+    desc: t(`security.bottomCards.${i}.desc`),
+  }));
+
   return (
-    <section id="security" className="py-28 relative overflow-hidden">
+    <section id="security" className="py-16 sm:py-24 lg:py-28 relative overflow-x-clip">
       <div className="section-divider" />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20">
         <motion.div
           variants={fadeUp}
           initial="hidden"
@@ -95,16 +65,15 @@ export default function SecurityDeepDive() {
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-strong mb-5">
             <Shield className="w-3.5 h-3.5 text-accent-emerald" />
             <span className="text-[11px] font-semibold tracking-widest text-white/60 uppercase">
-              Security
+              {t("security.badge")}
             </span>
           </div>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white mb-5">
-            Enterprise-Grade{" "}
-            <span className="gradient-text">Protection</span>
+            {t("security.title")}{" "}
+            <span className="gradient-text">{t("security.titleHighlight")}</span>
           </h2>
           <p className="max-w-2xl mx-auto text-base sm:text-lg text-white/60 px-2">
-            Security is not an afterthought. Every layer — from auth to
-            infrastructure — is designed for production deployment.
+            {t("security.sub")}
           </p>
         </motion.div>
 
@@ -154,23 +123,7 @@ export default function SecurityDeepDive() {
           viewport={{ once: true }}
           className="mt-12 grid sm:grid-cols-3 gap-4"
         >
-          {[
-            {
-              icon: AlertTriangle,
-              label: "Vulnerability Reporting",
-              desc: "Report security issues via the contact page. We aim to respond as quickly as possible.",
-            },
-            {
-              icon: RefreshCw,
-              label: "Updates Included",
-              desc: "Both license tiers include security patches and feature updates at no extra cost.",
-            },
-            {
-              icon: FileCheck,
-              label: "Self-Hostable",
-              desc: "Run on your own infrastructure with full control over data residency and compliance.",
-            },
-          ].map((card) => {
+          {bottomCards.map((card) => {
             const Icon = card.icon;
             return (
               <div

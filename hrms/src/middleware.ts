@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getLandingUrl } from "@/lib/platform-urls";
+import { buildContentSecurityPolicy, createCspNonce } from "@/lib/csp";
 
 // HRMS route protection + legacy redirects
 // - Marketing site continues to live at `/` (untouched)
@@ -47,6 +49,20 @@ const HRMS_PROTECTED_PREFIXES = [
   "/hrms/setup",
 ];
 
+function applyCsp(response: NextResponse, nonce: string): NextResponse {
+  response.headers.set("Content-Security-Policy", buildContentSecurityPolicy(nonce));
+  return response;
+}
+
+function nextWithCsp(request: NextRequest, nonce: string): NextResponse {
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  return applyCsp(
+    NextResponse.next({ request: { headers: requestHeaders } }),
+    nonce,
+  );
+}
+
 /**
  * Parse the role from the HRMS session cookie value.
  * Cookie format: "userId|ROLE" (written by writeHrmsSession / self-heal).
@@ -65,8 +81,12 @@ function getRoleFromCookie(cookieValue: string): string | null {
  * Returns the canonical landing page for each HRMS role.
  * Must stay in sync with getRoleDefaultRoute() in hrms-permissions.ts.
  */
-function getDefaultRouteForRole(role: string): string {
-  if (role === 'SUPER_ADMIN') return '/super-admin';
+function getDefaultRouteForRole(role: string, request: NextRequest): string {
+  if (role === 'SUPER_ADMIN') {
+    const isDemo = request.cookies.get('demo_mode')?.value === 'true';
+    if (isDemo) return '/hrms/dashboard';
+    return `${getLandingUrl(request.nextUrl.origin)}/super-admin`;
+  }
   return "/hrms/dashboard";
 }
 
@@ -82,19 +102,21 @@ const DEMO_WRITE_ALLOWLIST = [
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const nonce = createCspNonce();
 
   // Unified platform: redirect legacy super-admin to landing command center
   if (pathname.startsWith('/super-admin') || pathname.startsWith('/api/super-admin')) {
-    const landing = process.env.NEXT_PUBLIC_LANDING_URL || process.env.LANDING_URL || '';
-    if (landing) {
-      if (pathname.startsWith('/api/')) {
-        return NextResponse.json(
-          { error: 'Super Admin moved to unified platform. Use workflow.mk/super-admin' },
+    const landing = getLandingUrl(request.nextUrl.origin);
+    if (pathname.startsWith('/api/')) {
+      return applyCsp(
+        NextResponse.json(
+          { error: 'Super Admin moved to unified platform. Use the main landing site /super-admin' },
           { status: 410 },
-        );
-      }
-      return NextResponse.redirect(`${landing.replace(/\/$/, '')}/super-admin`);
+        ),
+        nonce,
+      );
     }
+    return applyCsp(NextResponse.redirect(`${landing}/super-admin`), nonce);
   }
 
   // ── Phase 9.1: Demo read-only guard ─────────────────────────────────────
@@ -106,12 +128,15 @@ export function middleware(request: NextRequest) {
   ) {
     const isDemo = request.cookies.get('hrms_is_demo')?.value;
     if (isDemo === '1') {
-      return NextResponse.json(
-        {
-          error: 'This is a read-only demo. Sign up to create your own company.',
-          code: 'DEMO_READONLY',
-        },
-        { status: 403 },
+      return applyCsp(
+        NextResponse.json(
+          {
+            error: 'This is a read-only demo. Sign up to create your own company.',
+            code: 'DEMO_READONLY',
+          },
+          { status: 403 },
+        ),
+        nonce,
       );
     }
   }
@@ -119,117 +144,77 @@ export function middleware(request: NextRequest) {
 
   // Legacy dashboard → HRMS dashboard (covers /dashboard and any subpath)
   if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) {
-    return NextResponse.redirect(new URL("/hrms/dashboard", request.url));
+    return applyCsp(NextResponse.redirect(new URL("/hrms/dashboard", request.url)), nonce);
   }
 
   // Bare /hrms path → redirect to dashboard (no page.tsx exists for bare /hrms)
   if (pathname === "/hrms") {
-    return NextResponse.redirect(new URL("/hrms/dashboard", request.url));
+    return applyCsp(NextResponse.redirect(new URL("/hrms/dashboard", request.url)), nonce);
   }
 
-  // Canonicalise old `/hrms/login` and `/hrms/signup` to `/login` and `/signup`
+  // Canonicalise old `/hrms/login` and `/hrms/signup` to `/login` and landing `/register`
   if (pathname === "/hrms/login") {
-    return NextResponse.redirect(new URL("/login", request.url));
+    return applyCsp(NextResponse.redirect(new URL("/login", request.url)), nonce);
   }
-  if (pathname === "/hrms/signup") {
-    return NextResponse.redirect(new URL("/signup", request.url));
+  if (pathname === "/hrms/signup" || pathname === "/signup") {
+    const landing = getLandingUrl(request.nextUrl.origin);
+    return applyCsp(NextResponse.redirect(`${landing}/register`), nonce);
   }
   if (pathname === "/hrms/forgot-password") {
-    return NextResponse.redirect(new URL("/forgot-password", request.url));
+    return applyCsp(NextResponse.redirect(new URL("/forgot-password", request.url)), nonce);
   }
 
-  // ── Super Admin guard (legacy — only if landing URL not configured) ─────
-  if (pathname.startsWith("/super-admin") || pathname.startsWith("/api/super-admin")) {
-    const hrmsSession = request.cookies.get("hrms_session");
-    const sessionValue = hrmsSession?.value;
-    const role = sessionValue ? getRoleFromCookie(sessionValue) : null;
-
-    if (!sessionValue || sessionValue.trim() === "" || !role) {
-      if (pathname.startsWith("/api/")) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-      }
-      const landing = process.env.NEXT_PUBLIC_LANDING_URL || process.env.LANDING_URL || '';
-      if (landing) {
-        return NextResponse.redirect(`${landing.replace(/\/$/, '')}/login?redirect=/super-admin`);
-      }
-      const loginUrl = new URL("/login", request.url);
-      loginUrl.searchParams.set("redirect", pathname);
-      return NextResponse.redirect(loginUrl);
-    }
-
-    if (role !== "SUPER_ADMIN") {
-      if (pathname.startsWith("/api/")) {
-        return NextResponse.json({ error: "Forbidden: Super Admin only" }, { status: 403 });
-      }
-      return NextResponse.redirect(new URL("/hrms/dashboard", request.url));
-    }
-  }
+  // ── Super Admin guard (legacy — unreachable; /super-admin redirects above) ─
 
   // HRMS session guard for protected HRMS workspace routes
   const isProtectedHrms = HRMS_PROTECTED_PREFIXES.some(
     (p) => pathname === p || pathname.startsWith(p + "/"),
   );
   if (isProtectedHrms) {
-    let hrmsSession = request.cookies.get("hrms_session");
-    let sessionValue = hrmsSession?.value;
+    const sessionValue = request.cookies.get("hrms_session")?.value;
 
-    // Fallback: unified platform_session
-    if (!sessionValue || sessionValue.trim() === "") {
-      const platformToken = request.cookies.get("platform_session")?.value;
-      if (platformToken?.includes('.')) {
-        try {
-          const json = atob(platformToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'));
-          const p = JSON.parse(json) as { hrmsAuthUserId?: string; role?: string };
-          if (p.hrmsAuthUserId) {
-            const role = p.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'HR_ADMIN';
-            const secret = process.env.SESSION_SECRET || '';
-            if (secret) {
-              const sessionData = `${p.hrmsAuthUserId}|${role}`;
-              // Middleware cannot easily HMAC — rely on hrms_session from unified login
-              // For dev without shared cookies, redirect to landing login
-            }
-          }
-        } catch { /* ignore */ }
-      }
-    }
+    // platform_session alone is not accepted here — Edge middleware must not
+    // decode JWTs without verification. Unified login sets hrms_session after
+    // a verified exchange; missing hrms_session → login redirect below.
 
     if (!sessionValue || sessionValue.trim() === "") {
-      const landing = process.env.NEXT_PUBLIC_LANDING_URL || process.env.LANDING_URL || '';
-      if (landing) {
-        return NextResponse.redirect(`${landing.replace(/\/$/, '')}/login?redirect=${encodeURIComponent(request.url)}`);
-      }
       const loginUrl = new URL("/login", request.url);
       loginUrl.searchParams.set("redirect", pathname);
-      return NextResponse.redirect(loginUrl);
+      return applyCsp(NextResponse.redirect(loginUrl), nonce);
     }
 
+    // Org MFA policy: until enrolled, only allow settings (MFA setup)
+    if (request.cookies.get("mfa_enroll_required")?.value === "1") {
+      const allowed =
+        pathname.startsWith("/hrms/settings") ||
+        pathname.startsWith("/hrms/profile");
+      if (!allowed) {
+        return applyCsp(
+          NextResponse.redirect(new URL("/hrms/settings?mfa=1", request.url)),
+          nonce,
+        );
+      }
+    }
   }
 
-  // If the user already has a session and visits /login or /signup,
-  // redirect them to the role-specific default landing page.
-  if (pathname === "/login" || pathname === "/signup") {
+  // If the user already has a session and visits /login, redirect to dashboard.
+  if (pathname === "/login") {
     const hrmsSession = request.cookies.get("hrms_session");
     const sessionValue = hrmsSession?.value;
 
     if (sessionValue && sessionValue.trim() !== "") {
       const role = getRoleFromCookie(sessionValue);
-      const defaultRoute = getDefaultRouteForRole(role ?? "");
-      return NextResponse.redirect(new URL(defaultRoute, request.url));
+      const defaultRoute = getDefaultRouteForRole(role ?? "", request);
+      return applyCsp(NextResponse.redirect(defaultRoute), nonce);
     }
   }
 
-  return NextResponse.next();
+  return nextWithCsp(request, nonce);
 }
 
 export const config = {
+  // Include marketing/HTML pages so nonce CSP applies everywhere (not only auth routes).
   matcher: [
-    "/login",
-    "/signup",
-    "/forgot-password",
-    "/dashboard/:path*",
-    "/hrms/:path*",
-    "/api/hrms/:path*",
-    "/super-admin/:path*",
-    "/api/super-admin/:path*",
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|woff2?)$).*)",
   ],
 };

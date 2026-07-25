@@ -51,4 +51,4 @@ if (schemaRel) {
 }
 
 fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
-console.log(`[db] DevLumiq HRMS → ${provider} (${schemaRel || 'prisma/schema.prisma'})`);
+console.log(`[db] DevLumiq Suite → ${provider} (${schemaRel || 'prisma/schema.prisma'})`);

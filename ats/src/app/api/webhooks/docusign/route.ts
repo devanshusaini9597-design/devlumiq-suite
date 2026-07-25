@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireWebhookSecretOrDev } from '@/lib/webhook-secrets';
 
 function verifyDocuSignSignature(rawBody: string, signature: string, secret: string): boolean {
   try {
@@ -19,7 +20,12 @@ function verifyDocuSignSignature(rawBody: string, signature: string, secret: str
 
 export async function POST(request: Request) {
   try {
-    const webhookSecret = process.env.DOCUSIGN_WEBHOOK_SECRET;
+    const secretCheck = requireWebhookSecretOrDev('DOCUSIGN_WEBHOOK_SECRET');
+    if (!secretCheck.ok) {
+      return NextResponse.json({ error: secretCheck.error }, { status: secretCheck.status });
+    }
+
+    const webhookSecret = secretCheck.secret;
     const signature = request.headers.get('X-DocuSign-Signature-1');
 
     const rawBody = await request.text();

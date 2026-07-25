@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Contact Us - DevLumiq ATS | Get in Touch',
+  title: 'Contact Us - DevLumiq Suite | Get in Touch',
   description:
-    'Contact DevLumiq ATS for sales, support, or inquiries. We respond within 24 hours.'
+    'Contact DevLumiq Suite for sales, support, or inquiries. We respond within 24 hours.'
 };
 
 export default function ContactLayout({

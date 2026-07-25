@@ -1,12 +1,22 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { ciFilter } from '@/lib/db-helpers';
+import { rateLimitAsync, getClientIp } from '@/lib/rate-limit';
 
 const prisma = new PrismaClient();
 
 // Public endpoint - no auth required
 export async function GET(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rl = await rateLimitAsync(`careers:jobs:${ip}`, 120, 15 * 60 * 1000);
+    if (!rl.success) {
+      return NextResponse.json(
+        { error: 'Too many requests' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } },
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const department = searchParams.get('department');
     const location = searchParams.get('location');
@@ -23,7 +33,7 @@ export async function GET(request: Request) {
       companyId = company?.id;
     }
 
-    const where: any = { status: 'Active' };
+    const where: any = { status: 'Active', deletedAt: null };
 
     if (companyId) {
       where.companyId = companyId;

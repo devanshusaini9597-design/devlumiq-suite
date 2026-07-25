@@ -19,6 +19,9 @@ import {
 import Logo from './Logo';
 import LocaleSwitcher from './LocaleSwitcher';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import { clientBundleRegisterUrl } from '@/lib/platform-urls';
+
+const REGISTER_URL = clientBundleRegisterUrl();
 
 export default function MarketingHeader() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -99,7 +102,7 @@ export default function MarketingHeader() {
             </div>
             <div className="flex items-baseline gap-0.5">
               <span className="font-black text-[15px] sm:text-base tracking-tight text-stone-900">DevLumiq</span>
-              <span className="font-bold text-brand-600 text-[11px] sm:text-xs tracking-wider uppercase ml-0.5">ATS</span>
+              <span className="font-bold text-brand-600 text-[11px] sm:text-xs tracking-wider uppercase ml-0.5">Suite</span>
             </div>
           </Link>
 
@@ -198,12 +201,12 @@ export default function MarketingHeader() {
           <div className="hidden lg:flex items-center gap-3">
             <LocaleSwitcher />
             <div className="w-px h-5 bg-stone-200/80 mx-1" />
-            <a href={process.env.NEXT_PUBLIC_LANDING_URL ? `${process.env.NEXT_PUBLIC_LANDING_URL}/login` : '/login'}>
+            <Link href="/login">
               <span className="flex items-center px-3.5 py-2 rounded-lg text-sm font-semibold text-stone-600 hover:text-stone-900 hover:bg-stone-100/70 transition-colors duration-150 cursor-pointer">
                 {t('nav.loginBtn')}
               </span>
-            </a>
-            <a href={process.env.NEXT_PUBLIC_LANDING_URL ? `${process.env.NEXT_PUBLIC_LANDING_URL}/register` : '/signup'}>
+            </Link>
+            <Link href={REGISTER_URL}>
               <motion.button
                 whileHover={{ scale: 1.02, boxShadow: '0 6px 24px -4px rgba(13,148,136,0.4)' }}
                 whileTap={{ scale: 0.97 }}
@@ -212,17 +215,17 @@ export default function MarketingHeader() {
                 <span>{t('nav.startFree')}</span>
                 <ArrowUpRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-150" />
               </motion.button>
-            </a>
+            </Link>
           </div>
 
           {/* Mobile Buttons */}
           <div className="lg:hidden flex items-center gap-2">
             <LocaleSwitcher />
-            <a href={process.env.NEXT_PUBLIC_LANDING_URL ? `${process.env.NEXT_PUBLIC_LANDING_URL}/register` : '/signup'}>
+            <Link href={REGISTER_URL}>
               <span className="hidden sm:flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-bold cursor-pointer">
                 {t('nav.freeTrial')}
               </span>
-            </a>
+            </Link>
             <motion.button
               onClick={() => setMobileOpen(!mobileOpen)}
               whileTap={{ scale: 0.95 }}
@@ -268,7 +271,7 @@ export default function MarketingHeader() {
                 </div>
                 <div className="flex items-baseline">
                   <span className="font-extrabold text-stone-900">DevLumiq</span>
-                  <span className="font-bold text-brand-600 ml-1 text-sm">ATS</span>
+                  <span className="font-bold text-brand-600 ml-1 text-sm">Suite</span>
                 </div>
               </Link>
               <motion.button onClick={() => setMobileOpen(false)} whileTap={{ scale: 0.95 }} className="p-2 rounded-lg bg-stone-100 hover:bg-stone-200">
@@ -341,18 +344,18 @@ export default function MarketingHeader() {
                     <span className="px-3 py-1.5 rounded-lg bg-white border border-stone-200 text-xs font-bold text-brand-700 shadow-sm cursor-pointer whitespace-nowrap">{t('nav.mobile.demo.btn')}</span>
                   </Link>
                 </div>
-                <a href={process.env.NEXT_PUBLIC_LANDING_URL ? `${process.env.NEXT_PUBLIC_LANDING_URL}/login` : '/login'} onClick={() => setMobileOpen(false)}>
+                <Link href="/login" onClick={() => setMobileOpen(false)}>
                   <motion.div whileTap={{ scale: 0.98 }}
                     className="w-full py-3 px-4 rounded-xl font-semibold text-stone-700 bg-stone-100 hover:bg-stone-200 flex items-center justify-center gap-1.5 text-sm transition-colors">
                     {t('nav.loginBtn')}
                   </motion.div>
-                </a>
-                <a href={process.env.NEXT_PUBLIC_LANDING_URL ? `${process.env.NEXT_PUBLIC_LANDING_URL}/register` : '/signup'} onClick={() => setMobileOpen(false)}>
+                </Link>
+                <Link href={REGISTER_URL} onClick={() => setMobileOpen(false)}>
                   <motion.button whileTap={{ scale: 0.98 }}
                     className="w-full py-3.5 px-4 rounded-xl font-bold text-white bg-gradient-to-r from-brand-600 to-teal-600 shadow-lg shadow-brand-500/25 flex items-center justify-center gap-2 text-sm">
                     {t('nav.startFree')} <ArrowUpRight className="w-4 h-4" />
                   </motion.button>
-                </a>
+                </Link>
                 <p className="text-center text-[11px] text-stone-400">{t('nav.noCredit')}</p>
               </div>
             </div>

@@ -10,6 +10,9 @@ import {
 } from 'lucide-react';
 import CTASection from '@/components/sections/CTASection';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import { clientBundleRegisterUrl } from '@/lib/platform-urls';
+
+const REGISTER_URL = clientBundleRegisterUrl();
 
 const fadeUp = {
   hidden: { opacity: 0, y: 30 },
@@ -112,7 +115,7 @@ export default function AIAutomationPage() {
             {/* CTAs */}
             <motion.div variants={fadeUp}
               className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
-              <Link href="/signup"
+              <Link href={REGISTER_URL}
                 className="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-gradient-to-r from-teal-500 to-cyan-500 text-white font-semibold text-base hover:shadow-lg hover:shadow-teal-500/30 transition-all hover:-translate-y-0.5">
                 {t('ai.hero.cta1')} <ArrowRight className="w-4 h-4" />
               </Link>

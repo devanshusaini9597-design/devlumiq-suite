@@ -1,11 +1,11 @@
 "use client";
 
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
+import { useMemo } from "react";
 import { motion } from "framer-motion";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import {
-  Building2,
   Rocket,
   Users,
   Briefcase,
@@ -17,7 +17,9 @@ import {
   Globe,
   Shield,
   Wrench,
+  type LucideIcon,
 } from "lucide-react";
+import { tList, tIndexed } from '@/lib/landing-i18n-helpers';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -32,72 +34,34 @@ const stagger = {
   visible: { transition: { staggerChildren: 0.08 } },
 };
 
-/* Honest use case descriptions. No fake companies, metrics, or quotes. */
-const useCases = [
-  {
-    title: "Startup Internal Hiring",
-    icon: Rocket,
-    tags: ["ATS", "Small Team"],
-    problem:
-      "Early-stage teams often track candidates in spreadsheets and lose context when multiple people interview. Email threads get buried.",
-    whatTheCodeDoes: [
-      "Kanban pipeline shows every candidate's current stage",
-      "Interview scorecards store structured feedback per role",
-      "Automated email templates for scheduling and rejection",
-      "Chrome extension imports LinkedIn profiles directly into the pipeline",
-    ],
-    deployPath: "Deploy the ATS app to Vercel, connect a PostgreSQL database, invite your team. Setup takes under 30 minutes.",
-    color: "from-brand-500 to-accent-cyan",
-  },
-  {
-    title: "Mid-Size Company HR Operations",
-    icon: Users,
-    tags: ["HRMS", "Payroll"],
-    problem:
-      "Managing attendance, leaves, and payroll across departments with Excel leads to version conflicts and manual errors every month.",
-    whatTheCodeDoes: [
-      "Shift-based attendance with approval workflows",
-      "Leave balance tracking with manager approval chains",
-      "Payroll engine with CTC breakdown, tax declarations, and payslip generation",
-      "Employee self-service portal for profile and document updates",
-    ],
-    deployPath: "Deploy the HRMS app, seed demo data, customize pay components for your region, and roll out to managers first.",
-    color: "from-accent-cyan to-accent-emerald",
-  },
-  {
-    title: "Staffing Agency Multi-Client",
-    icon: Briefcase,
-    tags: ["ATS", "Multi-Tenant"],
-    problem:
-      "Recruitment agencies need separate candidate pools per client but do not want to maintain multiple software instances.",
-    whatTheCodeDoes: [
-      "Multi-tenant architecture isolates each client's data at the database level",
-      "Shared admin dashboard to manage all client pipelines",
-      "Custom careers portals per client with their own branding domain",
-      "Role-based access so client users only see their own candidates",
-    ],
-    deployPath: "Enable multi-tenant mode in environment config. Each new client gets their own company workspace automatically.",
-    color: "from-accent-emerald to-accent-amber",
-  },
-  {
-    title: "Developer Learning & Freelancing",
-    icon: Code2,
-    tags: ["Education", "Source Code"],
-    problem:
-      "Learning full-stack patterns by reading tutorials is slow. Building a real project from scratch takes months before you see results.",
-    whatTheCodeDoes: [
-      "Production-grade Next.js 15 App Router patterns you can study and modify",
-      "Prisma schema design for real-world relational data models",
-      "RBAC middleware implementation with JWT session handling",
-      "Complete deployment pipeline with Docker, Vercel, and AWS examples",
-    ],
-    deployPath: "Clone the repo, run the setup script, and start reading the code. Every major pattern is documented in the code comments.",
-    color: "from-accent-amber to-brand-500",
-  },
+const USE_CASE_ICONS: LucideIcon[] = [Rocket, Users, Briefcase, Code2];
+const USE_CASE_COLORS = [
+  "from-brand-500 to-accent-cyan",
+  "from-accent-cyan to-accent-emerald",
+  "from-accent-emerald to-accent-amber",
+  "from-accent-amber to-brand-500",
 ];
 
 export default function CaseStudiesPage() {
   const { t } = useLandingLocale();
+
+  const useCases = useMemo(
+    () =>
+      tIndexed<{ title: string; problem: string; deployPath: string }>(
+        t,
+        'caseStudiesPage.items',
+        4,
+        ['title', 'problem', 'deployPath'],
+      ).map((uc, i) => ({
+        ...uc,
+        icon: USE_CASE_ICONS[i],
+        color: USE_CASE_COLORS[i],
+        tags: tList(t, `caseStudiesPage.items.${i}.tags`, 2),
+        whatTheCodeDoes: tList(t, `caseStudiesPage.items.${i}.provides`, 4),
+      })),
+    [t],
+  );
+
   return (
     <main className="relative">
       <Navbar />
@@ -117,7 +81,7 @@ export default function CaseStudiesPage() {
           >
             <Sparkles className="w-4 h-4 text-accent-cyan" />
             <span className="text-xs font-semibold tracking-wide text-white/80 uppercase">
-              Use Cases
+              {t('caseStudiesPage.badge')}
             </span>
           </motion.div>
 
@@ -128,9 +92,9 @@ export default function CaseStudiesPage() {
             custom={1}
             className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight leading-[1.1] mb-6"
           >
-            <span className="text-white">What You Can</span>
+            <span className="text-white">{t('caseStudiesPage.title')}</span>
             <br />
-            <span className="gradient-text">Build With This</span>
+            <span className="gradient-text">{t('caseStudiesPage.titleHighlight')}</span>
           </motion.h1>
 
           <motion.p
@@ -140,9 +104,7 @@ export default function CaseStudiesPage() {
             custom={2}
             className="max-w-2xl mx-auto text-base sm:text-lg text-white/60 px-2"
           >
-            These are honest descriptions of what the codebase is designed for. No
-            fake metrics, no made-up companies — just real capabilities you can verify
-            by reading the source.
+            {t('caseStudiesPage.sub')}
           </motion.p>
         </div>
       </section>
@@ -173,7 +135,7 @@ export default function CaseStudiesPage() {
                         <div className="flex items-center gap-2 mb-2">
                           <Icon className="w-4 h-4 text-white/60" />
                           <span className="text-xs font-semibold text-white/50 uppercase tracking-wider">
-                            Use Case
+                            {t('caseStudiesPage.useCaseLabel')}
                           </span>
                         </div>
                         <h2 className="text-xl sm:text-2xl font-bold text-white">{uc.title}</h2>
@@ -194,7 +156,7 @@ export default function CaseStudiesPage() {
                       <div>
                         <h3 className="text-sm font-bold text-white/80 mb-3 flex items-center gap-2">
                           <Target className="w-4 h-4 text-accent-rose" />
-                          Problem This Solves
+                          {t('caseStudiesPage.problem')}
                         </h3>
                         <p className="text-sm text-white/45 leading-relaxed mb-6">
                           {uc.problem}
@@ -202,7 +164,7 @@ export default function CaseStudiesPage() {
 
                         <h3 className="text-sm font-bold text-white/80 mb-3 flex items-center gap-2">
                           <Check className="w-4 h-4 text-accent-emerald" />
-                          What the Code Provides
+                          {t('caseStudiesPage.provides')}
                         </h3>
                         <ul className="space-y-2">
                           {uc.whatTheCodeDoes.map((item) => (
@@ -217,7 +179,7 @@ export default function CaseStudiesPage() {
                       <div>
                         <h3 className="text-sm font-bold text-white/80 mb-3 flex items-center gap-2">
                           <Wrench className="w-4 h-4 text-brand-300" />
-                          Deployment Path
+                          {t('caseStudiesPage.deploy')}
                         </h3>
                         <div className="glass rounded-xl p-5 mb-6">
                           <p className="text-sm text-white/50 leading-relaxed">
@@ -228,11 +190,11 @@ export default function CaseStudiesPage() {
                         <div className="grid grid-cols-2 gap-3">
                           <div className="glass rounded-xl p-4 text-center">
                             <Shield className="w-4 h-4 text-brand-300 mx-auto mb-2" />
-                            <p className="text-xs text-white/50">Source Included</p>
+                            <p className="text-xs text-white/50">{t('caseStudiesPage.sourceIncluded')}</p>
                           </div>
                           <div className="glass rounded-xl p-4 text-center">
                             <Globe className="w-4 h-4 text-accent-cyan mx-auto mb-2" />
-                            <p className="text-xs text-white/50">Self-Hosted</p>
+                            <p className="text-xs text-white/50">{t('caseStudiesPage.selfHosted')}</p>
                           </div>
                         </div>
                       </div>
@@ -256,15 +218,14 @@ export default function CaseStudiesPage() {
             className="glass-card rounded-2xl p-10"
           >
             <h2 className="text-2xl sm:text-3xl font-extrabold text-white mb-4">
-              Explore the Source
+              {t('caseStudiesPage.cta.title')}
             </h2>
             <p className="text-sm text-white/60 max-w-lg mx-auto mb-6">
-              The best way to evaluate if this fits your use case is to clone the
-              repository and run it locally. The setup script handles everything.
+              {t('caseStudiesPage.cta.sub')}
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               <a href="/docs" className="btn-primary">
-                Read Setup Guide
+                {t('caseStudiesPage.cta.button')}
                 <ArrowUpRight className="w-4 h-4" />
               </a>
             </div>

@@ -18,6 +18,11 @@ interface BillingStatus {
   status: 'ACTIVE' | 'PAST_DUE' | 'CANCELED' | 'TRIALING';
   seats: number;
   usedSeats: number;
+  maxHrAdmins: number;
+  usedHrAdmins: number;
+  maxStorageMb: number;
+  storageUsedMb: number;
+  gracePeriodEndsAt: string | null;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
   stripeConfigured: boolean;
@@ -26,6 +31,21 @@ interface BillingStatus {
     pro: string | null;
     enterprise: string | null;
   };
+}
+
+interface BillingInvoice {
+  id: string;
+  number: string | null;
+  status: string | null;
+  amountDue: number;
+  amountPaid: number;
+  currency: string;
+  created: string | null;
+  periodStart: string | null;
+  periodEnd: string | null;
+  hostedInvoiceUrl: string | null;
+  invoicePdf: string | null;
+  receiptUrl: string | null;
 }
 
 // ── Plan definitions ─────────────────────────────────────────────────────────
@@ -45,7 +65,7 @@ const PLANS = [
       'Up to 10 employees',
       'Core HR modules',
       'Attendance & leave tracking',
-      'Basic payroll',
+      '1 HR admin seat',
       'Email support',
     ],
     priceKey: null as null,
@@ -54,18 +74,18 @@ const PLANS = [
     key: 'STARTER',
     name: 'Starter',
     price: HRMS_PLAN_PRICES.STARTER,
-    seats: 50,
+    seats: 25,
     icon: Building2,
     color: 'text-teal-600',
     bg: 'bg-teal-50',
     border: 'border-teal-300',
     badge: 'bg-teal-100 text-teal-700',
     features: [
-      'Up to 50 employees',
+      'Up to 25 employees',
       'All Free features',
-      'Payroll processing',
       'Training & assets',
       'Onboarding workflows',
+      '2 HR admin seats',
       'Priority support',
     ],
     priceKey: 'starter' as const,
@@ -74,7 +94,7 @@ const PLANS = [
     key: 'PRO',
     name: 'Pro',
     price: HRMS_PLAN_PRICES.PRO,
-    seats: 200,
+    seats: 100,
     icon: Sparkles,
     color: 'text-brand-600',
     bg: 'bg-brand-50',
@@ -82,13 +102,13 @@ const PLANS = [
     badge: 'bg-brand-100 text-brand-700',
     popular: true,
     features: [
-      'Up to 200 employees',
+      'Up to 100 employees',
       'All Starter features',
-      'Advanced analytics',
-      'Document templates',
+      'Payroll & payslips',
+      'Performance & compensation',
       'Recruitment module',
+      'Analytics & audit logs',
       'ATS ↔ HRMS sync',
-      'Audit logs',
     ],
     priceKey: 'pro' as const,
   },
@@ -132,14 +152,15 @@ function StatusBadge({ status }: { status: BillingStatus['status'] }) {
   );
 }
 
-function UsageBar({ used, total }: { used: number; total: number }) {
+function UsageBar({ used, total, label = 'employees' }: { used: number; total: number; label?: string }) {
   const pct = total === 0 ? 0 : Math.min(100, Math.round((used / total) * 100));
   const color = pct >= 90 ? 'bg-red-500' : pct >= 70 ? 'bg-amber-500' : 'bg-teal-500';
+  const totalLabel = total === 999 ? '∞' : total;
   return (
     <div>
       <div className="flex justify-between text-xs text-stone-500 mb-1">
-        <span>{used} of {total === 999 ? '∞' : total} employees</span>
-        <span>{total === 999 ? '∞' : `${pct}%`}</span>
+        <span>{used} of {totalLabel === '∞' ? '∞' : totalLabel} {label}</span>
+        <span>{totalLabel === '∞' ? '∞' : `${pct}%`}</span>
       </div>
       <div className="h-2 rounded-full bg-stone-100 overflow-hidden">
         <div
@@ -157,6 +178,7 @@ export default function HrmsBillingPage() {
   const { t } = useLocale();
   const searchParams = useSearchParams();
   const [billing, setBilling] = useState<BillingStatus | null>(null);
+  const [invoices, setInvoices] = useState<BillingInvoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
@@ -175,8 +197,15 @@ export default function HrmsBillingPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/billing/status', { credentials: 'include' });
-      if (res.ok) setBilling(await res.json());
+      const [statusRes, invoicesRes] = await Promise.all([
+        fetch('/api/billing/status', { credentials: 'include' }),
+        fetch('/api/billing/invoices', { credentials: 'include' }),
+      ]);
+      if (statusRes.ok) setBilling(await statusRes.json());
+      if (invoicesRes.ok) {
+        const data = await invoicesRes.json();
+        setInvoices(data.invoices ?? []);
+      }
     } finally {
       setLoading(false);
     }
@@ -279,6 +308,44 @@ export default function HrmsBillingPage() {
         <p className="text-sm text-stone-500 mt-1">Manage your HRMS plan, seats, and payment details.</p>
       </div>
 
+      {/* PAST_DUE dunning banner */}
+      {billing.status === 'PAST_DUE' && (
+        <div className="flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-800">
+          <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold">Payment past due</p>
+            <p className="mt-0.5 text-amber-700">
+              Your last payment failed.
+              {billing.gracePeriodEndsAt ? (
+                <>
+                  {' '}Access continues until{' '}
+                  <strong>
+                    {new Date(billing.gracePeriodEndsAt).toLocaleDateString('en-GB', {
+                      day: 'numeric', month: 'long', year: 'numeric',
+                    })}
+                  </strong>
+                  . Update your payment method to avoid interruption.
+                </>
+              ) : (
+                <> Update your payment method in the billing portal to restore your subscription.</>
+              )}
+            </p>
+            {hasStripeCustomer && (
+              <button
+                onClick={handlePortal}
+                disabled={actionLoading === 'portal'}
+                className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-900 underline hover:no-underline"
+              >
+                {actionLoading === 'portal'
+                  ? <Loader2 className="w-3 h-3 animate-spin" />
+                  : <CreditCard className="w-3 h-3" />}
+                Update payment method
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Stripe not configured notice */}
       {!billing.stripeConfigured && (
         <div className="flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-800">
@@ -348,6 +415,23 @@ export default function HrmsBillingPage() {
             Employee seats
           </div>
           <UsageBar used={billing.usedSeats} total={billing.seats === 999 ? 999 : billing.seats} />
+        </div>
+
+        <div className="pt-2 border-t border-stone-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <div className="flex items-center gap-2 mb-2 text-sm font-medium text-stone-700">
+              <ShieldCheck className="w-4 h-4" />
+              HR admin seats
+            </div>
+            <UsageBar used={billing.usedHrAdmins} total={billing.maxHrAdmins} label="HR admins" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2 mb-2 text-sm font-medium text-stone-700">
+              <Building2 className="w-4 h-4" />
+              Storage
+            </div>
+            <UsageBar used={billing.storageUsedMb} total={billing.maxStorageMb} label="MB" />
+          </div>
         </div>
 
         {/* Current plan features */}
@@ -453,6 +537,99 @@ export default function HrmsBillingPage() {
           To downgrade to Free, cancel your subscription from the billing portal. Changes take effect at end of billing period.
         </p>
       </div>
+
+      {/* Invoices / Receipts */}
+      {billing.stripeConfigured && (
+        <div className="bg-white rounded-2xl border border-stone-200 p-6 space-y-4">
+          <div>
+            <h2 className="text-base font-semibold text-stone-800">Invoices & receipts</h2>
+            <p className="text-xs text-stone-500 mt-0.5">Download past invoices and payment receipts from Stripe.</p>
+          </div>
+
+          {invoices.length === 0 ? (
+            <p className="text-sm text-stone-500 py-4 text-center">No invoices yet.</p>
+          ) : (
+            <div className="overflow-x-auto -mx-2">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-stone-100 text-left text-xs text-stone-500">
+                    <th className="px-2 py-2 font-medium">Invoice</th>
+                    <th className="px-2 py-2 font-medium">Date</th>
+                    <th className="px-2 py-2 font-medium">Amount</th>
+                    <th className="px-2 py-2 font-medium">Status</th>
+                    <th className="px-2 py-2 font-medium text-right">Links</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {invoices.map((inv) => (
+                    <tr key={inv.id} className="border-b border-stone-50 last:border-0">
+                      <td className="px-2 py-3 font-medium text-stone-800">
+                        {inv.number ?? inv.id.slice(-8)}
+                      </td>
+                      <td className="px-2 py-3 text-stone-600">
+                        {inv.created
+                          ? new Date(inv.created).toLocaleDateString('en-GB', {
+                              day: 'numeric', month: 'short', year: 'numeric',
+                            })
+                          : '—'}
+                      </td>
+                      <td className="px-2 py-3 text-stone-600">
+                        {(inv.amountPaid / 100).toLocaleString(undefined, {
+                          style: 'currency',
+                          currency: inv.currency || 'MKD',
+                        })}
+                      </td>
+                      <td className="px-2 py-3">
+                        <span className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize ${
+                          inv.status === 'paid'
+                            ? 'bg-green-100 text-green-700'
+                            : inv.status === 'open'
+                              ? 'bg-amber-100 text-amber-700'
+                              : 'bg-stone-100 text-stone-600'
+                        }`}>
+                          {inv.status ?? 'unknown'}
+                        </span>
+                      </td>
+                      <td className="px-2 py-3 text-right space-x-2 whitespace-nowrap">
+                        {inv.hostedInvoiceUrl && (
+                          <a
+                            href={inv.hostedInvoiceUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-teal-600 hover:underline text-xs font-medium"
+                          >
+                            View
+                          </a>
+                        )}
+                        {inv.invoicePdf && (
+                          <a
+                            href={inv.invoicePdf}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-teal-600 hover:underline text-xs font-medium"
+                          >
+                            PDF
+                          </a>
+                        )}
+                        {inv.receiptUrl && (
+                          <a
+                            href={inv.receiptUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-teal-600 hover:underline text-xs font-medium"
+                          >
+                            Receipt
+                          </a>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Footer info */}
       <div className="bg-stone-50 border border-stone-200 rounded-xl p-4 text-xs text-stone-500 space-y-1">

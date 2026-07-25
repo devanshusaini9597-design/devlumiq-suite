@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * DevLumiq ATS — v1 to v2 Upgrade Helper
+ * DevLumiq Suite — v1 to v2 Upgrade Helper
  *
  * This script safely upgrades an existing v1 database to v2.
  * It NEVER deletes data. It only creates missing structures and backfills.
@@ -120,12 +120,21 @@ async function backfillData(prisma) {
     console.log(`      They MUST use "Forgot Password" before they can log in.`);
   }
 
+  // 8. Mark seeded demo workspace (safe — slug is reserved for preview tenant)
+  const demoMarked = await prisma.company.updateMany({
+    where: { slug: 'devlumiq-demo' },
+    data: { isDemo: true },
+  });
+  if (demoMarked.count > 0) {
+    console.log(`  ✓ Marked devlumiq-demo company as isDemo`);
+  }
+
   return company;
 }
 
 async function main() {
   console.log('\n╔════════════════════════════════════════════════════════════╗');
-  console.log('║   DevLumiq ATS — v1 → v2 Upgrade Helper                  ║');
+  console.log('║   DevLumiq Suite — v1 → v2 Upgrade Helper                  ║');
   console.log('╚════════════════════════════════════════════════════════════╝');
   console.log('\n⚠️  This script is SAFE — it only creates and backfills.');
   console.log('   It NEVER deletes existing data.\n');

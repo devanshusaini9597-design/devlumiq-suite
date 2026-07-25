@@ -51,7 +51,7 @@ export default function SuperAdminSetupPage() {
             <ShieldCheck className="w-8 h-8 text-white" />
           </div>
           <h1 className="text-2xl font-bold text-stone-900">Super Admin Setup</h1>
-          <p className="text-stone-500 mt-1 text-sm">DevLumiq HRMS — First-run configuration</p>
+          <p className="text-stone-500 mt-1 text-sm">DevLumiq Suite — First-run configuration</p>
         </div>
 
         <div className="bg-white rounded-2xl shadow-xl border border-stone-200 overflow-hidden">

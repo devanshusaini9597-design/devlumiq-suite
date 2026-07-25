@@ -19,7 +19,7 @@ import {
   LayoutGrid, Mail, MessageCircle, Calendar, ChevronRight,
   Sparkles, Crown, Star, Zap, FileCheck, MessageSquare, Upload, Share2, Briefcase, Shield,
   Building, Building2, Puzzle, Info, CheckCircle2, AlertTriangle, Inbox, Clock, Lock, BarChart2,
-  ExternalLink, Loader2
+  ExternalLink, Loader2, Tags
 } from 'lucide-react';
 import { ROLE_PERMISSIONS, Role } from '@/lib/roles';
 import LocaleSwitcher from './LocaleSwitcher';
@@ -51,7 +51,7 @@ export default function DashboardLayout({
     else if (['/dashboard/analytics', '/dashboard/reports'].includes(path)) set.add('analytics');
     else if (['/dashboard/inbox', '/dashboard/messages'].includes(path)) set.add('communication');
     else if (path.startsWith('/dashboard/premium') || path === '/dashboard/company' || path === '/dashboard/integrations') set.add('premium');
-    else if (['/dashboard/assessments', '/dashboard/referrals', '/dashboard/esignature', '/dashboard/background-checks'].includes(path)) set.add('tools');
+    else if (['/dashboard/assessments', '/dashboard/skills', '/dashboard/talent-pools', '/dashboard/dei', '/dashboard/referrals', '/dashboard/esignature', '/dashboard/background-checks'].includes(path)) set.add('tools');
     else { set.add('recruitment'); set.add('analytics'); set.add('communication'); }
     return set;
   };
@@ -212,6 +212,9 @@ export default function DashboardLayout({
     ]},
     { key: 'tools', labelKey: 'dashboard.navTools', icon: Sparkles, roles: _STAFF, items: [
       { labelKey: 'dashboard.assessments', icon: FileCheck, path: '/dashboard/assessments', requiredPermission: 'VIEW_ASSESSMENTS' },
+      { labelKey: 'dashboard.skills', icon: Tags, path: '/dashboard/skills', requiredPermission: 'VIEW_CANDIDATES' },
+      { labelKey: 'dashboard.talentPools', icon: Users, path: '/dashboard/talent-pools', requiredPermission: 'VIEW_CANDIDATES' },
+      { labelKey: 'dashboard.dei', icon: Shield, path: '/dashboard/dei', requiredPermission: 'MANAGE_SETTINGS' },
       { labelKey: 'dashboard.referrals', icon: Users, path: '/dashboard/referrals', requiredPermission: 'VIEW_REFERRALS' },
       { labelKey: 'dashboard.esignature', icon: FileCheck, path: '/dashboard/esignature', requiredPermission: 'USE_ESIGNATURE' },
       { labelKey: 'dashboard.backgroundChecks', icon: Shield, path: '/dashboard/background-checks', requiredPermission: 'VIEW_BACKGROUND_CHECKS' },
@@ -303,7 +306,7 @@ export default function DashboardLayout({
       '/dashboard/analytics': 'analytics', '/dashboard/reports': 'analytics',
       '/dashboard/inbox': 'communication', '/dashboard/messages': 'communication',
       '/dashboard/company': 'premium', '/dashboard/integrations': 'premium',
-      '/dashboard/assessments': 'tools', '/dashboard/referrals': 'tools', '/dashboard/esignature': 'tools', '/dashboard/background-checks': 'tools',
+      '/dashboard/assessments': 'tools', '/dashboard/skills': 'tools', '/dashboard/talent-pools': 'tools', '/dashboard/dei': 'tools', '/dashboard/referrals': 'tools', '/dashboard/esignature': 'tools', '/dashboard/background-checks': 'tools',
     };
     const key = groupForPath[pathname];
     if (key) setOpenNavGroups((prev) => new Set(prev).add(key));
@@ -416,7 +419,7 @@ export default function DashboardLayout({
             {!sidebarCollapsed && (
               <div className="min-w-0">
                 <p className="font-bold text-stone-100 text-sm leading-tight truncate">{t('dashboard.title')}</p>
-                <p className="text-[10px] text-stone-500 font-medium leading-tight">Recruitment Suite</p>
+                <p className="text-[10px] text-stone-500 font-medium leading-tight">DevLumiq Suite</p>
               </div>
             )}
           </Link>
@@ -594,33 +597,43 @@ export default function DashboardLayout({
             </Link>
           </motion.div>
 
-          {/* HRMS cross-app link */}
+          {/* HRMS cross-app link — uses SSO to open in new tab */}
           <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.22 }}>
-            <Link href="/hrms/dashboard" onClick={() => setSidebarOpen(false)} title={sidebarCollapsed ? 'HRMS' : undefined}>
-              <div className={`relative flex items-center gap-3 ${sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2.5'} rounded-xl font-medium transition-all duration-200 ${
-                pathname.startsWith('/hrms') ? 'bg-stone-800 text-white' : 'text-stone-400 hover:bg-stone-800/50 hover:text-stone-200'
-              }`}>
-                {pathname.startsWith('/hrms') && !sidebarCollapsed && (
-                  <div className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-brand-400" />
-                )}
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                  pathname.startsWith('/hrms') ? 'bg-brand-500/30' : 'bg-stone-800/60'
-                }`}>
-                  <Building2 className={`w-4 h-4 ${pathname.startsWith('/hrms') ? 'text-brand-300' : 'text-stone-500'}`} />
-                </div>
-                {!sidebarCollapsed && <span className="text-sm">HRMS</span>}
+            <button
+              type="button"
+              onClick={() => {
+                setSidebarOpen(false);
+                handleOpenHrms();
+              }}
+              disabled={ssoLoading}
+              title={sidebarCollapsed ? 'HRMS' : undefined}
+              className={`relative flex items-center gap-3 w-full ${sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2.5'} rounded-xl font-medium transition-all duration-200 text-stone-400 hover:bg-teal-500/10 hover:text-teal-300 disabled:opacity-60`}
+            >
+              <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-teal-500/10`}>
+                {ssoLoading ? <Loader2 className="w-4 h-4 text-teal-400 animate-spin" /> : <Building2 className={`w-4 h-4 text-teal-400`} />}
               </div>
-            </Link>
+              {!sidebarCollapsed && <span className="text-sm">HRMS</span>}
+            </button>
           </motion.div>
 
           {/* Settings group (Settings + role-gated links) */}
           {(() => {
-            const settingsPaths = ['/dashboard/settings', '/dashboard/settings/users', '/dashboard/settings/audit-log'];
+            const settingsPaths = [
+              '/dashboard/settings',
+              '/dashboard/settings/users',
+              '/dashboard/settings/audit-log',
+              '/dashboard/settings/webhooks',
+              '/dashboard/settings/email-deliverability',
+              '/dashboard/settings/recycle-bin',
+            ];
             const isSettingsActive = settingsPaths.some(p => pathname.startsWith(p));
             const isSettingsOpen = openNavGroups.has('settings');
             const settingsSubItems = [
               { label: 'User Management', icon: Users, path: '/dashboard/settings/users', requiredPermission: 'MANAGE_USERS' },
               { label: 'Audit Logs', icon: Shield, path: '/dashboard/settings/audit-log', requiredPermission: 'VIEW_AUDIT_LOGS' },
+              { label: 'Webhooks', icon: Puzzle, path: '/dashboard/settings/webhooks', requiredPermission: 'MANAGE_INTEGRATIONS' },
+              { label: 'Email deliverability', icon: Mail, path: '/dashboard/settings/email-deliverability', requiredPermission: 'MANAGE_INTEGRATIONS' },
+              { label: 'Recycle bin', icon: FolderOpen, path: '/dashboard/settings/recycle-bin', requiredPermission: 'MANAGE_USERS' },
             ];
             const adminItems = settingsSubItems;
             return (

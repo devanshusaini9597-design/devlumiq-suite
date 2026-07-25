@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { withOrg, withOrgPermission } from '@/lib/with-permission';
+import { requireOrgId } from '@/lib/tenant-guards';
 
 // GET /api/referrals/programs - Get all referral programs
 export const GET = withOrg(async (_req, _ctx, session) => {
+  const org = requireOrgId(session.organizationId);
+  if (!org.ok) return org.response;
+
   try {
-    const orgFilter = { organizationId: session.organizationId! };
+    const orgFilter = { organizationId: org.orgId };
     const programs = await prisma.referralProgram.findMany({
       where: orgFilter,
       orderBy: { createdAt: 'desc' },
@@ -25,6 +29,9 @@ export const GET = withOrg(async (_req, _ctx, session) => {
 
 // POST /api/referrals/programs - Create a new referral program
 export const POST = withOrgPermission('MANAGE_REFERRALS', async (request: NextRequest, _ctx, session) => {
+  const org = requireOrgId(session.organizationId);
+  if (!org.ok) return org.response;
+
   try {
     const {
       name,
@@ -52,7 +59,7 @@ export const POST = withOrgPermission('MANAGE_REFERRALS', async (request: NextRe
         eligibleJobIds: eligibleJobIds || [],
         excludedJobIds: excludedJobIds || [],
         isActive: true,
-        organizationId: session.organizationId ?? undefined,
+        organizationId: org.orgId,
       },
     });
 

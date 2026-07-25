@@ -1,33 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { verifySession, SESSION_COOKIE } from '@/lib/auth';
 
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
   try {
-    const cookieValue = request.cookies.get(SESSION_COOKIE)?.value;
-    if (!cookieValue) return NextResponse.json({ user: null });
+    const session = await getSession();
+    if (!session) return NextResponse.json({ user: null });
 
-    // Verify JWT session
-    const payload = verifySession(cookieValue);
-    const userId = payload?.userId ?? null;
-
-    if (!userId) return NextResponse.json({ user: null });
-
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, name: true, email: true, role: true, isActive: true, organizationId: true },
-    });
-
-    if (!user || !user.isActive) return NextResponse.json({ user: null });
+    let isDemo = false;
+    if (session.organizationId) {
+      const company = await prisma.company.findUnique({
+        where: { id: session.organizationId },
+        select: { isDemo: true },
+      });
+      isDemo = company?.isDemo ?? false;
+    }
 
     return NextResponse.json({
       user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        organizationId: user.organizationId ?? null,
-        initials: user.name.slice(0, 2).toUpperCase(),
+        id: session.id,
+        name: session.name,
+        email: session.email,
+        role: session.role,
+        organizationId: session.organizationId ?? null,
+        initials: session.name.slice(0, 2).toUpperCase(),
+        isDemo,
       },
     });
   } catch (e) {

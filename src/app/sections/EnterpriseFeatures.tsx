@@ -2,67 +2,43 @@
 
 import { motion } from 'framer-motion';
 import { 
-  Shield, Lock, Globe, Zap, Key, BarChart3, 
-  CheckCircle, ArrowRight, Building2, Users,
-  Puzzle, CreditCard, FileText, Server
+  Shield, Lock, Globe, Key, 
+  CheckCircle, ArrowRight, Building2,
+  Puzzle, CreditCard, FileText
 } from 'lucide-react';
 import { fadeUp, stagger } from '@/lib/landing-animations';
+import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
+import { tList } from '@/lib/landing-i18n-helpers';
 
-const ENTERPRISE_FEATURES = [
-  {
-    icon: Lock,
-    title: 'Enterprise SSO',
-    description: 'SAML 2.0 & OpenID Connect federation with Okta, Azure AD, Google Workspace, and more.',
-    color: 'from-purple-500 to-indigo-600',
-    highlights: ['SAML 2.0', 'OIDC', 'Auto-provisioning'],
-  },
-  {
-    icon: CreditCard,
-    title: 'Unified Billing',
-    description: 'Single subscription for the entire ATS + HRMS suite. No separate billing hassles.',
-    color: 'from-green-500 to-emerald-600',
-    highlights: ['Bundle pricing', 'MKD currency', 'Stripe integration'],
-  },
-  {
-    icon: FileText,
-    title: 'Audit Logging',
-    description: 'Compliance-grade audit trails with 7-year retention. GDPR and SOC 2 ready.',
-    color: 'from-blue-500 to-cyan-600',
-    highlights: ['Full audit trail', 'Export to CSV/JSON', 'GDPR compliant'],
-  },
-  {
-    icon: Key,
-    title: 'API Gateway',
-    description: 'Centralized API management with rate limiting, API keys, and comprehensive documentation.',
-    color: 'from-amber-500 to-orange-600',
-    highlights: ['Rate limiting', 'API keys', 'Full docs'],
-  },
-  {
-    icon: Globe,
-    title: 'Data Residency',
-    description: 'Choose where your data lives. Multi-region support for EU, US, and Asia Pacific.',
-    color: 'from-teal-500 to-cyan-600',
-    highlights: ['EU (GDPR)', 'US (HIPAA)', 'APAC'],
-  },
-  {
-    icon: Puzzle,
-    title: '20+ Integrations',
-    description: 'Plug-and-play integrations with LinkedIn, Slack, Google Calendar, and more.',
-    color: 'from-pink-500 to-rose-600',
-    highlights: ['LinkedIn', 'Slack', 'Zapier'],
-  },
+const FEATURE_ICONS = [Lock, CreditCard, FileText, Key, Globe, Puzzle];
+const FEATURE_COLORS = [
+  'from-purple-500 to-indigo-600',
+  'from-green-500 to-emerald-600',
+  'from-blue-500 to-cyan-600',
+  'from-amber-500 to-orange-600',
+  'from-teal-500 to-cyan-600',
+  'from-pink-500 to-rose-600',
 ];
-
-const COMPLIANCE_BADGES = [
-  { label: 'SOC 2 Ready', icon: Shield },
-  { label: 'GDPR Compliant', icon: Lock },
-  { label: 'HIPAA Ready', icon: FileText },
-  { label: 'SSO Enabled', icon: Key },
-];
+const BADGE_ICONS = [Shield, Lock, FileText, Key];
 
 export default function EnterpriseFeatures() {
+  const { t } = useLandingLocale();
+
+  const features = FEATURE_ICONS.map((icon, i) => ({
+    icon,
+    title: t(`enterpriseFeatures.items.${i}.title`),
+    description: t(`enterpriseFeatures.items.${i}.description`),
+    color: FEATURE_COLORS[i],
+    highlights: tList(t, `enterpriseFeatures.items.${i}.highlights`, 3),
+  }));
+
+  const badges = BADGE_ICONS.map((icon, i) => ({
+    label: t(`enterpriseFeatures.badges.${i}`),
+    icon,
+  }));
+
   return (
-    <section className="py-28 relative overflow-hidden">
+    <section className="py-16 sm:py-24 lg:py-28 relative overflow-x-clip">
       <div className="section-divider" />
       
       {/* Background effects */}
@@ -71,7 +47,7 @@ export default function EnterpriseFeatures() {
         <div className="absolute bottom-1/4 right-0 w-[400px] h-[400px] bg-purple-500/5 rounded-full blur-[150px]" />
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20">
         {/* Header */}
         <motion.div
           variants={stagger}
@@ -85,16 +61,16 @@ export default function EnterpriseFeatures() {
             className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-purple-500/10 border border-purple-500/20 mb-6"
           >
             <Building2 className="w-4 h-4 text-purple-400" />
-            <span className="text-sm font-medium text-purple-300">Enterprise Grade</span>
+            <span className="text-sm font-medium text-purple-300">{t('enterpriseFeatures.badge')}</span>
           </motion.div>
 
           <motion.h2
             variants={fadeUp}
             className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white mb-5"
           >
-            Built for{' '}
+            {t('enterpriseFeatures.title')}{' '}
             <span className="bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
-              Enterprise Scale
+              {t('enterpriseFeatures.titleHighlight')}
             </span>
           </motion.h2>
 
@@ -102,8 +78,7 @@ export default function EnterpriseFeatures() {
             variants={fadeUp}
             className="max-w-2xl mx-auto text-base sm:text-lg text-white/60"
           >
-            Security, compliance, and integrations that meet the demands of growing businesses
-            and large organizations alike.
+            {t('enterpriseFeatures.sub')}
           </motion.p>
         </motion.div>
 
@@ -115,7 +90,7 @@ export default function EnterpriseFeatures() {
           viewport={{ once: true }}
           className="flex flex-wrap items-center justify-center gap-4 mb-16"
         >
-          {COMPLIANCE_BADGES.map((badge, index) => (
+          {badges.map((badge, index) => (
             <motion.div
               key={badge.label}
               variants={fadeUp}
@@ -130,7 +105,7 @@ export default function EnterpriseFeatures() {
 
         {/* Features Grid */}
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {ENTERPRISE_FEATURES.map((feature, index) => {
+          {features.map((feature, index) => {
             const Icon = feature.icon;
             return (
               <motion.div
@@ -179,7 +154,7 @@ export default function EnterpriseFeatures() {
             className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 transition-all duration-300 hover:scale-105"
           >
             <Puzzle className="w-4 h-4" />
-            Explore All Integrations
+            {t('enterpriseFeatures.cta')}
             <ArrowRight className="w-4 h-4" />
           </a>
         </motion.div>

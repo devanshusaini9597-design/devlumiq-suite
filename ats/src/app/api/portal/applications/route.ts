@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import jwt from 'jsonwebtoken';
+import { requireJwtSecret } from '@/lib/auth';
 
 // GET /api/portal/applications - Get candidate's applications
 export async function GET(request: Request) {
@@ -13,10 +14,10 @@ export async function GET(request: Request) {
     const token = authHeader.slice(7);
     let userId: string;
     try {
-      const payload = jwt.verify(
-        token,
-        process.env.JWT_SECRET || 'workflow-ats-dev-only-secret-do-not-use-in-production'
-      ) as { userId?: string; type?: string };
+      const payload = jwt.verify(token, requireJwtSecret()) as {
+        userId?: string;
+        type?: string;
+      };
       if (!payload.userId || payload.type !== 'candidate') {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
       }

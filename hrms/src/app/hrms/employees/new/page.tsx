@@ -19,6 +19,9 @@ import {
   api, emitAudit, getActiveRole, toastError, toastSuccess,
 } from '@/lib/hrms-api';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import { clientBundleRegisterUrl } from '@/lib/platform-urls';
+
+const REGISTER_URL = clientBundleRegisterUrl();
 
 type EmploymentStatus = 'ACTIVE' | 'INACTIVE' | 'PROBATION' | 'TERMINATED' | 'SUSPENDED' | 'ON_NOTICE';
 type EmploymentType = 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'INTERNSHIP' | 'PROBATION';
@@ -220,14 +223,14 @@ export default function NewEmployeePage() {
           <div className="flex items-center gap-2 shrink-0">
             {isDemo ? (
               <Link
-                href="/signup"
+                href={REGISTER_URL}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 transition-colors"
               >
                 <Building2 className="w-3.5 h-3.5" /> {t('employees.createCompany')}
               </Link>
             ) : (
               <Link
-                href="/hrms/settings/company"
+                href="/hrms/settings/billing"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition-colors"
               >
                 <Zap className="w-3.5 h-3.5" /> {t('employees.upgradePlan')}

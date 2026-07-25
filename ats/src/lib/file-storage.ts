@@ -26,6 +26,15 @@ export interface UploadResult {
 function getProvider(): StorageProvider {
   const p = (process.env.FILE_STORAGE_PROVIDER || 'local').toLowerCase();
   if (p === 's3' || p === 'r2') return p;
+  if (
+    process.env.NODE_ENV === 'production' &&
+    process.env.ALLOW_LOCAL_FILE_STORAGE !== 'true'
+  ) {
+    throw new Error(
+      'Local file storage is disabled in production. Set FILE_STORAGE_PROVIDER=s3|r2 ' +
+        'or ALLOW_LOCAL_FILE_STORAGE=true for persistent VPS disks only.',
+    );
+  }
   return 'local';
 }
 

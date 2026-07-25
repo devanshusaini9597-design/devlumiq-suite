@@ -36,11 +36,21 @@ export async function POST(request: NextRequest) {
     const companySlug = `${slugify(companyName.trim())}-${Date.now()}`;
     const passwordHash = await bcrypt.hash(password, 10);
 
+    const { defaultBillingModeForNewTenant, UNLIMITED_TENANT_LIMITS } = await import('@/lib/plans');
+    const billingMode = defaultBillingModeForNewTenant();
+    const unlimited = billingMode === 'SELF_HOSTED';
+
     const company = await prisma.company.create({
       data: {
         name: companyName.trim(),
         slug: companySlug,
         atsOrgId: atsOrgId || null,
+        billingMode,
+        plan: unlimited ? UNLIMITED_TENANT_LIMITS.plan : 'FREE',
+        maxEmployees: unlimited ? UNLIMITED_TENANT_LIMITS.maxEmployees : 10,
+        maxHrAdmins: unlimited ? UNLIMITED_TENANT_LIMITS.maxHrAdmins : 1,
+        maxStorageMb: unlimited ? UNLIMITED_TENANT_LIMITS.maxStorageMb : 100,
+        subscriptionStatus: 'ACTIVE',
       },
     });
 

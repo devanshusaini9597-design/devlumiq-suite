@@ -2,11 +2,20 @@ import { cookies } from 'next/headers';
 import { prisma } from '@/lib/prisma';
 import jwt from 'jsonwebtoken';
 
-if (!process.env.JWT_SECRET) {
-  throw new Error('JWT_SECRET environment variable must be set');
+const _jwtSecret = process.env.JWT_SECRET;
+if (!_jwtSecret) {
+  throw new Error(
+    'JWT_SECRET environment variable must be set. Refusing to start with a fallback secret.',
+  );
 }
-const JWT_SECRET = process.env.JWT_SECRET;
+const JWT_SECRET: string = _jwtSecret;
+
+/** Validated JWT secret — module refuses to load if unset. Use this instead of process.env.JWT_SECRET with a fallback. */
+export function requireJwtSecret(): string {
+  return JWT_SECRET;
+}
 export const SESSION_COOKIE = 'ats_session';
+export const DEMO_COOKIE = 'ats_is_demo';
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
 export interface SessionUser {
@@ -24,6 +33,7 @@ interface JwtPayload {
   role: string;
   organizationId?: string | null;
   tokenVersion?: number;
+  isDemo?: boolean;
   iat?: number;
   exp?: number;
 }

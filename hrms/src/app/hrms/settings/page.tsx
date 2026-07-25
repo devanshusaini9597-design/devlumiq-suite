@@ -180,7 +180,7 @@ export default function SettingsPage() {
           { label: 'Modules', value: settingsSections.length },
           { label: 'System status', value: 'Online' },
           { label: 'Version', value: 'v2.0.0' },
-          { label: 'Last backup', value: '2h ago' },
+          { label: 'Data export', value: 'Available' },
         ]}
       />
 
@@ -328,11 +328,37 @@ export default function SettingsPage() {
 
         <SectionCard title="System Information">
           <div className="space-y-4">
-            <InfoRow label="Version" value="DevLumiq HRMS v2.0.0" icon={Zap} />
+            <InfoRow label="Version" value="DevLumiq Suite v2.0.0" icon={Zap} />
             <InfoRow label="Environment" value="Production" icon={Server} />
-            <InfoRow label="Database" value="IndexedDB (Browser)" icon={DatabaseIcon} />
+            <InfoRow label="Database" value="PostgreSQL (tenant-isolated)" icon={Database} />
             <InfoRow label="Last Updated" value={new Date().toLocaleDateString('en-GB')} icon={Clock} />
-            <div className="pt-3 border-t border-stone-100">
+            <div className="pt-3 border-t border-stone-100 space-y-2">
+              <Button
+                variant="secondary"
+                className="w-full"
+                icon={FileText}
+                onClick={async () => {
+                  try {
+                    const res = await fetch('/api/hrms/export/data', { credentials: 'include' });
+                    if (!res.ok) {
+                      const err = await res.json().catch(() => ({}));
+                      toastError('Export failed', err.error ?? 'Unable to export');
+                      return;
+                    }
+                    const blob = await res.blob();
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `hrms-export-${new Date().toISOString().slice(0, 10)}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  } catch {
+                    toastError('Export failed', 'Network error');
+                  }
+                }}
+              >
+                Download my data (GDPR)
+              </Button>
               <Button variant="secondary" className="w-full" icon={ArrowRight}>View Changelog</Button>
             </div>
           </div>
@@ -369,6 +395,13 @@ export default function SettingsPage() {
             href="/hrms/audit-logs" 
             description="Check activity"
             color="amber"
+          />
+          <QuickAction 
+            icon={Zap} 
+            label="Integrations" 
+            href="/hrms/settings/integrations" 
+            description="Slack, payroll, accounting"
+            color="brand"
           />
         </div>
       </SectionCard>

@@ -1,10 +1,12 @@
 "use client";
 
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
+import { useMemo } from "react";
 import { motion } from "framer-motion";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import { GitBranch, Sparkles, Tag, CheckCircle2 } from "lucide-react";
+import { tList } from '@/lib/landing-i18n-helpers';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -14,43 +16,27 @@ const fadeUp = {
   }),
 };
 
-const releases = [
-  {
-    version: "v2.0.0",
-    date: "Current",
-    tag: "major",
-    items: [
-      "CSRF protection with origin validation",
-      "Redis-backed rate limiting (in-memory fallback)",
-      "API key hashing & session token versioning",
-      "Email verification & password reset flows",
-      "CSP, HSTS, X-Frame-Options security headers",
-      "RBAC with role-based access control and permission guards",
-      "AI Resume Parsing / Ranking / Screening / JD Gen / Email Drafting (all with fallbacks)",
-      "Checkr, Zapier, Chrome Extension, WhatsApp, DocuSign stubs",
-      "S3 / Cloudflare R2 file storage with local fallback",
-      "CI/CD pipeline",
-    ],
-  },
-  {
-    version: "v1.0.0",
-    date: "Original",
-    tag: "initial",
-    items: [
-      "Homepage, Features, Pricing, About, Contact, FAQ, Careers portal",
-      "Multi-language i18n support (EN, ES, AR, FR, DE, PT, HI, ZH, JA, RU)",
-      "SEO-ready with sitemap, robots.txt, Open Graph",
-      "Live stats, candidate CRUD, Kanban pipeline, Jobs management",
-      "Calendar, Analytics & Reports, Inbox & Messages",
-      "Smart Search, Email Studio, Interview Scoring, Offer Letters",
-      "Next.js 15, React 19, TypeScript, Prisma ORM, PostgreSQL",
-      "JWT auth with bcrypt and REST API routes",
-    ],
-  },
-];
-
 export default function ChangelogPage() {
   const { t } = useLandingLocale();
+
+  const releases = useMemo(
+    () => [
+      {
+        version: t('changelogPage.v2.version'),
+        date: t('changelogPage.v2.date'),
+        tag: 'major' as const,
+        items: tList(t, 'changelogPage.v2.items', 10),
+      },
+      {
+        version: t('changelogPage.v1.version'),
+        date: t('changelogPage.v1.date'),
+        tag: 'initial' as const,
+        items: tList(t, 'changelogPage.v1.items', 8),
+      },
+    ],
+    [t],
+  );
+
   return (
     <main className="relative">
       <Navbar />
@@ -60,13 +46,14 @@ export default function ChangelogPage() {
         <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 text-center">
           <motion.div variants={fadeUp} initial="hidden" animate="visible" custom={0} className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass-strong mb-8">
             <GitBranch className="w-4 h-4 text-accent-cyan" />
-            <span className="text-xs font-semibold tracking-wide text-white/80 uppercase">Changelog</span>
+            <span className="text-xs font-semibold tracking-wide text-white/80 uppercase">{t('changelogPage.badge')}</span>
           </motion.div>
           <motion.h1 variants={fadeUp} initial="hidden" animate="visible" custom={1} className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight leading-[1.1] mb-6">
-            <span className="text-white">What&apos;s</span> <span className="gradient-text">New</span>
+            <span className="text-white">{t('changelogPage.title')}</span>{' '}
+            <span className="gradient-text">{t('changelogPage.titleHighlight')}</span>
           </motion.h1>
           <motion.p variants={fadeUp} initial="hidden" animate="visible" custom={2} className="max-w-xl mx-auto text-base sm:text-lg text-white/50 leading-relaxed">
-            A transparent record of every security patch, feature addition, and architectural improvement.
+            {t('changelogPage.sub')}
           </motion.p>
         </div>
       </section>
@@ -99,9 +86,9 @@ export default function ChangelogPage() {
           <motion.div variants={fadeUp} initial="hidden" whileInView="visible" viewport={{ once: true }}>
             <div className="glass rounded-2xl p-8">
               <Sparkles className="w-8 h-8 text-accent-cyan mx-auto mb-4" />
-              <h3 className="text-xl font-bold text-white mb-2">Updates Included</h3>
+              <h3 className="text-xl font-bold text-white mb-2">{t('changelogPage.updatesTitle')}</h3>
               <p className="text-sm text-white/40 max-w-md mx-auto">
-                Both Regular and Extended licenses include updates for the current major version.
+                {t('changelogPage.updatesSub')}
               </p>
             </div>
           </motion.div>

@@ -1,14 +1,13 @@
 "use client";
 
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
+import { useMemo } from "react";
 import { motion } from "framer-motion";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import {
   Sparkles,
   CheckCircle2,
-  Clock,
-  Circle,
   Zap,
   ArrowRight,
   GitBranch,
@@ -20,7 +19,9 @@ import {
   Smartphone,
   BarChart3,
   Shield,
+  type LucideIcon,
 } from "lucide-react";
+import { tIndexed } from '@/lib/landing-i18n-helpers';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -31,135 +32,50 @@ const fadeUp = {
   }),
 };
 
-const stagger = {
-  visible: { transition: { staggerChildren: 0.08 } },
-};
+const QUARTER_ITEM_ICONS: LucideIcon[][] = [
+  [Shield, Zap, Globe, Briefcase],
+  [Users, BarChart3, Smartphone, Building2],
+  [Globe, Calendar, Briefcase, Shield],
+  [Smartphone, BarChart3, Users, Globe],
+];
 
-const quarters = [
-  {
-    quarter: "Q2 2025",
-    status: "completed",
-    items: [
-      {
-        icon: Shield,
-        title: "Security Hardening",
-        desc: "CSRF protection, Redis rate limiting, session token versioning, CSP headers.",
-        done: true,
-      },
-      {
-        icon: Zap,
-        title: "AI Feature Expansion",
-        desc: "Resume parsing, candidate ranking, screening, JD generation, and email drafting with fallbacks.",
-        done: true,
-      },
-      {
-        icon: Globe,
-        title: "i18n Completion",
-        desc: "Full UI translation for 10 languages with RTL support for Arabic.",
-        done: true,
-      },
-      {
-        icon: Briefcase,
-        title: "Chrome Extension v1",
-        desc: "LinkedIn profile import with name, title, company, and URL extraction.",
-        done: true,
-      },
-    ],
-  },
-  {
-    quarter: "Q3 2025",
-    status: "in-progress",
-    items: [
-      {
-        icon: Users,
-        title: "Employee Self-Service Portal",
-        desc: "Employees can view payslips, request leaves, update tax declarations, and mark attendance.",
-        done: false,
-      },
-      {
-        icon: BarChart3,
-        title: "Advanced Analytics v2",
-        desc: "Predictive attrition models, hiring funnel conversion rates, and custom report builder.",
-        done: false,
-      },
-      {
-        icon: Smartphone,
-        title: "PWA Support",
-        desc: "Install the HRMS as a progressive web app with offline access to core features.",
-        done: false,
-      },
-      {
-        icon: Building2,
-        title: "Multi-Company Dashboard",
-        desc: "Admin dashboard to manage multiple tenant companies from a single super-admin interface.",
-        done: false,
-      },
-    ],
-  },
-  {
-    quarter: "Q4 2025",
-    status: "planned",
-    items: [
-      {
-        icon: Globe,
-        title: "Job Board Auto-Posting",
-        desc: "Publish jobs to Indeed, LinkedIn, and Naukri automatically via API integrations.",
-        done: false,
-      },
-      {
-        icon: Calendar,
-        title: "Calendar Sync",
-        desc: "Two-way sync with Google Calendar and Microsoft Outlook for interviews and leave blocks.",
-        done: false,
-      },
-      {
-        icon: Briefcase,
-        title: "Referral Program Module",
-        desc: "Employee referral tracking with bonus calculation and leaderboard.",
-        done: false,
-      },
-      {
-        icon: Shield,
-        title: "SOC 2 Compliance Kit",
-        desc: "Documentation, audit logs, and policy templates to help you achieve SOC 2 Type I.",
-        done: false,
-      },
-    ],
-  },
-  {
-    quarter: "2026",
-    status: "planned",
-    items: [
-      {
-        icon: Smartphone,
-        title: "Native Mobile Apps",
-        desc: "React Native companion apps for iOS and Android with push notifications.",
-        done: false,
-      },
-      {
-        icon: BarChart3,
-        title: "BI Connector",
-        desc: "Direct connection to Metabase, Tableau, and Power BI with pre-built dashboards.",
-        done: false,
-      },
-      {
-        icon: Users,
-        title: "Video Interviews",
-        desc: "Built-in video interviewing with recording, AI transcription, and sentiment analysis.",
-        done: false,
-      },
-      {
-        icon: Globe,
-        title: "5 More Languages",
-        desc: "Korean, Vietnamese, Turkish, Italian, and Dutch translation packs.",
-        done: false,
-      },
-    ],
-  },
+const QUARTER_ITEM_DONE: boolean[][] = [
+  [true, true, true, true],
+  [true, true, true, true],
+  [true, true, true, true],
+  [false, false, false, false],
 ];
 
 export default function RoadmapPage() {
   const { t } = useLandingLocale();
+
+  const quarters = useMemo(() => {
+    return tIndexed<{ quarter: string; status: string }>(
+      t,
+      'roadmapPage.quarters',
+      4,
+      ['quarter', 'status'],
+    ).map((q, qi) => ({
+      ...q,
+      items: tIndexed<{ title: string; desc: string }>(
+        t,
+        `roadmapPage.quarters.${qi}.items`,
+        4,
+        ['title', 'desc'],
+      ).map((item, ii) => ({
+        ...item,
+        icon: QUARTER_ITEM_ICONS[qi][ii],
+        done: QUARTER_ITEM_DONE[qi][ii],
+      })),
+    }));
+  }, [t]);
+
+  const statusLabel = (status: string) => {
+    if (status === 'completed') return t('roadmapPage.status.shipped');
+    if (status === 'in-progress') return t('roadmapPage.status.inProgress');
+    return t('roadmapPage.status.planned');
+  };
+
   return (
     <main className="relative">
       <Navbar />
@@ -179,7 +95,7 @@ export default function RoadmapPage() {
           >
             <GitBranch className="w-4 h-4 text-accent-cyan" />
             <span className="text-xs font-semibold tracking-wide text-white/80 uppercase">
-              Public Roadmap
+              {t('roadmapPage.badge')}
             </span>
           </motion.div>
 
@@ -190,9 +106,9 @@ export default function RoadmapPage() {
             custom={1}
             className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight leading-[1.1] mb-6"
           >
-            <span className="text-white">Where We Are</span>
+            <span className="text-white">{t('roadmapPage.title')}</span>
             <br />
-            <span className="gradient-text">Where We&apos;re Going.</span>
+            <span className="gradient-text">{t('roadmapPage.titleHighlight')}</span>
           </motion.h1>
 
           <motion.p
@@ -202,9 +118,7 @@ export default function RoadmapPage() {
             custom={2}
             className="max-w-2xl mx-auto text-base sm:text-lg md:text-xl text-white/50 leading-relaxed"
           >
-            This roadmap is our public commitment. Everything marked completed is
-            live in the current release. Everything planned is actively being
-            researched or developed.
+            {t('roadmapPage.sub')}
           </motion.p>
         </div>
       </section>
@@ -244,11 +158,7 @@ export default function RoadmapPage() {
                         : "bg-white/10 text-white/40"
                     }`}
                   >
-                    {q.status === "completed"
-                      ? "Shipped"
-                      : q.status === "in-progress"
-                      ? "In Progress"
-                      : "Planned"}
+                    {statusLabel(q.status)}
                   </span>
                 </div>
 
@@ -312,11 +222,10 @@ export default function RoadmapPage() {
             <div className="glass-card rounded-2xl p-8 md:p-12">
               <Sparkles className="w-8 h-8 text-accent-cyan mx-auto mb-4" />
               <h2 className="text-2xl sm:text-3xl font-extrabold text-white mb-4">
-                Shape the Future
+                {t('roadmapPage.cta.title')}
               </h2>
               <p className="text-sm sm:text-base text-white/40 max-w-lg mx-auto mb-8">
-                Have a feature request or want to vote on what we build next?
-                Send us a message.
+                {t('roadmapPage.cta.sub')}
               </p>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                 <a
@@ -324,7 +233,7 @@ export default function RoadmapPage() {
                   className="btn-primary"
                 >
                   <Zap className="w-5 h-5" />
-                  Submit Idea
+                  {t('roadmapPage.cta.button')}
                 </a>
               </div>
             </div>

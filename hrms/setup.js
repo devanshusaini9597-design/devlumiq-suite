@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * DevLumiq HRMS — One-command setup script.
+ * DevLumiq Suite — One-command setup script.
  * Run: node setup.js
  *
  * What this does:
@@ -31,7 +31,7 @@ function run(cmd, label) {
 }
 
 console.log('\n╔══════════════════════════════════════════╗');
-console.log('║   DevLumiq HRMS — Setup                  ║');
+console.log('║   DevLumiq Suite — Setup                  ║');
 console.log('╚══════════════════════════════════════════╝\n');
 
 // ── Step 1: .env file ────────────────────────────────────────────────────────
@@ -67,7 +67,9 @@ try {
     await prismaCheck.$disconnect();
 
     if (userCount > 0 || companyCount > 0) {
-      console.log('\n⚠️  Database already has data — skipping seed.');
+      console.log('\n⚠️  Database already has data — skipping full seed.');
+      console.log('   Ensuring demo accounts exist (safe upsert)...');
+      run('npm run ensure:demo', 'Ensure demo users');
     } else {
       run('npm run db:seed', 'Seed demo data');
     }

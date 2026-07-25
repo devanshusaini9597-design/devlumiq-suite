@@ -7,7 +7,7 @@ import type { SessionUser } from '@/lib/auth';
 export const GET = withOrg(async (_req, _ctx, session: SessionUser) => {
   try {
     const jobs = await prisma.job.findMany({
-      where: { companyId: session.organizationId! },
+      where: { companyId: session.organizationId!, deletedAt: null },
       orderBy: { createdAt: 'desc' },
       include: {
         company: {
@@ -77,6 +77,16 @@ export const POST = withOrgPermission('CREATE_JOB', async (request: NextRequest,
     await prisma.userActivityLog.create({
       data: { userId: session.id, action: 'job_created', entityType: 'job', entityId: job.id, metadata: { title: job.title, department: job.department } },
     }).catch(() => {});
+
+    if (job.status === 'Active' || job.status === 'Published') {
+      const { dispatchOrgWebhooks } = await import('@/lib/dispatch-webhooks');
+      void dispatchOrgWebhooks(session.organizationId!, 'job.published', {
+        id: job.id,
+        title: job.title,
+        department: job.department,
+        status: job.status,
+      });
+    }
 
     return NextResponse.json({
       id: job.id,

@@ -33,6 +33,12 @@ model User {
   inviteToken             String?   @unique
   inviteTokenExpiry       DateTime?
 
+  // MFA (TOTP)
+  mfaEnabled      Boolean   @default(false)
+  mfaSecret       String?   // base32 TOTP secret (store encrypted at rest when KMS available)
+  mfaBackupCodes  String?   // JSON array of hashed backup codes
+  mfaVerifiedAt   DateTime?
+
   // Multi-tenancy
   organizationId String?
   organization   Company? @relation("CompanyUsers", fields: [organizationId], references: [id])
@@ -110,6 +116,9 @@ model Company {
   showTeamPhotos Boolean  @default(false)
   customDomain    String?  @unique
 
+  // Careers chatbot FAQ override: [{ q, a, keywords: string[] }]
+  careersFaq      Json?
+
   // Social Sharing
   enableLinkedInShare  Boolean @default(true)
   enableTwitterShare   Boolean @default(true)
@@ -117,8 +126,11 @@ model Company {
   enableEmailShare     Boolean @default(true)
 
   isPublished  Boolean  @default(false)
+  isDemo       Boolean  @default(false)
   isSuspended  Boolean  @default(false)
   suspendedAt  DateTime?
+  /// When true, all org users must complete MFA before a session is issued
+  mfaRequired  Boolean  @default(false)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -132,6 +144,12 @@ model Company {
   subscription Subscription?
   orgApiKeys   OrgApiKeyConfig[]
   tenantModules TenantModule[]
+  ssoProviders  SsoProvider[]
+  integrationConfigs IntegrationConfig[]
+  customSkills Skill[]    @relation("OrgSkills")
+  talentPools  TalentPool[]
+  emailSuppressions EmailSuppression[]
+  usageMeters  UsageMeter[]
 }
 
 model CompanyBenefit {
@@ -548,17 +566,20 @@ model InterviewScore {
 // ============================================
 
 model EmailSequence {
-  id          String   @id @default(cuid())
-  name        String
-  description String?
-  triggerType SequenceTrigger @default(MANUAL)
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id             String   @id @default(cuid())
+  name           String
+  description    String?
+  triggerType    SequenceTrigger @default(MANUAL)
+  isActive       Boolean  @default(true)
+  organizationId String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   // Relations
   steps EmailSequenceStep[]
   enrollments EmailSequenceEnrollment[]
+
+  @@index([organizationId])
 }
 
 enum SequenceTrigger {
@@ -587,6 +608,7 @@ model EmailSequenceStep {
   subject     String?
   body        String?
   condition   String?  // Conditional logic (e.g., "stage == 'phone_screen'")
+  channel     MessageChannel @default(EMAIL)
 }
 
 model EmailSequenceEnrollment {
@@ -716,6 +738,11 @@ model AssessmentTemplate {
   isActive       Boolean  @default(true)
   passingScore   Int      @default(70)
   organizationId String?
+  // Proctoring (additive — off by default for existing buyers)
+  proctoringEnabled Boolean @default(false)
+  proctoringStrictness String @default("standard") // off, standard, strict
+  requireFullscreen Boolean @default(false)
+  snapshotIntervalSec Int   @default(30)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -763,6 +790,8 @@ model AssessmentAssignment {
   applicationId String?
   application   Application? @relation(fields: [applicationId], references: [id])
   assignedById  String
+  // Public take-link token (additive)
+  accessToken   String?  @unique
 
   status        String   @default("pending") // pending, in_progress, completed, expired
   startedAt     DateTime?
@@ -773,12 +802,37 @@ model AssessmentAssignment {
   percentage    Decimal? @db.Decimal(5, 2)
   passed        Boolean?
   feedback      String?
+  // pending_review when open-ended/personality still need recruiter scores; reviewed when done
+  reviewStatus  String?
+  reminderSentAt DateTime?
 
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   // Relations
   responses AssessmentResponse[]
+  proctoringSession ProctoringSession?
+
+  @@index([accessToken])
+  @@index([status, expiresAt])
+}
+
+model ProctoringSession {
+  id              String   @id @default(cuid())
+  assignmentId    String   @unique
+  assignment      AssessmentAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  webcamSnapshots Json     @default("[]") // [{url|dataUrl, at, risk?}]
+  tabSwitchCount  Int      @default(0)
+  copyPasteEvents Json     @default("[]") // [{type, at, questionId?}]
+  blurEvents      Json     @default("[]")
+  timeline        Json     @default("[]") // unified integrity events
+  flagged         Boolean  @default(false)
+  riskScore       Int      @default(0) // 0–100
+  plagiarismScore Float?
+  plagiarismNotes String?
+  fullscreenExits Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }
 
 model AssessmentResponse {
@@ -791,7 +845,11 @@ model AssessmentResponse {
   isCorrect    Boolean?
   pointsEarned Int      @default(0)
   timeSpent    Int?     // Seconds spent on this question
+  feedback     String?  // Recruiter feedback (manual review)
   submittedAt  DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([assignmentId, questionId])
 }
 
 // ============================================
@@ -1118,10 +1176,15 @@ model Job {
 
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt @default(now())
-  
+  /// Soft-delete — filtered from default lists; purge after retention
+  deletedAt       DateTime?
+
   // Analytics relations
   pipelineMetrics PipelineMetric[]
   timeToHireMetrics TimeToHireMetric[]
+  jobSkills       JobSkill[]
+
+  @@index([deletedAt])
 }
 
 model Candidate {
@@ -1139,6 +1202,17 @@ model Candidate {
   skills       Json     @default("[]")
   tags         Json     @default("[]")
   experience   Int?     // Years of experience
+
+  // Messaging consent (TCPA / WhatsApp opt-in) — additive, default false
+  smsOptIn           Boolean   @default(false)
+  whatsappOptIn      Boolean   @default(false)
+  phoneVerifiedAt    DateTime?
+  messagingConsentAt DateTime?
+  messagingConsentIp String?
+
+  // Talent pool retention consent (GDPR) — default false; must opt-in
+  talentPoolConsent   Boolean   @default(false)
+  talentPoolConsentAt DateTime?
   
   // Location
   location     String?
@@ -1186,14 +1260,19 @@ model Candidate {
   backgroundChecks BackgroundCheck[]
   eSignatureRequests ESignatureRequest[]
   searchIndex     SearchIndex?
+  candidateSkills CandidateSkill[]
+  talentPoolMembers TalentPoolMember[]
 
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+  /// Soft-delete — filtered from default lists; purge after retention
+  deletedAt       DateTime?
 
   @@unique([email, organizationId])
   @@index([skills])
   @@index([source])
   @@index([email])
+  @@index([deletedAt])
 }
 
 model Application {
@@ -1310,9 +1389,86 @@ model InterviewEvent {
   // Feedback
   feedbackSummary String?
   nextSteps   String?
+
+  // Recording / AI notes (additive)
+  recordingConsent Boolean @default(false)
+  recordingConsentAt DateTime?
+  transcriptRetentionDays Int @default(90)
+  transcript InterviewTranscript?
+
+  // Meeting join bot (Recall.ai BYOK)
+  meetingBotId       String?
+  meetingBotProvider String?  // recall | other
+  meetingBotStatus   String?  // pending | joining | done | failed
   
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt @default(now())
+}
+
+model InterviewTranscript {
+  id              String   @id @default(cuid())
+  interviewEventId String  @unique
+  interview       InterviewEvent @relation(fields: [interviewEventId], references: [id], onDelete: Cascade)
+  rawTranscript   String
+  speakers        Json     @default("[]") // [{speaker, text, startMs?, endMs?}]
+  timestamps      Json     @default("[]") // key moments [{label, startMs, endMs?}]
+  source          String   @default("manual") // manual, zoom, meet, teams, webhook
+  aiSummary       String?
+  suggestedScore  Float?
+  suggestedRecommendation String?
+  scorecardSuggestions Json? // [{criteriaId|name, suggestedScore, rationale}]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// ============================================
+// DEI — Self-ID (separate from hiring data)
+// ============================================
+// NEVER join self-ID into scorecards or AI ranking.
+
+model CandidateSelfId {
+  id             String   @id @default(cuid())
+  // Soft link only — not used in hiring decision queries
+  candidateId    String?
+  applicationId  String?
+  organizationId String
+  // Voluntary self-ID (all optional)
+  gender         String?
+  ethnicity      String?
+  veteranStatus  String?
+  disability     String?
+  declinedToSelfId Boolean @default(false)
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([candidateId])
+  @@index([applicationId])
+}
+
+model DiversityMetric {
+  id             String   @id @default(cuid())
+  organizationId String
+  jobId          String?
+  stage          String   // Applied, Screening, Interview, Offer, Hired
+  period         String   @default("monthly")
+  date           DateTime @default(now())
+  // Aggregated counts only — never individual
+  breakdown      Json     // { gender: {..}, ethnicity: {..} }
+  totalCount     Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, stage])
+  @@index([jobId])
+}
+
+model OrgDeiSettings {
+  id             String  @id @default(cuid())
+  organizationId String  @unique
+  blindScreeningEnabled Boolean @default(false)
+  diverseSlateAlerts    Boolean @default(false)
+  selfIdFormEnabled     Boolean @default(true)
+  updatedAt      DateTime @updatedAt
+  createdAt      DateTime @default(now())
 }
 
 model OfferLetter {
@@ -1406,6 +1562,9 @@ model EmailTemplate {
   name           String
   subject        String
   body           String   // HTML content
+  // Short-form channel copies (additive — email body remains primary)
+  smsBody        String?
+  whatsappBody   String?
   category       String   @default("general") // general, interview, offer, rejection, onboarding
   variables      Json? // Available template variables
   isDefault      Boolean  @default(false)
@@ -1434,14 +1593,25 @@ model MessageThread {
   @@index([organizationId])
 }
 
+enum MessageChannel {
+  EMAIL
+  SMS
+  WHATSAPP
+}
+
 model Message {
   id          String        @id @default(cuid())
   threadId    String
   thread      MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
   fromUserId  String?
   fromName    String
-  fromEmail   String
+  fromEmail   String        @default("")
   toEmail     String?
+  // Multi-channel (defaults preserve existing email-only buyers)
+  channel     MessageChannel @default(EMAIL)
+  toPhone     String?
+  fromPhone   String?
+  externalId  String?       // Twilio SID / WhatsApp wamid
   body        String
   bodyHtml    String?
   direction   String        @default("INBOUND") // INBOUND, OUTBOUND
@@ -1460,6 +1630,9 @@ model Message {
   @@index([isRead])
   @@index([isDeleted])
   @@index([sentAt])
+  @@index([channel])
+  @@index([toPhone])
+  @@index([externalId])
 }
 
 model Notification {
@@ -1554,6 +1727,20 @@ model UserSettings {
   createdAt             DateTime @default(now())
 }
 
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, endpoint])
+  @@index([userId])
+}
+
 // ============================================
 // MISSING MODELS (Added for API compatibility)
 // ============================================
@@ -1645,6 +1832,42 @@ model Subscription {
   updatedAt        DateTime  @updatedAt
 }
 
+/// Bounce / complaint / manual email suppressions (deliverability)
+model EmailSuppression {
+  id             String   @id @default(cuid())
+  organizationId String?
+  organization   Company? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String
+  reason         String   // bounce | complaint | manual
+  source         String   // ses | sendgrid | smtp | admin
+  details        Json?
+  suppressedAt   DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([organizationId, email])
+  @@index([email])
+  @@index([organizationId])
+}
+
+/// Monthly usage rollups for metered billing (AI / SMS / API)
+model UsageMeter {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Company  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// ai_calls | sms_sends | api_calls
+  metric         String
+  count          Int      @default(0)
+  /// YYYY-MM bucket
+  periodKey      String
+  updatedAt      DateTime @updatedAt
+  createdAt      DateTime @default(now())
+
+  @@unique([organizationId, metric, periodKey])
+  @@index([organizationId])
+  @@index([periodKey])
+}
+
 // ============================================
 // 17. BYOK (Bring Your Own Key) CONFIG
 // ============================================
@@ -1660,6 +1883,155 @@ model OrgApiKeyConfig {
   updatedAt      DateTime @updatedAt
 
   @@unique([organizationId, provider])
+}
+
+// ============================================
+// 18. SKILLS TAXONOMY
+// ============================================
+// Additive: Candidate.skills / Job.requirements JSON remain for backward compatibility.
+// CandidateSkill / JobSkill are the canonical source when present.
+
+model Skill {
+  id             String   @id @default(cuid())
+  name           String
+  slug           String   @unique
+  category       String   @default("General") // Engineering, Design, Product, Soft Skills, etc.
+  description    String?
+  isSystem       Boolean  @default(false) // seeded system taxonomy
+  organizationId String?  // null = global/system; set for org-custom skills
+  organization   Company? @relation("OrgSkills", fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  candidateSkills CandidateSkill[]
+  jobSkills       JobSkill[]
+
+  @@index([name])
+  @@index([category])
+  @@index([organizationId])
+}
+
+model CandidateSkill {
+  id           String   @id @default(cuid())
+  candidateId  String
+  candidate    Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  skillId      String
+  skill        Skill     @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  proficiency  Int       @default(3) // 1–5
+  yearsUsed    Float?
+  source       String    @default("manual") // manual, resume, import, csv
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([candidateId, skillId])
+  @@index([skillId])
+}
+
+model JobSkill {
+  id             String  @id @default(cuid())
+  jobId          String
+  job            Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  skillId        String
+  skill          Skill   @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  required       Boolean @default(true)
+  minProficiency Int     @default(1)
+  weight         Float   @default(1)
+  createdAt      DateTime @default(now())
+
+  @@unique([jobId, skillId])
+  @@index([skillId])
+}
+
+// ============================================
+// 19. TALENT CRM / SILVER-MEDALIST POOLS
+// ============================================
+
+model TalentPool {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Company  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  poolType       String   @default("general") // general, silver_medalist, skill, keep_warm, future_fit
+  tags           Json     @default("[]")
+  isActive       Boolean  @default(true)
+  createdById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  members TalentPoolMember[]
+
+  @@index([organizationId])
+  @@index([poolType])
+}
+
+model TalentPoolMember {
+  id          String     @id @default(cuid())
+  poolId      String
+  pool        TalentPool @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  candidateId String
+  candidate   Candidate  @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  tags        Json       @default("[]")
+  addedReason String?
+  addedById   String?
+  lastContactedAt DateTime?
+  notes       String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@unique([poolId, candidateId])
+  @@index([candidateId])
+  @@index([lastContactedAt])
+}
+
+// ── Per-tenant enterprise IdP SSO (OIDC / SAML) ───────────────────────────────
+model SsoProvider {
+  id               String   @id @default(cuid())
+  organizationId   String
+  organization     Company  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  provider         String   // oidc | saml | okta | azure | google
+  enabled          Boolean  @default(false)
+  // OIDC
+  issuer           String?
+  clientId         String?
+  clientSecret     String?
+  authorizationEndpoint String?
+  tokenEndpoint    String?
+  userinfoEndpoint String?
+  jwksUri          String?
+  scopes           String   @default("openid email profile")
+  // SAML
+  entityId         String?
+  ssoUrl           String?
+  certificate      String?
+  // Behaviour
+  autoProvision    Boolean  @default(true)
+  defaultRole      String   @default("RECRUITER")
+  attributeEmail   String   @default("email")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([organizationId, provider])
+  @@index([organizationId])
+}
+
+// Slack / Teams / Calendar / WhatsApp / Accounting connection settings
+model IntegrationConfig {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Company  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  provider       String   // slack | teams | google_calendar | outlook | whatsapp | quickbooks | xero | razorpayx
+  enabled        Boolean  @default(false)
+  accessToken    String?
+  refreshToken   String?
+  webhookUrl     String?
+  externalId     String?
+  metadata       Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([organizationId, provider])
+  @@index([organizationId])
 }
 
 // ── SSO Cross-App Tokens ─────────────────────────────────────────────────────

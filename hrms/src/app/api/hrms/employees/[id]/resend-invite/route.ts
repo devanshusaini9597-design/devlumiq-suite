@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/server-auth";
 import bcrypt from "bcryptjs";
-import { sendEmail, generateEmployeeInvitationEmail } from "@/lib/email";
+import { generateEmployeeInvitationEmail } from "@/lib/email";
+import { enqueueEmail } from "@/lib/enqueue-email";
 import crypto from "crypto";
 
 // POST /api/hrms/employees/[id]/resend-invite - Resend invitation to an employee
@@ -85,7 +86,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     const emailPayload = generateEmployeeInvitationEmail(
       `${employee.firstName} ${employee.lastName}`,
-      company?.name || "DevLumiq HRMS",
+      company?.name || "DevLumiq Suite",
       setPasswordUrl,
       tempPassword,
     );
@@ -93,11 +94,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const smtpConfigured = !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
     let emailSent = false;
     if (smtpConfigured) {
-      emailSent = await sendEmail({
+      emailSent = await enqueueEmail({
         to: authUser.email,
         subject: emailPayload.subject,
         html: emailPayload.html,
         text: emailPayload.text,
+        companyId: auth.companyId,
       });
     }
 

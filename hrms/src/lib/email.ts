@@ -1,4 +1,4 @@
-﻿import nodemailer from 'nodemailer';
+import nodemailer from 'nodemailer';
 
 interface EmailOptions {
   to: string;
@@ -13,7 +13,12 @@ const SMTP_PORT = parseInt(process.env.SMTP_PORT || '587', 10);
 const SMTP_SECURE = process.env.SMTP_SECURE === 'true';
 const SMTP_USER = process.env.SMTP_USER;
 const SMTP_PASS = process.env.SMTP_PASS;
-const SMTP_FROM = `${process.env.SMTP_FROM_NAME || 'DevLumiq HRMS'} <${process.env.SMTP_FROM_EMAIL || 'noreply@workflow.mk'}>`;
+const SMTP_FROM = `${process.env.SMTP_FROM_NAME || 'DevLumiq Suite'} <${process.env.SMTP_FROM_EMAIL || 'noreply@devlumiq.com'}>`;
+
+/** Strip CR/LF/NUL so user-controlled values cannot inject SMTP headers. */
+function sanitizeHeaderValue(value: string): string {
+  return value.replace(/[\r\n\x00]/g, '');
+}
 
 function createTransporter() {
   if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) return null;
@@ -22,6 +27,9 @@ function createTransporter() {
     port: SMTP_PORT,
     secure: SMTP_SECURE,
     auth: { user: SMTP_USER, pass: SMTP_PASS },
+    // Mitigate nodemailer file/URL access bypass advisories
+    disableFileAccess: true,
+    disableUrlAccess: true,
   });
 }
 
@@ -33,23 +41,21 @@ export async function sendEmail(options: EmailOptions): Promise<boolean> {
   const transporter = createTransporter();
 
   if (!transporter) {
-    // No SMTP configured — log and return true so callers don't break
-    console.log('[Email] Mock (no SMTP configured):', {
-      to: options.to,
-      subject: options.subject,
-    });
+    const { logger } = await import('@/lib/logger');
+    logger.info('email.skipped', { reason: 'no_smtp', to: options.to, subject: options.subject });
     return true;
   }
 
   try {
     await transporter.sendMail({
-      from: options.from || SMTP_FROM,
-      to: options.to,
-      subject: options.subject,
+      from: sanitizeHeaderValue(options.from || SMTP_FROM),
+      to: sanitizeHeaderValue(options.to),
+      subject: sanitizeHeaderValue(options.subject),
       html: options.html,
       text: options.text,
     });
-    console.log('[Email] Sent to', options.to, '-', options.subject);
+    const { logger } = await import('@/lib/logger');
+    logger.info('email.sent', { to: options.to, subject: options.subject });
     return true;
   } catch (err) {
     console.error('[Email] Failed to send:', err);
@@ -100,8 +106,8 @@ function emailWrapper(title: string, bodyHtml: string) {
     <div class="header"><h1>${title}</h1></div>
     <div class="content">${bodyHtml}</div>
     <div class="footer">
-      <p>This is an automated message from DevLumiq HRMS.</p>
-      <p>&copy; ${new Date().getFullYear()} DevLumiq HRMS. All rights reserved.</p>
+      <p>This is an automated message from DevLumiq Suite.</p>
+      <p>&copy; ${new Date().getFullYear()} DevLumiq Suite. All rights reserved.</p>
     </div>
   </div>
 </body>
@@ -114,7 +120,7 @@ export function generatePasswordResetEmail(
   resetUrl: string,
   expiresIn = '1 hour'
 ): { subject: string; html: string; text: string } {
-  const subject = 'Reset your DevLumiq HRMS password';
+  const subject = 'Reset your DevLumiq Suite password';
   const body = `
     <p>Hello <strong>${name}</strong>,</p>
     <p>We received a request to reset your password. Click the button below to set a new password:</p>
@@ -134,17 +140,17 @@ export function generateEmployeeInvitationEmail(
   tempPassword: string,
   expiresIn = '7 days'
 ): { subject: string; html: string; text: string } {
-  const subject = `Welcome to ${companyName} — Set your DevLumiq HRMS password`;
+  const subject = `Welcome to ${companyName} — Set your DevLumiq Suite password`;
   const body = `
     <p>Hello <strong>${name}</strong>,</p>
-    <p>You have been invited to join <strong>${companyName}</strong> on DevLumiq HRMS.</p>
+    <p>You have been invited to join <strong>${companyName}</strong> on DevLumiq Suite.</p>
     <p>Your temporary password is: <code style="background:#f3f4f6;padding:4px 8px;border-radius:4px;font-size:16px;letter-spacing:1px">${tempPassword}</code></p>
     <p>For security, please set your own password by clicking the button below:</p>
     <a href="${setPasswordUrl}" class="button">Set Your Password</a>
     <p style="color:#6b7280;font-size:14px">This invitation link expires in ${expiresIn}. If you did not expect this email, please contact your administrator.</p>
   `;
   const html = emailWrapper(`Welcome to ${companyName}`, body);
-  const text = `Hello ${name},\n\nYou have been invited to join ${companyName} on DevLumiq HRMS.\n\nYour temporary password: ${tempPassword}\n\nPlease set your own password here:\n${setPasswordUrl}\n\nThis link expires in ${expiresIn}.`;
+  const text = `Hello ${name},\n\nYou have been invited to join ${companyName} on DevLumiq Suite.\n\nYour temporary password: ${tempPassword}\n\nPlease set your own password here:\n${setPasswordUrl}\n\nThis link expires in ${expiresIn}.`;
   return { subject, html, text };
 }
 
@@ -261,10 +267,10 @@ export function generateApplicationConfirmationEmail(
     <div style="background:#e0f2fe;color:#0369a1;padding:8px 16px;border-radius:20px;display:inline-block;font-weight:600;margin:10px 0">${jobTitle}</div>
     <p>We have received your application and our team is reviewing it carefully. We aim to get back to all applicants within <strong>5 business days</strong>.</p>
     <p>In the meantime, feel free to explore more about our company and culture.</p>
-    <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://hr.workflow.mk'}" class="button">Visit Our Website</a>
+    <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://hr.devlumiq.com'}" class="button">Visit Our Website</a>
   `;
   const html = emailWrapper('Application Received', body);
-  const text = `Hi ${candidateName},\n\nThank you for applying for the ${jobTitle} position.\n\nWe have received your application and our team is reviewing it carefully. We aim to get back to all applicants within 5 business days.\n\nBest regards,\nDevLumiq HRMS`;
+  const text = `Hi ${candidateName},\n\nThank you for applying for the ${jobTitle} position.\n\nWe have received your application and our team is reviewing it carefully. We aim to get back to all applicants within 5 business days.\n\nBest regards,\nDevLumiq Suite`;
   return { subject, html, text };
 }
 
@@ -284,10 +290,10 @@ export function generateNewApplicationNotificationEmail(
       <div class="detail-row"><span><strong>Position:</strong></span><span>${jobTitle}</span></div>
       <div class="detail-row"><span><strong>Applied:</strong></span><span>${new Date().toLocaleString()}</span></div>
     </div>
-    <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://hr.workflow.mk'}/dashboard/candidates/${jobId}" class="button">View in Dashboard</a>
+    <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://hr.devlumiq.com'}/dashboard/candidates/${jobId}" class="button">View in Dashboard</a>
   `;
   const html = emailWrapper('New Application Received', body);
-  const text = `New Application Received\n\nCandidate: ${candidateName}\nEmail: ${candidateEmail}\nPosition: ${jobTitle}\nApplied: ${new Date().toLocaleString()}\n\nView in Dashboard: ${process.env.NEXT_PUBLIC_APP_URL || 'https://hr.workflow.mk'}/dashboard/candidates/${jobId}`;
+  const text = `New Application Received\n\nCandidate: ${candidateName}\nEmail: ${candidateEmail}\nPosition: ${jobTitle}\nApplied: ${new Date().toLocaleString()}\n\nView in Dashboard: ${process.env.NEXT_PUBLIC_APP_URL || 'https://hr.devlumiq.com'}/dashboard/candidates/${jobId}`;
   return { subject, html, text };
 }
 

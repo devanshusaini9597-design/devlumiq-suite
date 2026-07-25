@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { encrypt, decrypt, maskKey } from '@/lib/encryption';
+import { VAULT_PROVIDERS } from '@/lib/org-credentials';
 
-const ALLOWED_PROVIDERS = ['openai', 'checkr', 'smtp', 'whatsapp', 'docusign'];
+const ALLOWED_PROVIDERS = [...VAULT_PROVIDERS];
 
 /**
  * GET /api/settings/api-keys
@@ -34,7 +35,24 @@ export async function GET() {
     };
   });
 
-  return NextResponse.json({ keys: masked, providers: ALLOWED_PROVIDERS });
+  return NextResponse.json({
+    keys: masked,
+    providers: ALLOWED_PROVIDERS,
+    hints: {
+      twilio:
+        'Paste auth token, or JSON: {"authToken":"...","accountSid":"AC...","phoneNumber":"+1..."}',
+      smtp:
+        'Paste SMTP password, or JSON: {"password":"...","host":"smtp.example.com","user":"...","port":587,"fromEmail":"..."}',
+      sendgrid:
+        'Paste SendGrid API key, or JSON: {"apiKey":"SG.xxx","fromEmail":"noreply@example.com"}',
+      judge0:
+        'Paste Judge0 API key, or JSON: {"apiKey":"...","apiUrl":"https://ce.judge0.com"}',
+      vapid:
+        'Paste VAPID private key, or JSON: {"privateKey":"...","publicKey":"...","subject":"mailto:..."}',
+      recall: 'Paste Recall.ai API key (Token …)',
+      ses: 'Optional SNS/webhook shared secret for inbound bounce routing',
+    },
+  });
 }
 
 /**

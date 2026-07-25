@@ -54,7 +54,7 @@ const deepDiveKeys = [
 ];
 
 const integrations = [
-  { name: 'LinkedIn', icon: Linkedin, connected: true, iconBg: 'bg-blue-100', iconColor: 'text-blue-700' },
+  { name: 'LinkedIn', icon: Linkedin, connected: false, iconBg: 'bg-blue-100', iconColor: 'text-blue-700' },
   { name: 'Slack', icon: MessageSquare, connected: false, iconBg: 'bg-violet-100', iconColor: 'text-violet-700' },
   { name: 'Google Calendar', icon: Calendar, connected: false, iconBg: 'bg-red-50', iconColor: 'text-red-500' },
   { name: 'Outlook', icon: Mail, connected: false, iconBg: 'bg-sky-50', iconColor: 'text-sky-600' },
@@ -225,7 +225,7 @@ export default function HomePage() {
       <section className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 bg-stone-50">
         <div className="max-w-5xl mx-auto">
           <div className="text-center mb-12">
-            <SectionHeading icon={LayoutDashboard} title="Dashboard Preview" subtitle="A quick look at the DevLumiq ATS interface." />
+            <SectionHeading icon={LayoutDashboard} title="Dashboard Preview" subtitle="A quick look at the DevLumiq Suite interface." />
           </div>
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -235,7 +235,7 @@ export default function HomePage() {
           >
             <Image
               src="/images/website-dashboard-preview.png"
-              alt="DevLumiq ATS Dashboard"
+              alt="DevLumiq Suite Dashboard"
               width={1600}
               height={900}
               className="w-full h-auto"
@@ -705,7 +705,7 @@ export default function HomePage() {
       <section className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 bg-white">
         <div className="max-w-4xl mx-auto">
           <div className="text-center mb-14">
-            <SectionHeading icon={Award} title="Why teams switch to DevLumiq ATS" subtitle="Built different from legacy ATS tools — faster, smarter, and actually enjoyable to use." />
+            <SectionHeading icon={Award} title="Why teams switch to DevLumiq Suite" subtitle="Built different from legacy ATS tools — faster, smarter, and actually enjoyable to use." />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             {/* Left: Old ATS */}
@@ -742,7 +742,7 @@ export default function HomePage() {
                 ))}
               </ul>
             </motion.div>
-            {/* Right: DevLumiq ATS */}
+            {/* Right: DevLumiq Suite */}
             <motion.div
               initial={{ opacity: 0, x: 20 }}
               whileInView={{ opacity: 1, x: 0 }}
@@ -755,7 +755,7 @@ export default function HomePage() {
                   <Zap className="w-5 h-5 text-white" />
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-brand-700">DevLumiq ATS</p>
+                  <p className="text-sm font-bold text-brand-700">DevLumiq Suite</p>
                   <p className="text-xs text-brand-400">The modern way</p>
                 </div>
               </div>

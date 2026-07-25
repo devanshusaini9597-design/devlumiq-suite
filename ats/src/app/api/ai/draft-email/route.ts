@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withPermission } from '@/lib/with-permission';
-import { isAIEnabled, draftEmailWithAI } from '@/lib/ai';
+import { isAIEnabledForOrg, draftEmailWithAI } from '@/lib/ai';
 import { hasFeature } from '@/lib/plan-limits';
 import { getPlanContext } from '@/lib/with-plan';
+import { requireMeterQuota, recordMeteredSuccess } from '@/lib/meter-gate';
 
 // POST /api/ai/draft-email — Draft a professional email using AI
 // Falls back to pre-built templates if AI is not configured
@@ -14,6 +15,8 @@ export const POST = withPermission('USE_EMAIL_TEMPLATES', async (request: NextRe
       if (!hasFeature(plan, 'ai')) {
         return NextResponse.json({ error: 'AI features require a STARTER or higher plan.', code: 'PLAN_UPGRADE_REQUIRED' }, { status: 403 });
       }
+      const quotaError = await requireMeterQuota(session.organizationId, 'ai_calls');
+      if (quotaError) return quotaError;
     }
 
     const body = await request.json();
@@ -24,12 +27,14 @@ export const POST = withPermission('USE_EMAIL_TEMPLATES', async (request: NextRe
     }
 
     // ── AI Drafting ───────────────────────────────────────────────────────
-    if (isAIEnabled()) {
+    if (await isAIEnabledForOrg(session?.organizationId)) {
       const aiResult = await draftEmailWithAI({
         type, candidateName, jobTitle, companyName, senderName,
         customInstructions, interviewDate, interviewTime, salary,
+        organizationId: session?.organizationId,
       });
       if (aiResult) {
+        await recordMeteredSuccess(session?.organizationId, 'ai_calls');
         return NextResponse.json({ ...aiResult, method: 'ai' });
       }
     }

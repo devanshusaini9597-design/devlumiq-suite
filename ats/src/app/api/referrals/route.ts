@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { withAuth, withPermission } from '@/lib/with-permission';
+import { withOrg, withOrgPermission } from '@/lib/with-permission';
+import type { SessionUser } from '@/lib/auth';
 
-
-// GET /api/referrals - Get all referrals
-export const GET = withAuth(async (request: NextRequest, _ctx, session) => {
+export const GET = withOrg(async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
     const { searchParams } = new URL(request.url);
     const referrerId = searchParams.get('referrerId');
-    const orgFilter = session.organizationId ? { program: { organizationId: session.organizationId } } : {};
 
     const referrals = await prisma.referral.findMany({
-      where: { ...orgFilter, ...(referrerId ? { referrerId } : {}) },
+      where: {
+        program: { organizationId: session.organizationId! },
+        ...(referrerId ? { referrerId } : {}),
+      },
       include: {
         program: {
           select: { name: true, rewardAmount: true, rewardCurrency: true },
@@ -23,7 +24,6 @@ export const GET = withAuth(async (request: NextRequest, _ctx, session) => {
       orderBy: { createdAt: 'desc' },
     });
 
-
     return NextResponse.json(referrals);
   } catch (error) {
     console.error('Error fetching referrals:', error);
@@ -31,10 +31,21 @@ export const GET = withAuth(async (request: NextRequest, _ctx, session) => {
   }
 });
 
-// POST /api/referrals - Submit new referral
-export const POST = withAuth(async (request: NextRequest) => {
+export const POST = withOrg(async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
+    const orgId = session.organizationId!;
     const { programId, referrerId, candidateName, candidateEmail, candidatePhone, relationship, notes } = await request.json();
+
+    if (!programId) {
+      return NextResponse.json({ error: 'programId is required' }, { status: 400 });
+    }
+
+    const program = await prisma.referralProgram.findFirst({
+      where: { id: programId, organizationId: orgId },
+    });
+    if (!program) {
+      return NextResponse.json({ error: 'Referral program not found' }, { status: 404 });
+    }
 
     const referral = await prisma.referral.create({
       data: {
@@ -57,12 +68,23 @@ export const POST = withAuth(async (request: NextRequest) => {
   }
 });
 
-// PATCH /api/referrals - Update referral status
-export const PATCH = withPermission('MANAGE_REFERRALS', async (request: NextRequest) => {
+export const PATCH = withOrgPermission('MANAGE_REFERRALS', async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
+    const orgId = session.organizationId!;
     const { id, status, rewardStatus, rewardAmount } = await request.json();
 
-    const updateData: any = { status };
+    if (!id) {
+      return NextResponse.json({ error: 'Referral id is required' }, { status: 400 });
+    }
+
+    const existing = await prisma.referral.findFirst({
+      where: { id, program: { organizationId: orgId } },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: 'Referral not found' }, { status: 404 });
+    }
+
+    const updateData: Record<string, unknown> = { status };
     if (rewardStatus) updateData.rewardStatus = rewardStatus;
     if (rewardAmount) updateData.rewardAmount = rewardAmount;
     if (status === 'paid') updateData.rewardPaidAt = new Date();

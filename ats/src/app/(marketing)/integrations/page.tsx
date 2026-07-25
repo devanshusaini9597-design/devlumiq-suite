@@ -6,12 +6,16 @@ import {
   Plug, Zap, Linkedin, Slack, Calendar, Mail, Video, FileText,
   Database, Shield, CheckCircle2, ArrowRight, ArrowUpRight,
   Globe, Code, Cloud, Server, RefreshCw, Lock, Workflow,
-  MessageSquare, Github, Chrome, Filter, ExternalLink,
+  MessageSquare, Github, Chrome, Filter,
   Sparkles, Terminal, Copy, Check
 } from 'lucide-react';
 import { useState } from 'react';
 import CTASection from '@/components/sections/CTASection';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import { clientBundleRegisterUrl, clientLandingUrl } from '@/lib/platform-urls';
+
+const REGISTER_URL = clientBundleRegisterUrl();
+const DOCS_URL = `${clientLandingUrl()}/docs`;
 
 const fadeUp = {
   hidden: { opacity: 0, y: 28 },
@@ -35,19 +39,20 @@ interface Integration {
   color: string;
   bg: string;
   connected: boolean;
+  /** When false, setupTime shows availability label (Planned, Stub, Built-in) */
   category: TabKey;
   setupTime: string;
 }
 
 const integrations: Integration[] = [
-  { name: 'LinkedIn', desc: 'Post jobs & source candidates', icon: Linkedin, color: 'text-blue-400', bg: 'bg-blue-500/15', connected: false, category: 'jobboards', setupTime: '2 min' },
-  { name: 'Indeed', desc: 'Reach 350M+ monthly visitors', icon: Globe, color: 'text-orange-400', bg: 'bg-orange-500/15', connected: false, category: 'jobboards', setupTime: '3 min' },
-  { name: 'Glassdoor', desc: 'Build your employer brand', icon: Shield, color: 'text-green-400', bg: 'bg-green-500/15', connected: false, category: 'jobboards', setupTime: '2 min' },
-  { name: 'ZipRecruiter', desc: 'Smart matching', icon: Zap, color: 'text-purple-400', bg: 'bg-purple-500/15', connected: false, category: 'jobboards', setupTime: '5 min' },
-  { name: 'Stack Overflow', desc: 'Target developers directly', icon: Code, color: 'text-amber-400', bg: 'bg-amber-500/15', connected: false, category: 'jobboards', setupTime: '3 min' },
+  { name: 'LinkedIn', desc: 'Post jobs & source candidates', icon: Linkedin, color: 'text-blue-400', bg: 'bg-blue-500/15', connected: false, category: 'jobboards', setupTime: 'Planned' },
+  { name: 'Indeed', desc: 'Reach 350M+ monthly visitors', icon: Globe, color: 'text-orange-400', bg: 'bg-orange-500/15', connected: false, category: 'jobboards', setupTime: 'Planned' },
+  { name: 'Glassdoor', desc: 'Build your employer brand', icon: Shield, color: 'text-green-400', bg: 'bg-green-500/15', connected: false, category: 'jobboards', setupTime: 'Planned' },
+  { name: 'ZipRecruiter', desc: 'Smart matching', icon: Zap, color: 'text-purple-400', bg: 'bg-purple-500/15', connected: false, category: 'jobboards', setupTime: 'Planned' },
+  { name: 'Stack Overflow', desc: 'Target developers directly', icon: Code, color: 'text-amber-400', bg: 'bg-amber-500/15', connected: false, category: 'jobboards', setupTime: 'Planned' },
   { name: 'Slack', desc: 'Team notifications & alerts', icon: Slack, color: 'text-violet-400', bg: 'bg-violet-500/15', connected: false, category: 'communication', setupTime: '1 min' },
   { name: 'Microsoft Teams', desc: 'Collaborate on hiring', icon: MessageSquare, color: 'text-blue-400', bg: 'bg-blue-500/15', connected: false, category: 'communication', setupTime: '2 min' },
-  { name: 'Gmail', desc: 'Email candidates seamlessly', icon: Mail, color: 'text-red-400', bg: 'bg-red-500/15', connected: true, category: 'communication', setupTime: '1 min' },
+  { name: 'Gmail', desc: 'Email candidates seamlessly', icon: Mail, color: 'text-red-400', bg: 'bg-red-500/15', connected: false, category: 'communication', setupTime: 'Planned' },
   { name: 'Outlook', desc: 'Microsoft mail integration', icon: Mail, color: 'text-blue-400', bg: 'bg-blue-500/15', connected: false, category: 'communication', setupTime: '2 min' },
   { name: 'Zoom', desc: 'Auto-generate video links', icon: Video, color: 'text-blue-400', bg: 'bg-blue-500/15', connected: false, category: 'communication', setupTime: '2 min' },
   { name: 'Google Calendar', desc: 'Sync interview schedules', icon: Calendar, color: 'text-blue-400', bg: 'bg-blue-500/15', connected: false, category: 'calendar', setupTime: '1 min' },
@@ -57,17 +62,17 @@ const integrations: Integration[] = [
   { name: 'BambooHR', desc: 'People-first HR platform', icon: Server, color: 'text-green-400', bg: 'bg-green-500/15', connected: false, category: 'hr', setupTime: '10 min' },
   { name: 'SAP SuccessFactors', desc: 'Global HR suite', icon: Database, color: 'text-blue-400', bg: 'bg-blue-700/15', connected: false, category: 'hr', setupTime: '30 min' },
   { name: 'Greenhouse', desc: 'Recruiting software sync', icon: Server, color: 'text-green-400', bg: 'bg-green-600/15', connected: false, category: 'hr', setupTime: '20 min' },
-  { name: 'Checkr', desc: 'Fast background checks', icon: Shield, color: 'text-blue-400', bg: 'bg-blue-600/15', connected: true, category: 'background', setupTime: '5 min' },
+  { name: 'Checkr', desc: 'Background check workflow stub', icon: Shield, color: 'text-blue-400', bg: 'bg-blue-600/15', connected: false, category: 'background', setupTime: 'Stub' },
   { name: 'GoodHire', desc: 'FCRA-compliant checks', icon: CheckCircle2, color: 'text-green-400', bg: 'bg-green-500/15', connected: false, category: 'background', setupTime: '5 min' },
   { name: 'Sterling', desc: 'Enterprise verification', icon: Shield, color: 'text-blue-400', bg: 'bg-blue-500/15', connected: false, category: 'background', setupTime: '15 min' },
   { name: 'Onfido', desc: 'Identity verification', icon: Lock, color: 'text-purple-400', bg: 'bg-purple-500/15', connected: false, category: 'background', setupTime: '10 min' },
-  { name: 'Zapier', desc: 'Connect 5,000+ apps', icon: Zap, color: 'text-orange-400', bg: 'bg-orange-500/15', connected: true, category: 'productivity', setupTime: '2 min' },
-  { name: 'Chrome Extension', desc: 'Source from anywhere', icon: Chrome, color: 'text-blue-400', bg: 'bg-blue-500/15', connected: true, category: 'productivity', setupTime: '1 min' },
+  { name: 'Zapier', desc: 'Webhook triggers for automation', icon: Zap, color: 'text-orange-400', bg: 'bg-orange-500/15', connected: false, category: 'productivity', setupTime: 'Stub' },
+  { name: 'Chrome Extension', desc: 'LinkedIn profile import', icon: Chrome, color: 'text-blue-400', bg: 'bg-blue-500/15', connected: true, category: 'productivity', setupTime: 'Built-in' },
   { name: 'GitHub', desc: 'Source developer talent', icon: Github, color: 'text-white', bg: 'bg-stone-700/30', connected: false, category: 'productivity', setupTime: '3 min' },
   { name: 'Zapier Webhooks', desc: 'Real-time event push', icon: Workflow, color: 'text-pink-400', bg: 'bg-pink-500/15', connected: false, category: 'productivity', setupTime: '5 min' },
   { name: 'DocuSign', desc: 'e-Sign offer letters (stub — bring your own key)', icon: FileText, color: 'text-amber-400', bg: 'bg-amber-500/15', connected: false, category: 'productivity', setupTime: '3 min' },
-  { name: 'REST API', desc: 'Full CRUD API access', icon: Code, color: 'text-teal-400', bg: 'bg-teal-500/15', connected: true, category: 'productivity', setupTime: 'Custom' },
-  { name: 'Webhooks', desc: 'Real-time event stream', icon: RefreshCw, color: 'text-brand-400', bg: 'bg-brand-500/15', connected: true, category: 'productivity', setupTime: 'Custom' },
+  { name: 'REST API', desc: 'Full CRUD API access', icon: Code, color: 'text-teal-400', bg: 'bg-teal-500/15', connected: true, category: 'productivity', setupTime: 'Built-in' },
+  { name: 'Webhooks', desc: 'Real-time event stream', icon: RefreshCw, color: 'text-brand-400', bg: 'bg-brand-500/15', connected: true, category: 'productivity', setupTime: 'Built-in' },
 ];
 
 const tabKeys: TabKey[] = ['all', 'jobboards', 'communication', 'calendar', 'hr', 'background', 'productivity'];
@@ -134,7 +139,7 @@ export default function IntegrationsPage() {
   const [copied, setCopied] = useState(false);
 
   const filtered = activeTab === 'all' ? integrations : integrations.filter(x => x.category === activeTab);
-  const connectedCount = integrations.filter(x => x.connected).length;
+  const builtInCount = integrations.filter(x => x.connected).length;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(codeSnippet).catch(() => {});
@@ -144,7 +149,7 @@ export default function IntegrationsPage() {
 
   const stats = [
     { value: '15+', label: t('integrations.stat1.label') },
-    { value: `${connectedCount}`, label: t('integrations.connected') },
+    { value: `${builtInCount}`, label: 'Built-in today' },
     { value: 'High', label: t('integrations.stat2.label') },
     { value: '<100ms', label: t('integrations.stat3.label') },
   ];
@@ -192,11 +197,11 @@ export default function IntegrationsPage() {
               {t('integrations.hero.desc')}
             </motion.p>
             <motion.div variants={fadeUp} className="flex flex-col sm:flex-row gap-4 justify-center mb-20">
-              <Link href="/signup" className="group inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-gradient-to-r from-brand-500 to-teal-500 text-white font-semibold text-sm hover:opacity-90 transition-opacity shadow-lg shadow-brand-500/20">
+              <Link href={REGISTER_URL} className="group inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-gradient-to-r from-brand-500 to-teal-500 text-white font-semibold text-sm hover:opacity-90 transition-opacity shadow-lg shadow-brand-500/20">
                 {t('integrations.hero.cta1')}
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
               </Link>
-              <Link href="/docs" className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl border border-white/20 text-white/80 font-semibold text-sm hover:border-white/40 hover:text-white transition-colors backdrop-blur-sm">
+              <Link href={DOCS_URL} className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl border border-white/20 text-white/80 font-semibold text-sm hover:border-white/40 hover:text-white transition-colors backdrop-blur-sm">
                 <Code className="w-4 h-4" />
                 {t('integrations.hero.cta2')}
                 <ArrowUpRight className="w-4 h-4" />
@@ -262,12 +267,12 @@ export default function IntegrationsPage() {
               <motion.div
                 key={intg.name}
                 variants={scaleIn}
-                whileHover={{ y: -4, scale: 1.03 }}
+                whileHover={{ y: -2 }}
                 transition={{ type: 'spring', stiffness: 300 }}
-                className={`group relative p-4 rounded-2xl border transition-all cursor-pointer flex flex-col gap-3 shadow-sm hover:shadow-md ${
+                className={`relative p-4 rounded-2xl border transition-all flex flex-col gap-3 shadow-sm ${
                   intg.connected
-                    ? 'border-teal-200 bg-teal-50/60 hover:bg-teal-50 hover:border-teal-300'
-                    : 'border-stone-200 bg-white hover:bg-stone-50 hover:border-stone-300'
+                    ? 'border-teal-200 bg-teal-50/60'
+                    : 'border-stone-200 bg-white'
                 }`}
               >
                 {/* Connected dot */}
@@ -283,9 +288,8 @@ export default function IntegrationsPage() {
                 </div>
                 <div className="mt-auto flex items-center justify-between">
                   {intg.connected
-                    ? <span className="inline-flex items-center gap-1 text-xs text-teal-600 font-medium"><CheckCircle2 className="w-3 h-3" />{t('integrations.connected')}</span>
+                    ? <span className="inline-flex items-center gap-1 text-xs text-teal-600 font-medium"><CheckCircle2 className="w-3 h-3" />Built-in</span>
                     : <span className="text-xs text-stone-400">{intg.setupTime}</span>}
-                  <ExternalLink className="w-3 h-3 text-stone-300 group-hover:text-stone-500 transition-colors" />
                 </div>
               </motion.div>
             ))}
@@ -295,7 +299,7 @@ export default function IntegrationsPage() {
           <motion.div initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4 text-sm text-stone-400">
             <span>{filtered.length} integrations</span>
             <span className="hidden sm:block">&bull;</span>
-            <span>{filtered.filter(x => x.connected).length} {t('integrations.connected').toLowerCase()}</span>
+            <span>{filtered.filter(x => x.connected).length} built-in</span>
           </motion.div>
         </div>
       </section>
@@ -351,7 +355,7 @@ export default function IntegrationsPage() {
                 ))}
               </motion.ul>
               <motion.div variants={fadeUp}>
-                <Link href="/docs" className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-teal-500/15 to-brand-500/15 border border-teal-500/25 text-teal-300 font-semibold text-sm hover:from-teal-500/25 hover:to-brand-500/25 transition-colors">
+                <Link href={DOCS_URL} className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-teal-500/15 to-brand-500/15 border border-teal-500/25 text-teal-300 font-semibold text-sm hover:from-teal-500/25 hover:to-brand-500/25 transition-colors">
                   {t('integrations.developerApi')}
                   <ArrowUpRight className="w-4 h-4" />
                 </Link>

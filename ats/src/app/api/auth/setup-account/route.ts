@@ -2,10 +2,20 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import { signSession, sessionCookieOptions, SESSION_COOKIE } from '@/lib/auth';
+import { rateLimit, getClientIp } from '@/lib/rate-limit';
 
 /** GET /api/auth/setup-account?token=xxx — look up invite, return name + email for the UI */
 export async function GET(request: NextRequest) {
   try {
+    const ip = getClientIp(request);
+    const rl = rateLimit(`setup-account-get:${ip}`, 30, 15 * 60 * 1000);
+    if (!rl.success) {
+      return NextResponse.json(
+        { error: 'Too many attempts. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } },
+      );
+    }
+
     const token = request.nextUrl.searchParams.get('token') ?? '';
     if (!token) return NextResponse.json({ error: 'Token is required' }, { status: 400 });
 
@@ -38,6 +48,15 @@ export async function GET(request: NextRequest) {
 /** POST /api/auth/setup-account — set password, consume invite token, auto-login */
 export async function POST(request: NextRequest) {
   try {
+    const ip = getClientIp(request);
+    const rl = rateLimit(`setup-account:${ip}`, 10, 15 * 60 * 1000);
+    if (!rl.success) {
+      return NextResponse.json(
+        { error: 'Too many attempts. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } },
+      );
+    }
+
     const body = await request.json();
     const token = (body?.token ?? '').toString().trim();
     const password = (body?.password ?? '').toString();

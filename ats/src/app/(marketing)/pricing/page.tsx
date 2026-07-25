@@ -10,6 +10,9 @@ import {
 } from 'lucide-react';
 import CTASection from '@/components/sections/CTASection';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import { clientBundleRegisterUrl } from '@/lib/platform-urls';
+
+const REGISTER_URL = clientBundleRegisterUrl();
 
 /* ─── Data ─────────────────────────────────────────────────────────────── */
 
@@ -230,7 +233,7 @@ export default function PricingPage() {
                       </div>
                     </div>
 
-                    <Link href="/signup" className="block mt-3 mb-5">
+                    <Link href={REGISTER_URL} className="block mt-3 mb-5">
                       <motion.button
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.97 }}

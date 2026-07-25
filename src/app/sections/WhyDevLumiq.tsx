@@ -3,16 +3,20 @@
 import { motion } from 'framer-motion';
 import { Zap, Building2, Shield } from 'lucide-react';
 import { fadeUp, stagger } from '@/lib/landing-animations';
+import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
+
+const reasonIcons = [Zap, Building2, Shield];
 
 export default function WhyDevLumiq() {
-  const reasons = [
-    { icon: Zap, title: 'Not a Prototype', desc: 'Every feature is fully database-backed with real API routes. Candidates, jobs, employees, payroll, leaves — all stored in PostgreSQL via Prisma ORM.' },
-    { icon: Building2, title: 'True Multi-Tenancy', desc: 'Both ATS and HRMS are built with company-level data isolation. Each signup creates an independent workspace with its own data, users, and settings.' },
-    { icon: Shield, title: 'Production Security', desc: 'Session auth with httpOnly cookies, bcrypt password hashing, rate limiting, HMAC webhook verification, CSRF protection, and role-based access control.' },
-  ];
+  const { t } = useLandingLocale();
+  const reasons = reasonIcons.map((icon, i) => ({
+    icon,
+    title: t(`whyDevLumiq.reasons.${i}.title`),
+    desc: t(`whyDevLumiq.reasons.${i}.desc`),
+  }));
 
   return (
-    <section className="py-28 relative overflow-hidden">
+    <section className="py-16 sm:py-24 lg:py-28 relative overflow-x-clip">
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         <motion.div
           variants={fadeUp}
@@ -22,11 +26,11 @@ export default function WhyDevLumiq() {
           className="text-center mb-14"
         >
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white mb-5">
-            Why{' '}
-            <span className="gradient-text">DevLumiq Suite?</span>
+            {t('whyDevLumiq.title')}{' '}
+            <span className="gradient-text">{t('whyDevLumiq.titleHighlight')}</span>
           </h2>
           <p className="max-w-xl mx-auto text-base sm:text-lg text-white/60 px-2">
-            Built by developers, for developers. No shortcuts, no mock data.
+            {t('whyDevLumiq.sub')}
           </p>
         </motion.div>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
+import { useMemo } from "react";
 import { motion } from "framer-motion";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
@@ -8,13 +9,13 @@ import {
   Check,
   Minus,
   Sparkles,
-  Zap,
   Rocket,
   Package,
   ArrowRight,
   Shield,
   HelpCircle,
 } from "lucide-react";
+import { tList } from '@/lib/landing-i18n-helpers';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -38,26 +39,45 @@ const scaleIn = {
   },
 };
 
-const comparisonRows = [
-  { feature: "Full ATS source code", regular: true, extended: true },
-  { feature: "Full HRMS source code", regular: true, extended: true },
-  { feature: "Prisma database models", regular: true, extended: true },
-  { feature: "AI features (resume parsing, ranking, JD generation)", regular: true, extended: true },
-  { feature: "Chrome extension for LinkedIn import", regular: true, extended: true },
-  { feature: "Multi-language i18n support", regular: true, extended: true },
-  { feature: "Marketing & landing pages included", regular: true, extended: true },
-  { feature: "Pre-seeded demo data & accounts", regular: true, extended: true },
-  { feature: "Documentation & setup guides", regular: true, extended: true },
-  { feature: "Updates included", regular: true, extended: true },
-  { feature: "Use in a single end product", regular: true, extended: true },
-  { feature: "End users can be charged for access", regular: false, extended: true },
-  { feature: "SaaS / subscription model allowed", regular: false, extended: true },
-  { feature: "Multi-tenant deployment for clients", regular: false, extended: true },
-  { feature: "White-label & rebrand permitted", regular: false, extended: true },
+const COMPARISON_FLAGS = [
+  { regular: true, extended: true },
+  { regular: true, extended: true },
+  { regular: true, extended: true },
+  { regular: true, extended: true },
+  { regular: true, extended: true },
+  { regular: true, extended: true },
+  { regular: true, extended: true },
+  { regular: true, extended: true },
+  { regular: true, extended: true },
+  { regular: true, extended: true },
+  { regular: true, extended: true },
+  { regular: false, extended: true },
+  { regular: false, extended: true },
+  { regular: false, extended: true },
+  { regular: false, extended: true },
 ];
 
 export default function PricingPage() {
   const { t } = useLandingLocale();
+
+  const regularItems = tList(t, 'licensing.regular.items', 5);
+  const extendedItems = tList(t, 'licensing.extended.items', 5);
+  const comparisonRows = useMemo(
+    () => tList(t, 'licensing.rows', 15).map((feature, i) => ({
+      feature,
+      regular: COMPARISON_FLAGS[i].regular,
+      extended: COMPARISON_FLAGS[i].extended,
+    })),
+    [t],
+  );
+  const faqs = useMemo(
+    () => Array.from({ length: 6 }, (_, i) => ({
+      q: t(`pricingPage.faq.items.${i}.q`),
+      a: t(`pricingPage.faq.items.${i}.a`),
+    })),
+    [t],
+  );
+
   return (
     <main className="relative">
       <Navbar />
@@ -77,7 +97,7 @@ export default function PricingPage() {
           >
             <Sparkles className="w-4 h-4 text-accent-cyan" />
             <span className="text-xs font-semibold tracking-wide text-white/80 uppercase">
-              Transparent Pricing
+              {t('pricingPage.badge')}
             </span>
           </motion.div>
 
@@ -88,9 +108,9 @@ export default function PricingPage() {
             custom={1}
             className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight leading-[1.1] mb-6"
           >
-            <span className="text-white">One-Time Purchase.</span>
+            <span className="text-white">{t('pricingPage.title')}</span>
             <br />
-            <span className="gradient-text">Lifetime Value.</span>
+            <span className="gradient-text">{t('pricingPage.titleHighlight')}</span>
           </motion.h1>
 
           <motion.p
@@ -100,8 +120,7 @@ export default function PricingPage() {
             custom={2}
             className="max-w-2xl mx-auto text-base sm:text-lg md:text-xl text-white/50 leading-relaxed"
           >
-            No subscriptions. No per-seat fees. No hidden costs. Choose a
-            license that matches your use case and own the code forever.
+            {t('pricingPage.sub')}
           </motion.p>
         </div>
       </section>
@@ -124,27 +143,18 @@ export default function PricingPage() {
                   <Package className="w-6 h-6 text-brand-300" />
                 </div>
                 <h3 className="text-xl font-bold text-white mb-2">
-                  Regular License
+                  {t('licensing.regular.title')}
                 </h3>
                 <p className="text-sm text-white/60 leading-relaxed mb-6">
-                  For a single end product where end users are{" "}
-                  <strong className="text-white/70">not</strong> charged for
-                  access. Ideal for internal tools, company portals, or personal
-                  learning projects.
+                  {t('licensing.regular.desc')}
                 </p>
                 <div className="mb-6">
                   <span className="text-2xl font-extrabold text-white">
-                    Contact for Pricing
+                    {t('pricingPage.contactPrice')}
                   </span>
                 </div>
                 <ul className="space-y-3 mb-8 flex-1">
-                  {[
-                    "Full ATS + HRMS source code",
-                    "All database models & migrations",
-                    "AI features included",
-                    "Updates included",
-                    "Use for one project",
-                  ].map((item) => (
+                  {regularItems.map((item) => (
                     <li
                       key={item}
                       className="flex items-center gap-2.5 text-sm text-white/55"
@@ -158,7 +168,7 @@ export default function PricingPage() {
                   href="/contact"
                   className="btn-secondary w-full justify-center"
                 >
-                  Get Regular License
+                  {t('pricingPage.regular.cta')}
                   <ArrowRight className="w-4 h-4" />
                 </a>
               </div>
@@ -168,33 +178,24 @@ export default function PricingPage() {
             <motion.div variants={scaleIn} className="rounded-[20px] p-[1px] popular-glow">
               <div className="rounded-[20px] p-8 h-full relative bg-surface-50 border border-brand-500/30 flex flex-col">
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-gradient-to-r from-brand-500 to-accent-cyan text-xs font-bold text-white whitespace-nowrap">
-                  For SaaS Products
+                  {t('licensing.extended.badge')}
                 </div>
                 <div className="w-12 h-12 rounded-xl bg-accent-cyan/15 flex items-center justify-center mb-5">
                   <Rocket className="w-6 h-6 text-accent-cyan" />
                 </div>
                 <h3 className="text-xl font-bold text-white mb-2">
-                  Extended License
+                  {t('licensing.extended.title')}
                 </h3>
                 <p className="text-sm text-white/50 leading-relaxed mb-6">
-                  For a single SaaS product where end users{" "}
-                  <strong className="text-white/80">are</strong> charged for
-                  access. Ideal for launching your own HR platform or
-                  multi-tenant service.
+                  {t('licensing.extended.desc')}
                 </p>
                 <div className="mb-6">
                   <span className="text-2xl font-extrabold text-white">
-                    Contact for Pricing
+                    {t('pricingPage.contactPrice')}
                   </span>
                 </div>
                 <ul className="space-y-3 mb-8 flex-1">
-                  {[
-                    "Everything in Regular License",
-                    "Charge end-users for access",
-                    "SaaS / subscription model allowed",
-                    "Multi-tenant deployment",
-                    "White-label & rebrand permitted",
-                  ].map((item) => (
+                  {extendedItems.map((item) => (
                     <li
                       key={item}
                       className="flex items-center gap-2.5 text-sm text-white/65"
@@ -208,7 +209,7 @@ export default function PricingPage() {
                   href="/contact"
                   className="btn-primary w-full justify-center"
                 >
-                  Get Extended License
+                  {t('pricingPage.extended.cta')}
                   <ArrowRight className="w-4 h-4" />
                 </a>
               </div>
@@ -227,17 +228,17 @@ export default function PricingPage() {
             viewport={{ once: true }}
           >
             <h2 className="text-xl sm:text-2xl font-bold text-white text-center mb-8">
-              Detailed License Comparison
+              {t('licensing.comparisonTitle')}
             </h2>
             <div className="glass-card rounded-2xl overflow-hidden overflow-x-auto">
               <table className="license-table">
                 <thead>
                   <tr className="border-b border-white/10">
                     <th className="!text-white/50 !font-semibold !text-xs">
-                      What&apos;s Included
+                      {t('licensing.table.included')}
                     </th>
-                    <th className="!text-brand-300 !text-xs">Regular</th>
-                    <th className="!text-accent-cyan !text-xs">Extended</th>
+                    <th className="!text-brand-300 !text-xs">{t('licensing.table.regular')}</th>
+                    <th className="!text-accent-cyan !text-xs">{t('licensing.table.extended')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -279,10 +280,10 @@ export default function PricingPage() {
             className="text-center mb-12"
           >
             <h2 className="text-2xl sm:text-3xl font-extrabold text-white mb-4">
-              Common Questions About Pricing
+              {t('pricingPage.faq.title')}
             </h2>
             <p className="text-base text-white/60 max-w-xl mx-auto">
-              Straight answers. No surprises.
+              {t('pricingPage.faq.sub')}
             </p>
           </motion.div>
 
@@ -293,32 +294,7 @@ export default function PricingPage() {
             viewport={{ once: true }}
             className="grid sm:grid-cols-2 gap-5"
           >
-            {[
-              {
-                q: "How is pricing determined?",
-                a: "Pricing is set by the marketplace where the product is listed. Contact us for current rates and any active promotions.",
-              },
-              {
-                q: "Can I upgrade from Regular to Extended?",
-                a: "Yes. Contact us and we will provide an upgrade path where you only pay the difference.",
-              },
-              {
-                q: "What does 'one end product' mean?",
-                a: "One deployed instance or branded application. You can modify the code freely, but reselling the raw source requires Extended.",
-              },
-              {
-                q: "Do you offer refunds?",
-                a: "Due to the nature of source code, we do not offer refunds. Please explore the live demo thoroughly before purchasing.",
-              },
-              {
-                q: "Are there per-seat charges?",
-                a: "No. The license covers unlimited users within your single end product. You control your infrastructure costs.",
-              },
-              {
-                q: "What about installation support?",
-                a: "Documentation is comprehensive. For hands-on help, we offer a paid onboarding package — contact us for details.",
-              },
-            ].map((faq, i) => (
+            {faqs.map((faq, i) => (
               <motion.div
                 key={faq.q}
                 variants={fadeUp}
@@ -350,8 +326,7 @@ export default function PricingPage() {
             <div className="inline-flex items-center gap-3 glass rounded-full px-4 sm:px-6 py-3">
               <Shield className="w-5 h-5 text-accent-emerald flex-shrink-0" />
               <span className="text-xs sm:text-sm text-white/60">
-                <strong className="text-white/80">Available on marketplace</strong>{" "}
-                — download instantly after purchase.
+                {t('pricingPage.marketplaceNote')}
               </span>
             </div>
           </motion.div>

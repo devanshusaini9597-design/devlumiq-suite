@@ -37,8 +37,15 @@ interface PlatformStats {
     newTenantsLast7d: number;
     totalUsers: number;
     totalEmployees: number;
+    mrr?: number;
+    arr?: number;
+    churnRate30d?: number;
+    canceledLast30d?: number;
+    pastDueCount?: number;
+    payingTenants?: number;
   };
   planDistribution: Record<string, number>;
+  mrrByPlan?: Record<string, number>;
   recentTenants: Tenant[];
 }
 
@@ -71,10 +78,14 @@ export default function HrmsSuperAdminPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
-  // ATS org link panel
   const [linkPanelTenant, setLinkPanelTenant] = useState<Tenant | null>(null);
   const [linkAtsOrgId, setLinkAtsOrgId] = useState('');
   const [linkLoading, setLinkLoading] = useState(false);
+  const [planOverrideTenant, setPlanOverrideTenant] = useState<Tenant | null>(null);
+  const [overridePlan, setOverridePlan] = useState('PRO');
+  const [overrideReason, setOverrideReason] = useState('');
+  const [overrideUnlimited, setOverrideUnlimited] = useState(true);
+  const [overrideLoading, setOverrideLoading] = useState(false);
 
   // Resolve session via the lightweight whoami endpoint — SUPER_ADMIN
   // accounts have no Employee record, so /api/hrms/me would 404 for them.
@@ -211,6 +222,35 @@ export default function HrmsSuperAdminPage() {
     }
   };
 
+  const handlePlanOverride = async () => {
+    if (!planOverrideTenant) return;
+    setOverrideLoading(true);
+    try {
+      const res = await fetch(`/api/super-admin/tenants/${planOverrideTenant.id}/plan`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          plan: overridePlan,
+          reason: overrideReason || undefined,
+          grantUnlimited: overrideUnlimited,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showSuccess(data.message ?? `Plan set to ${overridePlan}`);
+        setPlanOverrideTenant(null);
+        setOverrideReason('');
+        setOverrideUnlimited(true);
+        fetchTenants();
+        fetchStats();
+      } else {
+        showError('Plan override failed', data.error ?? 'Unknown error');
+      }
+    } finally {
+      setOverrideLoading(false);
+    }
+  };
+
   if (authLoading || !sessionUser) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gray-50">
@@ -256,6 +296,10 @@ export default function HrmsSuperAdminPage() {
               { label: t('superAdmin.totalUsers'), value: stats.overview.totalUsers, icon: Users, color: 'text-indigo-600', bg: 'bg-indigo-50' },
               { label: t('superAdmin.totalEmployees'), value: stats.overview.totalEmployees, icon: UserCheck, color: 'text-teal-600', bg: 'bg-teal-50' },
               { label: t('superAdmin.new7d'), value: stats.overview.newTenantsLast7d, icon: BarChart2, color: 'text-amber-600', bg: 'bg-amber-50' },
+              { label: 'MRR (ден)', value: stats.overview.mrr ?? 0, icon: TrendingUp, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+              { label: 'Churn 30d %', value: stats.overview.churnRate30d ?? 0, icon: Ban, color: 'text-orange-600', bg: 'bg-orange-50' },
+              { label: 'Past due', value: stats.overview.pastDueCount ?? 0, icon: AlertTriangle, color: 'text-amber-600', bg: 'bg-amber-50' },
+              { label: 'Paying tenants', value: stats.overview.payingTenants ?? 0, icon: Crown, color: 'text-violet-600', bg: 'bg-violet-50' },
             ].map((s) => (
               <div key={s.label} className="bg-white rounded-2xl border border-gray-200 p-4 flex items-center gap-3">
                 <div className={`w-10 h-10 rounded-xl ${s.bg} flex items-center justify-center flex-shrink-0`}>
@@ -378,6 +422,19 @@ export default function HrmsSuperAdminPage() {
                           >
                             {tenant.atsOrgId ? <Link2 className="w-4 h-4" /> : <Link2Off className="w-4 h-4" />}
                           </button>
+                          {/* Plan override */}
+                          <button
+                            title="Override plan"
+                            onClick={() => {
+                              setPlanOverrideTenant(tenant);
+                              setOverridePlan(tenant.plan || 'PRO');
+                              setOverrideReason('');
+                              setOverrideUnlimited(true);
+                            }}
+                            className="p-1.5 rounded-lg text-violet-600 hover:bg-violet-50"
+                          >
+                            <Crown className="w-4 h-4" />
+                          </button>
                           {/* Impersonate */}
                           <button
                             title={t('superAdmin.impersonate')}
@@ -498,6 +555,76 @@ export default function HrmsSuperAdminPage() {
                 className="px-4 py-2.5 text-sm text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"
               >
                 {t('superAdmin.linkAtsOrgCancel')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Manual plan override panel */}
+      {planOverrideTenant && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold text-gray-900">Override plan</h2>
+                <p className="text-xs text-gray-500 mt-0.5">{planOverrideTenant.name}</p>
+              </div>
+              <button
+                onClick={() => setPlanOverrideTenant(null)}
+                className="p-1.5 hover:bg-gray-100 rounded-lg"
+              >
+                <X className="w-4 h-4 text-gray-500" />
+              </button>
+            </div>
+            <div className="space-y-3">
+              <label className="block text-xs font-semibold text-gray-600">Plan</label>
+              <select
+                value={overridePlan}
+                onChange={(e) => setOverridePlan(e.target.value)}
+                className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500/30"
+              >
+                {['FREE', 'STARTER', 'PRO', 'ENTERPRISE'].map((p) => (
+                  <option key={p} value={p}>{p}</option>
+                ))}
+              </select>
+              <label className="block text-xs font-semibold text-gray-600">Reason (optional)</label>
+              <input
+                type="text"
+                value={overrideReason}
+                onChange={(e) => setOverrideReason(e.target.value)}
+                placeholder="Support case / courtesy upgrade"
+                className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500/30"
+              />
+              <label className="flex items-start gap-2 text-xs text-gray-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={overrideUnlimited}
+                  onChange={(e) => setOverrideUnlimited(e.target.checked)}
+                />
+                <span>
+                  Grant <strong>SELF_HOSTED unlimited</strong> (Codester / legacy buyer — full modules, no locks)
+                </span>
+              </label>
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
+                Without the checkbox, plan is applied as SAAS metering. Logged in platform audit. Never deletes data.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                onClick={handlePlanOverride}
+                disabled={overrideLoading}
+                className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold rounded-xl disabled:opacity-50 transition-colors"
+              >
+                {overrideLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Crown className="w-4 h-4" />}
+                Apply override
+              </button>
+              <button
+                onClick={() => setPlanOverrideTenant(null)}
+                className="px-4 py-2.5 text-sm text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"
+              >
+                Cancel
               </button>
             </div>
           </div>

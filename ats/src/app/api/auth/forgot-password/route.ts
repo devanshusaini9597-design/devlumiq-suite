@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { randomBytes } from 'crypto';
-import { sendEmail, generatePasswordResetEmail } from '@/lib/email';
+import { generatePasswordResetEmail } from '@/lib/email';
+import { enqueueEmail } from '@/lib/enqueue-email';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
 
     const user = await prisma.user.findUnique({
       where: { email },
-      select: { id: true, name: true, email: true },
+      select: { id: true, name: true, email: true, organizationId: true },
     });
 
     // Always return 200 — don't leak whether the email exists
@@ -42,7 +43,13 @@ export async function POST(request: NextRequest) {
     const resetUrl = `${APP_URL}/reset-password?token=${token}`;
     const { subject, html, text } = generatePasswordResetEmail(user.name, resetUrl);
 
-    await sendEmail({ to: user.email, subject, html, text });
+    await enqueueEmail({
+      to: user.email,
+      subject,
+      html,
+      text,
+      organizationId: user.organizationId,
+    });
 
     return NextResponse.json({ message: 'If an account exists for that email, a reset link has been sent.' });
   } catch (e) {

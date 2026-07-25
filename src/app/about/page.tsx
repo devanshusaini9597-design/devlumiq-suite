@@ -5,18 +5,16 @@ import { motion } from "framer-motion";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import {
-  Layers,
   Target,
   Code2,
-  Users,
   Zap,
-  Globe,
-  Shield,
   Sparkles,
   ArrowRight,
   Check,
   Heart,
+  Shield,
 } from "lucide-react";
+import { tList, tIndexed } from '@/lib/landing-i18n-helpers';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -31,31 +29,25 @@ const stagger = {
   visible: { transition: { staggerChildren: 0.08 } },
 };
 
-const values = [
-  {
-    icon: Code2,
-    title: "Code Quality First",
-    desc: "Every line is written to be read, maintained, and extended. Strict TypeScript, clean Prisma schemas, and zero obfuscation.",
-  },
-  {
-    icon: Shield,
-    title: "Security by Design",
-    desc: "Auth, rate limiting, CSRF, CSP, and multi-tenancy are not plugins — they are foundational architectural decisions.",
-  },
-  {
-    icon: Zap,
-    title: "Ship Faster",
-    desc: "One-command setup, pre-seeded demo data, and comprehensive documentation mean you go from download to deployed in hours.",
-  },
-  {
-    icon: Heart,
-    title: "Developer Experience",
-    desc: "We dogfood our own stack. If it frustrates us, we fix it. That is why the setup script exists and the docs are thorough.",
-  },
-];
+const VALUE_ICONS = [Code2, Shield, Zap, Heart];
 
 export default function AboutPage() {
   const { t } = useLandingLocale();
+
+  const missionItems = tList(t, 'aboutPage.mission.items', 5);
+  const stats = tIndexed<{ label: string; value: string; sub: string }>(
+    t,
+    'aboutPage.stats',
+    4,
+    ['label', 'value', 'sub'],
+  );
+  const values = tIndexed<{ title: string; desc: string }>(
+    t,
+    'aboutPage.values',
+    4,
+    ['title', 'desc'],
+  ).map((v, i) => ({ ...v, icon: VALUE_ICONS[i] }));
+
   return (
     <main className="relative">
       <Navbar />
@@ -75,7 +67,7 @@ export default function AboutPage() {
           >
             <Sparkles className="w-4 h-4 text-accent-cyan" />
             <span className="text-xs font-semibold tracking-wide text-white/80 uppercase">
-              About DevLumiq Suite
+              {t('aboutPage.badge')}
             </span>
           </motion.div>
 
@@ -86,9 +78,9 @@ export default function AboutPage() {
             custom={1}
             className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight leading-[1.1] mb-6"
           >
-            <span className="text-white">Built by Developers,</span>
+            <span className="text-white">{t('aboutPage.title')}</span>
             <br />
-            <span className="gradient-text">For Developers.</span>
+            <span className="gradient-text">{t('aboutPage.titleHighlight')}</span>
           </motion.h1>
 
           <motion.p
@@ -98,10 +90,7 @@ export default function AboutPage() {
             custom={2}
             className="max-w-2xl mx-auto text-base sm:text-lg md:text-xl text-white/50 leading-relaxed"
           >
-            DevLumiq Suite started as a single question: why is every HR SaaS either a
-            black box or a half-baked tutorial project? We built the middle
-            ground — a production-ready, fully source-included platform you can
-            actually own, customize, and deploy.
+            {t('aboutPage.sub')}
           </motion.p>
         </div>
       </section>
@@ -120,26 +109,18 @@ export default function AboutPage() {
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-strong mb-5">
                 <Target className="w-3.5 h-3.5 text-brand-300" />
                 <span className="text-[11px] font-semibold tracking-widest text-white/60 uppercase">
-                  Our Mission
+                  {t('aboutPage.mission.badge')}
                 </span>
               </div>
               <h2 className="text-3xl sm:text-4xl font-extrabold text-white mb-5">
-                Own Your{" "}
-                <span className="gradient-text">Infrastructure</span>
+                {t('aboutPage.mission.title')}{' '}
+                <span className="gradient-text">{t('aboutPage.mission.titleHighlight')}</span>
               </h2>
               <p className="text-base text-white/45 leading-relaxed mb-6">
-                We believe HR and recruitment software should not be a recurring
-                tax on your business. You should own the code, own the data, and
-                own the roadmap. DevLumiq Suite gives you a head start — not a handcuff.
+                {t('aboutPage.mission.desc')}
               </p>
               <ul className="space-y-3">
-                {[
-                  "Full TypeScript source code with no obfuscation",
-                  "PostgreSQL + Prisma — no proprietary database lock-in",
-                  "Self-host on Vercel, Netlify, AWS, or your own VPS",
-                  "One-time license with updates included",
-                  "Clean architecture that your team can extend",
-                ].map((item) => (
+                {missionItems.map((item) => (
                   <li
                     key={item}
                     className="flex items-center gap-2.5 text-sm text-white/55"
@@ -160,12 +141,7 @@ export default function AboutPage() {
               className="glass-card rounded-2xl p-6 md:p-8"
             >
               <div className="grid grid-cols-2 gap-4">
-                {[
-                  { label: "Apps", value: "2", sub: "ATS + HRMS" },
-                  { label: "Models", value: "Many", sub: "Prisma schemas" },
-                  { label: "APIs", value: "Many", sub: "REST endpoints" },
-                  { label: "Languages", value: "Multiple", sub: "i18n ready" },
-                ].map((stat) => (
+                {stats.map((stat) => (
                   <div
                     key={stat.label}
                     className="glass rounded-xl p-4 text-center"
@@ -196,11 +172,11 @@ export default function AboutPage() {
             className="text-center mb-14"
           >
             <h2 className="text-3xl sm:text-4xl font-extrabold text-white mb-5">
-              What We <span className="gradient-text-warm">Believe In</span>
+              {t('aboutPage.values.title')}{' '}
+              <span className="gradient-text-warm">{t('aboutPage.values.titleHighlight')}</span>
             </h2>
             <p className="max-w-xl mx-auto text-base text-white/60">
-              These principles guide every feature, every schema, and every line
-              of documentation.
+              {t('aboutPage.values.sub')}
             </p>
           </motion.div>
 
@@ -247,20 +223,19 @@ export default function AboutPage() {
             viewport={{ once: true }}
           >
             <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white mb-6">
-              Want to Know{" "}
-              <span className="gradient-text">More?</span>
+              {t('aboutPage.cta.title')}{' '}
+              <span className="gradient-text">{t('aboutPage.cta.titleHighlight')}</span>
             </h2>
             <p className="max-w-xl mx-auto text-base text-white/60 mb-8">
-              Explore the full source, read the API docs, or reach out with
-              questions. We are builders too — we reply.
+              {t('aboutPage.cta.sub')}
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <a href="/register" className="btn-primary">
                 <Zap className="w-5 h-5" />
-                Get Started
+                {t('aboutPage.cta.start')}
               </a>
               <a href="/contact" className="btn-secondary">
-                Contact Us
+                {t('aboutPage.cta.contact')}
                 <ArrowRight className="w-4 h-4" />
               </a>
             </div>

@@ -3,8 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { requireAuth } from "@/lib/server-auth";
 import bcrypt from "bcryptjs";
-import { sendEmail, generateEmployeeInvitationEmail } from "@/lib/email";
+import { generateEmployeeInvitationEmail } from "@/lib/email";
+import { enqueueEmail } from "@/lib/enqueue-email";
 import crypto from "crypto";
+import { assertApiQuotaAvailable, meterApiCall } from "@/lib/usage-meter";
 
 // GET /api/hrms/employees - Get all employees with filtering
 export async function GET(request: Request) {
@@ -19,6 +21,14 @@ export async function GET(request: Request) {
     }
 
     const { companyId, role } = auth;
+    const quota = await assertApiQuotaAvailable(companyId);
+    if (!quota.ok) {
+      return NextResponse.json(
+        { error: quota.error, limit: quota.limit, used: quota.used },
+        { status: quota.status },
+      );
+    }
+    void meterApiCall(companyId);
     const { searchParams } = new URL(request.url);
 
     // Pagination
@@ -238,6 +248,14 @@ export async function POST(request: Request) {
     }
 
     const { companyId, role } = auth;
+    const quota = await assertApiQuotaAvailable(companyId);
+    if (!quota.ok) {
+      return NextResponse.json(
+        { error: quota.error, limit: quota.limit, used: quota.used },
+        { status: quota.status },
+      );
+    }
+    void meterApiCall(companyId);
     const body = await request.json();
 
     // Validate required fields
@@ -339,12 +357,13 @@ export async function POST(request: Request) {
       employeeCode = `EMP${currentYear}${String(count + 1).padStart(4, "0")}`;
     }
 
-    // ✅ PHASE F5: Enforce maxEmployees limit
+    // ✅ PHASE F5: Enforce maxEmployees limit (SAAS only — SELF_HOSTED never blocked)
     const company = await prisma.company.findUnique({
       where: { id: companyId },
-      select: { maxEmployees: true, subscriptionStatus: true },
+      select: { maxEmployees: true, subscriptionStatus: true, billingMode: true },
     });
-    if (company && company.maxEmployees > 0) {
+    const isSaas = (company?.billingMode ?? 'SELF_HOSTED').toUpperCase() === 'SAAS';
+    if (isSaas && company && company.maxEmployees > 0) {
       const currentCount = await prisma.employee.count({
         where: { companyId, employmentStatus: { not: "TERMINATED" } },
       });
@@ -519,7 +538,7 @@ export async function POST(request: Request) {
 
       const emailPayload = generateEmployeeInvitationEmail(
         `${body.firstName.trim()} ${body.lastName.trim()}`,
-        company?.name || "DevLumiq HRMS",
+        company?.name || "DevLumiq Suite",
         setPasswordUrl,
         tempPassword,
       );
@@ -527,11 +546,12 @@ export async function POST(request: Request) {
       const smtpConfigured = !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
       let emailSent = false;
       if (smtpConfigured) {
-        emailSent = await sendEmail({
+        emailSent = await enqueueEmail({
           to: body.email.toLowerCase().trim(),
           subject: emailPayload.subject,
           html: emailPayload.html,
           text: emailPayload.text,
+          companyId,
         });
       }
 

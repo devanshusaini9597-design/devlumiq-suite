@@ -2,6 +2,10 @@
 
 import Link from 'next/link';
 import { Building2 } from 'lucide-react';
+import { clientBundleRegisterUrl, clientLandingUrl } from '@/lib/platform-urls';
+
+const REGISTER_URL = clientBundleRegisterUrl();
+const DEMO_URL = `${clientLandingUrl()}/demo`;
 
 export default function Footer() {
   return (
@@ -33,22 +37,22 @@ export default function Footer() {
               <li><a href="#" className="text-white/40 hover:text-white/70 text-sm transition-colors">About</a></li>
               <li><a href="#" className="text-white/40 hover:text-white/70 text-sm transition-colors">Blog</a></li>
               <li><a href="#" className="text-white/40 hover:text-white/70 text-sm transition-colors">Careers</a></li>
-              <li><a href="mailto:hello@workflow.mk" className="text-white/40 hover:text-white/70 text-sm transition-colors">Contact</a></li>
+              <li><a href="mailto:hello@devlumiq.com" className="text-white/40 hover:text-white/70 text-sm transition-colors">Contact</a></li>
             </ul>
           </div>
 
           <div>
             <p className="text-white/70 font-semibold text-sm mb-4">Get started</p>
             <ul className="space-y-2.5">
-              <li><Link href="/signup" className="text-white/40 hover:text-white/70 text-sm transition-colors">Create account</Link></li>
+              <li><Link href={REGISTER_URL} className="text-white/40 hover:text-white/70 text-sm transition-colors">Create account</Link></li>
               <li><Link href="/login" className="text-white/40 hover:text-white/70 text-sm transition-colors">Sign in</Link></li>
-              <li><Link href="/login" className="text-brand-400 hover:text-brand-300 text-sm transition-colors font-medium">Try demo →</Link></li>
+              <li><a href={DEMO_URL} className="text-brand-400 hover:text-brand-300 text-sm transition-colors font-medium">Try demo →</a></li>
             </ul>
           </div>
         </div>
 
         <div className="border-t border-white/5 pt-8 flex flex-col sm:flex-row justify-between items-center gap-3">
-          <p className="text-white/25 text-xs">© {new Date().getFullYear()} DevLumiq HRMS. Built for modern people teams.</p>
+          <p className="text-white/25 text-xs">© {new Date().getFullYear()} DevLumiq Suite. Built for modern people teams.</p>
           <div className="flex items-center gap-4">
             {['Privacy', 'Terms', 'Security'].map(l => (
               <span key={l} className="text-white/25 text-xs">{l}</span>

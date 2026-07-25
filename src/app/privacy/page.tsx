@@ -4,7 +4,8 @@ import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
 import { motion } from "framer-motion";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
-import { Shield, Sparkles } from "lucide-react";
+import { Shield } from "lucide-react";
+import { tList } from '@/lib/landing-i18n-helpers';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -17,6 +18,9 @@ const fadeUp = {
 
 export default function PrivacyPage() {
   const { t } = useLandingLocale();
+
+  const section1Items = tList(t, 'privacyPage.sections.1.items', 4);
+
   return (
     <main className="relative">
       <Navbar />
@@ -33,7 +37,7 @@ export default function PrivacyPage() {
           >
             <Shield className="w-4 h-4 text-accent-emerald" />
             <span className="text-xs font-semibold tracking-wide text-white/80 uppercase">
-              Legal
+              {t('privacyPage.badge')}
             </span>
           </motion.div>
           <motion.h1
@@ -43,7 +47,7 @@ export default function PrivacyPage() {
             custom={1}
             className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.1] mb-6"
           >
-            <span className="text-white">Privacy Policy</span>
+            <span className="text-white">{t('privacyPage.title')}</span>
           </motion.h1>
           <motion.p
             variants={fadeUp}
@@ -52,7 +56,7 @@ export default function PrivacyPage() {
             custom={2}
             className="text-base sm:text-lg text-white/50"
           >
-            Last updated: May 27, 2026
+            {t('privacyPage.updated')}
           </motion.p>
         </div>
       </section>
@@ -67,59 +71,46 @@ export default function PrivacyPage() {
             className="glass-card rounded-2xl p-6 sm:p-8 space-y-8"
           >
             <div>
-              <h2 className="text-lg font-bold text-white mb-3">1. Information We Collect</h2>
+              <h2 className="text-lg font-bold text-white mb-3">{t('privacyPage.sections.0.title')}</h2>
               <p className="text-sm text-white/50 leading-relaxed">
-                When you purchase a DevLumiq Suite license or contact us, we collect your email address,
-                name, and billing information. For demo accounts, we store email and a hashed password.
-                We do not collect or store candidate or employee data from your deployed instances —
-                that data lives entirely in your own PostgreSQL database.
+                {t('privacyPage.sections.0.body')}
               </p>
             </div>
 
             <div>
-              <h2 className="text-lg font-bold text-white mb-3">2. How We Use Your Information</h2>
+              <h2 className="text-lg font-bold text-white mb-3">{t('privacyPage.sections.1.title')}</h2>
               <ul className="space-y-2 text-sm text-white/50 leading-relaxed list-disc pl-5">
-                <li>To deliver license files and setup instructions after purchase</li>
-                <li>To send security updates and new version notifications</li>
-                <li>To respond to support requests via email</li>
-                <li>To process payments through our marketplace partners (Stripe, Paddle, etc.)</li>
+                {section1Items.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
               </ul>
             </div>
 
             <div>
-              <h2 className="text-lg font-bold text-white mb-3">3. Data Storage & Security</h2>
+              <h2 className="text-lg font-bold text-white mb-3">{t('privacyPage.sections.2.title')}</h2>
               <p className="text-sm text-white/50 leading-relaxed">
-                License purchase data is stored in encrypted form with our payment provider.
-                We do not maintain a separate customer database. Demo environment data ( Neon PostgreSQL )
-                is wiped periodically and should never be used for production or sensitive information.
+                {t('privacyPage.sections.2.body')}
               </p>
             </div>
 
             <div>
-              <h2 className="text-lg font-bold text-white mb-3">4. Cookies & Tracking</h2>
+              <h2 className="text-lg font-bold text-white mb-3">{t('privacyPage.sections.3.title')}</h2>
               <p className="text-sm text-white/50 leading-relaxed">
-                The marketing website uses no third-party tracking cookies. We use minimal
-                first-party session cookies only for demo authentication. No analytics scripts
-                from Google, Facebook, or similar services are embedded.
+                {t('privacyPage.sections.3.body')}
               </p>
             </div>
 
             <div>
-              <h2 className="text-lg font-bold text-white mb-3">5. Your Rights</h2>
+              <h2 className="text-lg font-bold text-white mb-3">{t('privacyPage.sections.4.title')}</h2>
               <p className="text-sm text-white/50 leading-relaxed">
-                You may request deletion of your contact information at any time by emailing
-                devanshusaini72@gmail.com. We will process the request within 30 days.
+                {t('privacyPage.sections.4.body')}
               </p>
             </div>
 
             <div>
-              <h2 className="text-lg font-bold text-white mb-3">6. Contact</h2>
+              <h2 className="text-lg font-bold text-white mb-3">{t('privacyPage.sections.5.title')}</h2>
               <p className="text-sm text-white/50 leading-relaxed">
-                For privacy-related questions, email us at{" "}
-                <a href="mailto:devanshusaini72@gmail.com" className="text-brand-300 hover:text-brand-200 transition-colors">
-                  devanshusaini72@gmail.com
-                </a>{" "}
-                or use the contact form.
+                {t('privacyPage.sections.5.body')}
               </p>
             </div>
           </motion.div>

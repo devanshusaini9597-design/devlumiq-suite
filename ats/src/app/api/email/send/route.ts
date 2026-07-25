@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { sendEmail } from '@/lib/email';
+import { enqueueEmail } from '@/lib/enqueue-email';
 import { withPermission } from '@/lib/with-permission';
 
 export const POST = withPermission('USE_EMAIL_TEMPLATES', async (req: NextRequest, _ctx, session) => {
@@ -56,11 +56,12 @@ export const POST = withPermission('USE_EMAIL_TEMPLATES', async (req: NextReques
     // Attempt real send if SMTP is configured; degrade gracefully in dev
     let emailSent = false;
     if (recipientEmail && process.env.SMTP_HOST && process.env.SMTP_USER) {
-      emailSent = await sendEmail({
+      emailSent = await enqueueEmail({
         to: recipientEmail,
         subject: finalSubject,
         html: `<div style="font-family:sans-serif;line-height:1.6">${finalBody.replace(/\n/g, '<br>')}</div>`,
         text: finalBody,
+        organizationId: session.organizationId,
       });
     }
 

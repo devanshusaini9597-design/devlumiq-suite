@@ -1,17 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { stageToDisplay } from '@/lib/api-helpers';
-import { withAuth, withPermission } from '@/lib/with-permission';
+import { withOrg, withOrgPermission } from '@/lib/with-permission';
+import { assertCandidateInOrg } from '@/lib/tenant-guards';
+import { dispatchOrgWebhooks } from '@/lib/dispatch-webhooks';
+import {
+  applyBlindScreening,
+  isOrgBlindScreeningEnabled,
+  shouldBlindScreen,
+} from '@/lib/blind-screening';
 
-export const GET = withAuth(async (
+export const GET = withOrg(async (
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
   session
 ) => {
   try {
     const { id } = await params;
-    const candidate = await prisma.candidate.findUnique({
-      where: { id },
+    const check = await assertCandidateInOrg(id, session.organizationId);
+    if (!check.ok) return check.response;
+
+    const candidate = await prisma.candidate.findFirst({
+      where: { id, organizationId: session.organizationId!, deletedAt: null },
       include: {
         applications: { include: { job: true } },
       },
@@ -21,15 +31,11 @@ export const GET = withAuth(async (
       return NextResponse.json({ error: 'Candidate not found' }, { status: 404 });
     }
 
-    if (session.organizationId && candidate.organizationId && candidate.organizationId !== session.organizationId) {
-      return NextResponse.json({ error: 'Candidate not found' }, { status: 404 });
-    }
-
     const app = candidate.applications[0];
     const position = app?.job?.title ?? '';
     const status = app ? stageToDisplay(app.stage) : 'Applied';
 
-    return NextResponse.json({
+    let payload = {
       id: candidate.id,
       name: candidate.name,
       email: candidate.email,
@@ -59,26 +65,37 @@ export const GET = withAuth(async (
         stage: stageToDisplay(a.stage),
         createdAt: a.createdAt.toISOString(),
       })),
-    });
+      blindScreening: false,
+    };
+
+    if (
+      shouldBlindScreen(
+        session.role,
+        await isOrgBlindScreeningEnabled(session.organizationId),
+      )
+    ) {
+      payload = {
+        ...applyBlindScreening(payload, true),
+        blindScreening: true,
+      };
+    }
+
+    return NextResponse.json(payload);
   } catch (e) {
     console.error('GET /api/candidates/[id]', e);
     return NextResponse.json({ error: 'Failed to load candidate' }, { status: 500 });
   }
 });
 
-export const PATCH = withPermission('EDIT_CANDIDATE', async (
+export const PATCH = withOrgPermission('EDIT_CANDIDATE', async (
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
   session
 ) => {
   try {
     const { id } = await params;
-
-    const existing = await prisma.candidate.findUnique({ where: { id }, select: { organizationId: true } });
-    if (!existing) return NextResponse.json({ error: 'Candidate not found' }, { status: 404 });
-    if (session.organizationId && existing.organizationId && existing.organizationId !== session.organizationId) {
-      return NextResponse.json({ error: 'Candidate not found' }, { status: 404 });
-    }
+    const check = await assertCandidateInOrg(id, session.organizationId);
+    if (!check.ok) return check.response;
 
     const body = await request.json();
     const { name, email, phone, source } = body as {
@@ -105,6 +122,13 @@ export const PATCH = withPermission('EDIT_CANDIDATE', async (
     const position = app?.job?.title ?? '';
     const status = app ? stageToDisplay(app.stage) : 'Applied';
 
+    void dispatchOrgWebhooks(session.organizationId!, 'candidate.updated', {
+      id: candidate.id,
+      name: candidate.name,
+      email: candidate.email,
+      status,
+    });
+
     return NextResponse.json({
       id: candidate.id,
       name: candidate.name,
@@ -121,23 +145,29 @@ export const PATCH = withPermission('EDIT_CANDIDATE', async (
   }
 });
 
-export const DELETE = withPermission('DELETE_CANDIDATE', async (
+export const DELETE = withOrgPermission('DELETE_CANDIDATE', async (
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
   session
 ) => {
   try {
     const { id } = await params;
+    const check = await assertCandidateInOrg(id, session.organizationId);
+    if (!check.ok) return check.response;
 
-    const existing = await prisma.candidate.findUnique({ where: { id }, select: { organizationId: true } });
-    if (!existing) return NextResponse.json({ error: 'Candidate not found' }, { status: 404 });
-    if (session.organizationId && existing.organizationId && existing.organizationId !== session.organizationId) {
-      return NextResponse.json({ error: 'Candidate not found' }, { status: 404 });
-    }
-
-    await prisma.application.deleteMany({ where: { candidateId: id } });
-    await prisma.candidate.delete({ where: { id } });
-    return NextResponse.json({ ok: true });
+    await prisma.candidate.updateMany({
+      where: { id, organizationId: session.organizationId! },
+      data: { deletedAt: new Date() },
+    });
+    await prisma.userActivityLog.create({
+      data: {
+        userId: session.id,
+        action: 'candidate_soft_deleted',
+        entityType: 'candidate',
+        entityId: id,
+      },
+    }).catch(() => {});
+    return NextResponse.json({ ok: true, softDeleted: true });
   } catch (e) {
     console.error('DELETE /api/candidates/[id]', e);
     return NextResponse.json({ error: 'Failed to delete candidate' }, { status: 500 });

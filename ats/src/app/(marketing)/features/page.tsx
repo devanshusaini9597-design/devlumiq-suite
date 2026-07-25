@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -15,6 +15,9 @@ import {
 import Logo from '@/components/Logo';
 import CTASection from '@/components/sections/CTASection';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import { clientBundleRegisterUrl } from '@/lib/platform-urls';
+
+const REGISTER_URL = clientBundleRegisterUrl();
 
 /* ─── Data ──────────────────────────────────────────────────────────── */
 
@@ -277,7 +280,7 @@ export default function FeaturesPage() {
               <Sparkles className="w-3.5 h-3.5" /> Deep dives
             </div>
             <h2 className="text-3xl sm:text-4xl font-black text-stone-900 tracking-tight">Built for how you actually hire</h2>
-            <p className="text-stone-500 text-base mt-3 max-w-xl mx-auto">Three areas where DevLumiq ATS goes further than the rest.</p>
+            <p className="text-stone-500 text-base mt-3 max-w-xl mx-auto">Three areas where DevLumiq Suite goes further than the rest.</p>
           </motion.div>
 
           <div className="space-y-24 sm:space-y-32">
@@ -312,7 +315,7 @@ export default function FeaturesPage() {
                         </li>
                       ))}
                     </ul>
-                    <Link href="/signup" className="inline-flex items-center gap-2 text-sm font-black text-brand-600 hover:text-brand-700 group">
+                    <Link href={REGISTER_URL} className="inline-flex items-center gap-2 text-sm font-black text-brand-600 hover:text-brand-700 group">
                       Get Started
                       <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                     </Link>
@@ -363,7 +366,7 @@ export default function FeaturesPage() {
           </motion.div>
 
           <motion.div initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} className="text-center mt-10">
-            <Link href="/login">
+            <Link href={REGISTER_URL}>
               <motion.button whileHover={{ scale: 1.03, boxShadow: '0 8px 32px rgba(13,148,136,0.35)' }} whileTap={{ scale: 0.97 }}
                 className="inline-flex items-center gap-2.5 min-h-[52px] px-9 py-4 rounded-2xl font-black text-white bg-gradient-to-r from-brand-600 to-teal-600 shadow-lg shadow-brand-500/30 text-[15px]"
               >

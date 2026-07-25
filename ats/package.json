@@ -1,6 +1,6 @@
 {
-  "name": "workflow-ats",
-  "version": "2.0.1",
+  "name": "devlumiq-ats",
+  "version": "2.1.0",
   "private": true,
   "prisma": {
     "seed": "node prisma/seed.js",
@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "node scripts/detect-db-provider.js && prisma generate && next build",
+    "build": "node scripts/detect-db-provider.js && prisma generate && node scripts/migrate-if-vercel.js && next build",
     "postinstall": "node scripts/detect-db-provider.js && prisma generate",
     "start": "next start",
     "setup": "node setup.js",
@@ -16,8 +16,15 @@
     "upgrade:v1": "node scripts/upgrade-v1-to-v2.js",
     "migrate": "prisma migrate deploy",
     "generate": "prisma generate",
+    "schema:sync-variants": "node scripts/sync-schema-variants.js",
     "db:reset": "prisma migrate reset --force && node prisma/seed.js",
-    "db:setup": "prisma generate && prisma db push && prisma migrate deploy && node prisma/seed.js"
+    "db:setup": "prisma generate && prisma db push && prisma migrate deploy && node prisma/seed.js",
+    "prod:setup": "node scripts/prod-setup.js",
+    "ensure:demo": "node scripts/ensure-demo-users.js",
+    "test:demo": "node scripts/smoke-demo-test.js",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -29,6 +36,7 @@
     "@fullcalendar/interaction": "^6.1.20",
     "@fullcalendar/react": "^6.1.20",
     "@fullcalendar/timegrid": "^6.1.20",
+    "@node-saml/node-saml": "^5.1.0",
     "@prisma/client": "^6.1.0",
     "@tanstack/react-table": "^8.21.3",
     "@tiptap/pm": "^3.20.1",
@@ -38,38 +46,46 @@
     "chart.js": "^4.4.6",
     "date-fns": "^4.4.0",
     "dotenv": "^16.4.5",
+    "exceljs": "^4.4.0",
     "framer-motion": "^11.11.17",
-    "isomorphic-dompurify": "^2.16.0",
+    "isomorphic-dompurify": "^3.19.0",
     "jsonwebtoken": "^9.0.3",
-    "jspdf": "^4.2.0",
+    "jspdf": "4.2.1",
     "jspdf-autotable": "^5.0.7",
     "lucide-react": "^0.562.0",
     "mammoth": "^1.12.0",
-    "next": "15.1.11",
-    "nodemailer": "^8.0.5",
+    "next": "^15.5.21",
+    "nodemailer": "^9.0.3",
     "pdf-parse": "^2.4.5",
     "prisma": "^6.1.0",
     "react": "^19.0.0",
     "react-chartjs-2": "^5.2.0",
     "react-dom": "^19.0.0",
-    "xlsx": "^0.18.5",
+    "web-push": "^3.6.7",
     "zustand": "^5.0.11"
   },
   "devDependencies": {
+    "@playwright/test": "^1.58.2",
     "@testing-library/jest-dom": "^6.4.2",
     "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.10.1",
-    "@types/nodemailer": "^8.0.0",
+    "@types/nodemailer": "^7.0.4",
     "@types/react": "^19.0.1",
     "@types/react-dom": "^19.0.1",
     "@vitejs/plugin-react": "^4.2.1",
     "jsdom": "^24.0.0",
     "node-mocks-http": "^1.14.1",
     "playwright": "^1.58.2",
-    "postcss": "^8.4.49",
+    "postcss": "^8.5.22",
     "tailwindcss": "^3.4.16",
     "typescript": "^5.7.2",
-    "vitest": "^1.5.0"
+    "vitest": "^3.2.7"
+  },
+  "overrides": {
+    "form-data": ">=4.0.6",
+    "postcss": "$postcss",
+    "sharp": ">=0.35.0",
+    "ws": ">=8.18.3"
   }
 }

@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from "lucide-react";
+import { tList } from '@/lib/landing-i18n-helpers';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -22,6 +23,8 @@ const fadeUp = {
     transition: { duration: 0.6, delay: i * 0.1, ease: [0.25, 0.46, 0.45, 0.94] },
   }),
 };
+
+const SUBJECT_VALUES = ['licensing', 'technical', 'customization', 'enterprise', 'other'];
 
 export default function ContactPage() {
   const { t } = useLandingLocale();
@@ -34,15 +37,17 @@ export default function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
 
+  const sidebarQuestions = tList(t, 'contactPage.sidebarQuestions', 4);
+  const subjects = tList(t, 'contactPage.subjects', 5);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name || !form.email || !form.message) {
-      setError("Please fill in all required fields.");
+      setError(t('contactPage.form.error'));
       return;
     }
     setError("");
     setSubmitted(true);
-    // In production, wire this to an API route or email service
   };
 
   return (
@@ -64,7 +69,7 @@ export default function ContactPage() {
           >
             <Sparkles className="w-4 h-4 text-accent-cyan" />
             <span className="text-xs font-semibold tracking-wide text-white/80 uppercase">
-              Get in Touch
+              {t('contactPage.badge')}
             </span>
           </motion.div>
 
@@ -75,9 +80,9 @@ export default function ContactPage() {
             custom={1}
             className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight leading-[1.1] mb-6"
           >
-            <span className="text-white">We&apos;re Here to</span>
+            <span className="text-white">{t('contactPage.title')}</span>
             <br />
-            <span className="gradient-text">Help You Ship.</span>
+            <span className="gradient-text">{t('contactPage.titleHighlight')}</span>
           </motion.h1>
 
           <motion.p
@@ -87,8 +92,7 @@ export default function ContactPage() {
             custom={2}
             className="max-w-xl mx-auto text-base sm:text-lg text-white/50 leading-relaxed"
           >
-            Questions about licensing, customization, deployment, or enterprise
-            needs? Reach out and a real human will respond.
+            {t('contactPage.sub')}
           </motion.p>
         </div>
       </section>
@@ -108,55 +112,34 @@ export default function ContactPage() {
             >
               <div>
                 <h2 className="text-2xl font-bold text-white mb-4">
-                  Contact Information
+                  {t('contactPage.infoTitle')}
                 </h2>
                 <p className="text-sm text-white/40 leading-relaxed">
-                  We aim to respond as quickly as possible. For
-                  technical questions, include your stack and deployment target.
+                  {t('contactPage.infoSub')}
                 </p>
               </div>
 
               <div className="space-y-4">
-                {[
-                  {
-                    icon: Mail,
-                    title: "Email",
-                    desc: "devanshusaini72@gmail.com",
-                    note: "General inquiries & licensing",
-                  },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <div
-                      key={item.title}
-                      className="glass-card rounded-xl p-5 flex items-start gap-4"
-                    >
-                      <div className="w-9 h-9 rounded-lg bg-brand-500/15 flex items-center justify-center flex-shrink-0">
-                        <Icon className="w-4 h-4 text-brand-300" />
-                      </div>
-                      <div>
-                        <h3 className="text-sm font-semibold text-white/80 mb-0.5">
-                          {item.title}
-                        </h3>
-                        <p className="text-sm text-brand-300">{item.desc}</p>
-                        <p className="text-xs text-white/55 mt-1">{item.note}</p>
-                      </div>
-                    </div>
-                  );
-                })}
+                <div className="glass-card rounded-xl p-5 flex items-start gap-4">
+                  <div className="w-9 h-9 rounded-lg bg-brand-500/15 flex items-center justify-center flex-shrink-0">
+                    <Mail className="w-4 h-4 text-brand-300" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-semibold text-white/80 mb-0.5">
+                      {t('contactPage.email.title')}
+                    </h3>
+                    <p className="text-sm text-brand-300">{t('contactPage.email.address')}</p>
+                    <p className="text-xs text-white/55 mt-1">{t('contactPage.email.note')}</p>
+                  </div>
+                </div>
               </div>
 
               <div className="glass rounded-xl p-5">
                 <h3 className="text-sm font-semibold text-white/70 mb-3">
-                  Common Questions
+                  {t('contactPage.commonQuestions')}
                 </h3>
                 <ul className="space-y-2.5">
-                  {[
-                    "Difference between Regular and Extended license?",
-                    "How do I upgrade from v1 to v2?",
-                    "Can I remove the DevLumiq Suite branding?",
-                    "Do you offer installation support?",
-                  ].map((q) => (
+                  {sidebarQuestions.map((q) => (
                     <li
                       key={q}
                       className="flex items-start gap-2 text-xs text-white/45"
@@ -185,10 +168,10 @@ export default function ContactPage() {
                       <CheckCircle2 className="w-7 h-7 text-accent-emerald" />
                     </div>
                     <h3 className="text-xl font-bold text-white mb-2">
-                      Message Sent
+                      {t('contactPage.form.successTitle')}
                     </h3>
                     <p className="text-sm text-white/40 max-w-sm mx-auto">
-                      Thanks for reaching out. We will get back to you as soon as possible.
+                      {t('contactPage.form.successSub')}
                     </p>
                   </div>
                 ) : (
@@ -196,7 +179,7 @@ export default function ContactPage() {
                     <div className="grid sm:grid-cols-2 gap-5">
                       <div>
                         <label className="block text-xs font-semibold text-white/60 mb-2">
-                          Name <span className="text-accent-rose">*</span>
+                          {t('contactPage.form.name')} <span className="text-accent-rose">*</span>
                         </label>
                         <input
                           type="text"
@@ -205,12 +188,12 @@ export default function ContactPage() {
                             setForm({ ...form, name: e.target.value })
                           }
                           className="w-full h-11 rounded-xl bg-white/5 border border-white/10 px-4 text-sm text-white placeholder:text-white/50 focus:outline-none focus:border-brand-500/50 focus:ring-1 focus:ring-brand-500/30 transition-all"
-                          placeholder="Your name"
+                          placeholder={t('contactPage.form.namePlaceholder')}
                         />
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-white/60 mb-2">
-                          Email <span className="text-accent-rose">*</span>
+                          {t('contactPage.form.email')} <span className="text-accent-rose">*</span>
                         </label>
                         <input
                           type="email"
@@ -219,14 +202,14 @@ export default function ContactPage() {
                             setForm({ ...form, email: e.target.value })
                           }
                           className="w-full h-11 rounded-xl bg-white/5 border border-white/10 px-4 text-sm text-white placeholder:text-white/50 focus:outline-none focus:border-brand-500/50 focus:ring-1 focus:ring-brand-500/30 transition-all"
-                          placeholder="you@company.com"
+                          placeholder={t('contactPage.form.emailPlaceholder')}
                         />
                       </div>
                     </div>
 
                     <div>
                       <label className="block text-xs font-semibold text-white/60 mb-2">
-                        Subject
+                        {t('contactPage.form.subject')}
                       </label>
                       <select
                         value={form.subject}
@@ -236,29 +219,19 @@ export default function ContactPage() {
                         className="w-full h-11 rounded-xl bg-white/5 border border-white/10 px-4 text-sm text-white focus:outline-none focus:border-brand-500/50 focus:ring-1 focus:ring-brand-500/30 transition-all appearance-none"
                       >
                         <option value="" className="bg-surface-50">
-                          Select a topic
+                          {t('contactPage.form.subjectPlaceholder')}
                         </option>
-                        <option value="licensing" className="bg-surface-50">
-                          Licensing Question
-                        </option>
-                        <option value="technical" className="bg-surface-50">
-                          Technical Support
-                        </option>
-                        <option value="customization" className="bg-surface-50">
-                          Customization / Agency Work
-                        </option>
-                        <option value="enterprise" className="bg-surface-50">
-                          Enterprise / Bulk License
-                        </option>
-                        <option value="other" className="bg-surface-50">
-                          Something Else
-                        </option>
+                        {subjects.map((label, i) => (
+                          <option key={SUBJECT_VALUES[i]} value={SUBJECT_VALUES[i]} className="bg-surface-50">
+                            {label}
+                          </option>
+                        ))}
                       </select>
                     </div>
 
                     <div>
                       <label className="block text-xs font-semibold text-white/60 mb-2">
-                        Message <span className="text-accent-rose">*</span>
+                        {t('contactPage.form.message')} <span className="text-accent-rose">*</span>
                       </label>
                       <textarea
                         value={form.message}
@@ -267,7 +240,7 @@ export default function ContactPage() {
                         }
                         rows={5}
                         className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder:text-white/50 focus:outline-none focus:border-brand-500/50 focus:ring-1 focus:ring-brand-500/30 transition-all resize-none"
-                        placeholder="Tell us about your project, timeline, and requirements..."
+                        placeholder={t('contactPage.form.messagePlaceholder')}
                       />
                     </div>
 
@@ -283,12 +256,11 @@ export default function ContactPage() {
                       className="btn-primary w-full justify-center"
                     >
                       <Send className="w-4 h-4" />
-                      Send Message
+                      {t('contactPage.form.send')}
                     </button>
 
                     <p className="text-[11px] text-white/50 text-center">
-                      This is a demo form. In production, wire it to your
-                      backend or a form service like Formspree / Resend.
+                      {t('contactPage.form.demoNote')}
                     </p>
                   </form>
                 )}

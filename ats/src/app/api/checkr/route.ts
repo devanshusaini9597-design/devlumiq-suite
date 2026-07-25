@@ -1,45 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { withAuth, withPermission } from '@/lib/with-permission';
+import { withOrg, withOrgPermission } from '@/lib/with-permission';
+import { assertCandidateInOrg } from '@/lib/tenant-guards';
+import type { SessionUser } from '@/lib/auth';
+import { checkrApiJson } from '@/lib/checkr-client';
+import { resolveCheckrApiKey } from '@/lib/org-credentials';
 
-// Checkr API Configuration
-const CHECKR_API_URL = process.env.CHECKR_API_URL || 'https://api.checkr.com/v1';
-const CHECKR_API_KEY = process.env.CHECKR_API_KEY || '';
-
-// Helper function for Checkr API calls
-async function checkrApi(endpoint: string, options: RequestInit = {}) {
-  const url = `${CHECKR_API_URL}${endpoint}`;
-  
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      'Authorization': `Token ${CHECKR_API_KEY}`,
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  });
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.message || `Checkr API error: ${response.status}`);
-  }
-
-  return response.json();
-}
-
-// POST /api/checkr - Create a background check
-export const POST = withPermission('VIEW_BACKGROUND_CHECKS', async (request: NextRequest) => {
+export const POST = withOrgPermission('VIEW_BACKGROUND_CHECKS', async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
-    if (!CHECKR_API_KEY) {
+    const apiKey = await resolveCheckrApiKey(session.organizationId);
+    if (!apiKey) {
       return NextResponse.json(
-        { error: 'Checkr API not configured. Missing CHECKR_API_KEY.' },
-        { status: 500 }
+        {
+          error:
+            'Checkr is not configured. Paste your Checkr API key under Settings → Integrations or Settings → API Keys (BYOK).',
+        },
+        { status: 503 },
       );
     }
 
     const body = await request.json();
-    const { 
-      candidateId, 
+    const {
+      candidateId,
       candidateEmail,
       candidatePhone,
       candidateName,
@@ -48,31 +30,34 @@ export const POST = withPermission('VIEW_BACKGROUND_CHECKS', async (request: Nex
       workflowId,
     } = body;
 
-    // Create Checkr candidate first
+    const candidateCheck = await assertCandidateInOrg(candidateId, session.organizationId);
+    if (!candidateCheck.ok) return candidateCheck.response;
+
     const nameParts = candidateName?.split(' ') || ['', ''];
-    const candidateData = await checkrApi('/candidates', {
+    const candidateData = await checkrApiJson<{ id: string }>(session.organizationId, '/candidates', {
       method: 'POST',
       body: JSON.stringify({
         first_name: nameParts[0],
         last_name: nameParts.slice(1).join(' ') || 'Unknown',
         email: candidateEmail,
         phone: candidatePhone,
-        // Add any additional metadata
         metadata: {
           ats_candidate_id: candidateId,
         },
       }),
     });
 
-    // Create background check (invitation)
-    const invitationData = await checkrApi('/invitations', {
+    const invitationData = await checkrApiJson<{
+      id: string;
+      invitation_url?: string;
+      expires_at?: string;
+    }>(session.organizationId, '/invitations', {
       method: 'POST',
       body: JSON.stringify({
         candidate_id: candidateData.id,
         package: packageType,
         ...(customPackages && { package_ids: customPackages }),
         ...(workflowId && { workflow_id: workflowId }),
-        // Options for candidate experience
         email: candidateEmail,
         custom_message: {
           subject: 'Background Check Required',
@@ -81,7 +66,6 @@ export const POST = withPermission('VIEW_BACKGROUND_CHECKS', async (request: Nex
       }),
     });
 
-    // Create record in database
     const bgCheck = await prisma.backgroundCheck.create({
       data: {
         candidateId,
@@ -92,7 +76,7 @@ export const POST = withPermission('VIEW_BACKGROUND_CHECKS', async (request: Nex
         packageType,
         invitationUrl: invitationData.invitation_url,
         expiresAt: invitationData.expires_at ? new Date(invitationData.expires_at) : null,
-        checkTypes: ['criminal', 'employment', 'education', 'mvr'], // Based on package
+        checkTypes: ['criminal', 'employment', 'education', 'mvr'],
       },
     });
 
@@ -108,25 +92,29 @@ export const POST = withPermission('VIEW_BACKGROUND_CHECKS', async (request: Nex
     console.error('Error creating Checkr background check:', error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Failed to create background check' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 });
 
-
-// GET /api/checkr - List background checks
-export const GET = withAuth(async (request: NextRequest, _ctx, session) => {
+export const GET = withOrg(async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
+    const orgId = session.organizationId!;
     const { searchParams } = new URL(request.url);
     const candidateId = searchParams.get('candidateId');
     const status = searchParams.get('status');
 
+    if (candidateId) {
+      const candidateCheck = await assertCandidateInOrg(candidateId, orgId);
+      if (!candidateCheck.ok) return candidateCheck.response;
+    }
+
     const checks = await prisma.backgroundCheck.findMany({
       where: {
+        candidate: { organizationId: orgId },
         ...(candidateId && { candidateId }),
         ...(status && { status }),
         provider: 'CHECKR',
-        ...(session.organizationId ? { candidate: { organizationId: session.organizationId } } : {}),
       },
       include: {
         candidate: {
@@ -140,26 +128,30 @@ export const GET = withAuth(async (request: NextRequest, _ctx, session) => {
       orderBy: { createdAt: 'desc' },
     });
 
-
-    // If real-time sync is needed, fetch from Checkr API
-    if (CHECKR_API_KEY) {
+    const apiKey = await resolveCheckrApiKey(orgId);
+    if (apiKey) {
       const syncedChecks = await Promise.all(
         checks.map(async (check) => {
           if (check.providerInvitationId && !['complete', 'clear', 'dispute'].includes(check.status)) {
             try {
-              const checkrData = await checkrApi(`/invitations/${check.providerInvitationId}`);
-              
-              // Update if status changed
+              const checkrData = await checkrApiJson<{
+                status: string;
+                completed_at?: string;
+              }>(orgId, `/invitations/${check.providerInvitationId}`);
+
               if (checkrData.status !== check.status) {
-                await prisma.backgroundCheck.update({
-                  where: { id: check.id },
+                await prisma.backgroundCheck.updateMany({
+                  where: {
+                    id: check.id,
+                    candidate: { organizationId: orgId },
+                  },
                   data: {
                     status: mapCheckrStatus(checkrData.status),
                     completedAt: checkrData.completed_at ? new Date(checkrData.completed_at) : null,
                   },
                 });
               }
-              
+
               return {
                 ...check,
                 status: mapCheckrStatus(checkrData.status),
@@ -171,9 +163,9 @@ export const GET = withAuth(async (request: NextRequest, _ctx, session) => {
             }
           }
           return check;
-        })
+        }),
       );
-      
+
       return NextResponse.json({
         success: true,
         checks: syncedChecks,
@@ -190,12 +182,12 @@ export const GET = withAuth(async (request: NextRequest, _ctx, session) => {
   }
 });
 
-// PATCH /api/checkr - Update background check status
-export const PATCH = withPermission('RUN_BACKGROUND_CHECKS', async (request: NextRequest) => {
+export const PATCH = withOrgPermission('RUN_BACKGROUND_CHECKS', async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
+    const orgId = session.organizationId!;
     const { checkId, status, reportUrl, notes } = await request.json();
 
-    const updateData: any = {
+    const updateData: Record<string, unknown> = {
       status,
       updatedAt: new Date(),
     };
@@ -206,9 +198,20 @@ export const PATCH = withPermission('RUN_BACKGROUND_CHECKS', async (request: Nex
       updateData.completedAt = new Date();
     }
 
-    const updatedCheck = await prisma.backgroundCheck.update({
-      where: { id: checkId },
+    const result = await prisma.backgroundCheck.updateMany({
+      where: {
+        id: checkId,
+        candidate: { organizationId: orgId },
+      },
       data: updateData,
+    });
+
+    if (result.count === 0) {
+      return NextResponse.json({ error: 'Background check not found' }, { status: 404 });
+    }
+
+    const updatedCheck = await prisma.backgroundCheck.findFirst({
+      where: { id: checkId, candidate: { organizationId: orgId } },
     });
 
     return NextResponse.json({
@@ -220,23 +223,22 @@ export const PATCH = withPermission('RUN_BACKGROUND_CHECKS', async (request: Nex
     console.error('Error updating background check:', error);
     return NextResponse.json(
       { error: 'Failed to update background check' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 });
 
-// Helper: Map Checkr status to our status
 function mapCheckrStatus(checkrStatus: string): string {
   const statusMap: Record<string, string> = {
-    'pending': 'pending',
-    'in_progress': 'in_progress',
-    'complete': 'complete',
-    'clear': 'clear',
-    'consider': 'consider',
-    'dispute': 'dispute',
-    'expired': 'expired',
-    'suspended': 'suspended',
+    pending: 'pending',
+    in_progress: 'in_progress',
+    complete: 'complete',
+    clear: 'clear',
+    consider: 'consider',
+    dispute: 'dispute',
+    expired: 'expired',
+    suspended: 'suspended',
   };
-  
+
   return statusMap[checkrStatus] || checkrStatus;
 }

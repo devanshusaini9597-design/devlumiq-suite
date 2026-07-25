@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server';
 import { withAuth } from '@/lib/with-permission';
-import { isAIEnabled } from '@/lib/ai';
+import { isAIEnabledForOrg } from '@/lib/ai';
 
-// GET /api/ai/status — Check if AI features are enabled
-// Returns the AI configuration status so the frontend can show appropriate UI
-export const GET = withAuth(async () => {
-  const enabled = isAIEnabled();
+// GET /api/ai/status — Check if AI features are enabled (org BYOK or host env)
+export const GET = withAuth(async (_req, _ctx, session) => {
+  const enabled = await isAIEnabledForOrg(session.organizationId);
   const model = process.env.OPENAI_MODEL || 'gpt-4o-mini';
 
   return NextResponse.json({
@@ -20,6 +19,6 @@ export const GET = withAuth(async () => {
     },
     message: enabled
       ? `AI features active using ${model}`
-      : 'AI features available with rule-based fallbacks. Add OPENAI_API_KEY to enable AI-powered features.',
+      : 'AI features available with rule-based fallbacks. Add an OpenAI key under Settings → API Keys (BYOK) or set OPENAI_API_KEY.',
   });
 });

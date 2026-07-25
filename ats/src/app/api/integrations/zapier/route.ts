@@ -1,22 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { withAuth, withPermission } from '@/lib/with-permission';
+import { withAuth, withOrgPermission } from '@/lib/with-permission';
+import type { SessionUser } from '@/lib/auth';
 
-// Zapier Integration API
-// POST /api/integrations/zapier/trigger - Trigger Zapier webhook
-export const POST = withPermission('MANAGE_INTEGRATIONS', async (request: NextRequest) => {
+export const POST = withOrgPermission('MANAGE_INTEGRATIONS', async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
-    const { 
-      event,
-      data,
-      zapId 
-    } = await request.json();
+    const { event, data, zapId } = await request.json();
 
-    // Get Zapier webhook URL from environment or database
-    const webhookUrl = process.env.ZAPIER_WEBHOOK_URL || 
-      'https://hooks.zapier.com/hooks/catch/your-webhook-id';
+    // Prefer org webhook subscription URL, then host env. Never use a placeholder.
+    let webhookUrl: string | null = process.env.ZAPIER_WEBHOOK_URL || null;
+    if (zapId) {
+      const owned = await prisma.webhook.findFirst({
+        where: { id: zapId, organizationId: session.organizationId! },
+        select: { url: true },
+      });
+      if (owned?.url) webhookUrl = owned.url;
+    }
+    if (!webhookUrl) {
+      const sub = await prisma.webhookSubscription.findFirst({
+        where: { organizationId: session.organizationId!, isActive: true },
+        select: { url: true },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (sub?.url) webhookUrl = sub.url;
+    }
 
-    // Prepare payload for Zapier
     const payload = {
       event,
       timestamp: new Date().toISOString(),
@@ -24,34 +32,48 @@ export const POST = withPermission('MANAGE_INTEGRATIONS', async (request: NextRe
         ...data,
         source: 'ats',
         environment: process.env.NODE_ENV,
+        organizationId: session.organizationId,
       },
     };
 
-    // Send to Zapier
+    if (!webhookUrl || webhookUrl.includes('your-webhook-id')) {
+      return NextResponse.json(
+        {
+          error:
+            'Zapier webhook URL not configured. Set an org webhook or ZAPIER_WEBHOOK_URL (no placeholder URLs).',
+        },
+        { status: 503 },
+      );
+    }
+
     try {
       const response = await fetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-
-      if (!response.ok) {
-        throw new Error(`Zapier responded with ${response.status}`);
-      }
+      if (!response.ok) throw new Error(`Zapier responded with ${response.status}`);
     } catch (zapierError) {
       console.error('Zapier webhook failed:', zapierError);
-      // Continue - we don't want to fail the user request if Zapier is down
+      return NextResponse.json({ error: 'Zapier webhook delivery failed' }, { status: 502 });
     }
 
-    // Log the trigger
-    await prisma.webhookEvent.create({
-      data: {
-        webhookId: zapId || 'zapier-default',
-        eventType: event,
-        payload: payload,
-        status: 'delivered',
-      },
-    });
+    if (zapId) {
+      const owned = await prisma.webhook.findFirst({
+        where: { id: zapId, organizationId: session.organizationId! },
+        select: { id: true },
+      });
+      if (owned) {
+        await prisma.webhookEvent.create({
+          data: {
+            webhookId: owned.id,
+            eventType: event,
+            payload,
+            status: 'delivered',
+          },
+        });
+      }
+    }
 
     return NextResponse.json({
       success: true,
@@ -63,7 +85,6 @@ export const POST = withPermission('MANAGE_INTEGRATIONS', async (request: NextRe
   }
 });
 
-// GET /api/integrations/zapier/events - Get available Zapier events
 export const GET = withAuth(async () => {
   const events = [
     {
@@ -71,12 +92,7 @@ export const GET = withAuth(async () => {
       name: 'New Candidate Added',
       description: 'Triggers when a new candidate is added to the system',
       samplePayload: {
-        candidate: {
-          id: 'cand_123',
-          name: 'John Doe',
-          email: 'john@example.com',
-          source: 'linkedin',
-        },
+        candidate: { id: 'cand_123', name: 'John Doe', email: 'john@example.com', source: 'linkedin' },
       },
     },
     {
@@ -152,18 +168,17 @@ export const GET = withAuth(async () => {
   return NextResponse.json(events);
 });
 
-// POST /api/integrations/zapier/subscribe - Subscribe to Zapier triggers
-export const PATCH = withPermission('MANAGE_INTEGRATIONS', async (request: NextRequest) => {
+export const PATCH = withOrgPermission('MANAGE_INTEGRATIONS', async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
     const { targetUrl, event, authentication } = await request.json();
 
-    // Store subscription
     const subscription = await prisma.webhookSubscription.create({
       data: {
         url: targetUrl,
         events: [event],
         secret: authentication?.secret,
         isActive: true,
+        organizationId: session.organizationId!,
       },
     });
 
@@ -178,15 +193,18 @@ export const PATCH = withPermission('MANAGE_INTEGRATIONS', async (request: NextR
   }
 });
 
-// DELETE /api/integrations/zapier/unsubscribe - Unsubscribe from triggers
-export const DELETE = withPermission('MANAGE_INTEGRATIONS', async (request: NextRequest) => {
+export const DELETE = withOrgPermission('MANAGE_INTEGRATIONS', async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
     const { subscriptionId } = await request.json();
 
-    await prisma.webhookSubscription.update({
-      where: { id: subscriptionId },
+    const result = await prisma.webhookSubscription.updateMany({
+      where: { id: subscriptionId, organizationId: session.organizationId! },
       data: { isActive: false },
     });
+
+    if (result.count === 0) {
+      return NextResponse.json({ error: 'Subscription not found' }, { status: 404 });
+    }
 
     return NextResponse.json({ success: true });
   } catch (error) {

@@ -6,9 +6,12 @@
 // Handles credential validation, session creation, and role-based redirects.
 // =============================================================================
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, Suspense, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { clientBundleRegisterUrl } from '@/lib/platform-urls';
+
+const REGISTER_URL = clientBundleRegisterUrl();
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight,
@@ -43,28 +46,95 @@ import { emitAudit, fetchCurrentEmployee } from "@/lib/hrms-api";
 
 const DEMO_PASSWORD = "Demo@1234";
 
-const TESTIMONIALS = [
+const DEMO_ROLE_UI: Record<
+  HrmsRole,
+  { icon: React.ElementType; tone: string; short: string }
+> = {
+  SUPER_ADMIN: { icon: Crown, tone: "from-amber-500 to-orange-600", short: "Super Admin" },
+  HR_ADMIN: { icon: Shield, tone: "from-brand-500 to-teal-600", short: "HR Admin" },
+  HR_MANAGER: { icon: Users, tone: "from-violet-500 to-fuchsia-600", short: "HR Manager" },
+  PAYROLL_ADMIN: { icon: Wallet, tone: "from-emerald-500 to-green-600", short: "Payroll" },
+  MANAGER: { icon: UserCheck, tone: "from-pink-500 to-rose-600", short: "Manager" },
+  EMPLOYEE: { icon: Award, tone: "from-stone-500 to-stone-700", short: "Employee" },
+  RECRUITER: { icon: Briefcase, tone: "from-sky-500 to-cyan-600", short: "Recruiter" },
+};
+
+type DemoUser = {
+  role: HrmsRole;
+  email: string;
+  name: string;
+  icon: React.ElementType;
+  tone: string;
+  short: string;
+};
+
+const FALLBACK_DEMO_USERS: DemoUser[] = [
   {
-    quote:
-      "Onboarding, payroll and leave — all in one place. Our HR team saved 12 hours a week.",
-    author: "Priya R.",
-    role: "Head of People · Fintech",
+    role: "SUPER_ADMIN",
+    email: "superadmin@demo.devlumiq.com",
+    name: "Alex Admin",
+    icon: Crown,
+    tone: "from-amber-500 to-orange-600",
+    short: "Super Admin",
   },
   {
-    quote:
-      "Employees love the self-service portal. Fewer tickets, happier teams, better insights.",
-    author: "Marcus K.",
-    role: "VP HR · SaaS",
+    role: "HR_ADMIN",
+    email: "hradmin@demo.devlumiq.com",
+    name: "Harper HR",
+    icon: Shield,
+    tone: "from-brand-500 to-teal-600",
+    short: "HR Admin",
   },
   {
-    quote:
-      "Role-based dashboards gave every manager clarity from day one. Zero training needed.",
-    author: "Ayesha T.",
-    role: "HR Operations Lead",
+    role: "HR_MANAGER",
+    email: "hrmanager@demo.devlumiq.com",
+    name: "Morgan Manager",
+    icon: Users,
+    tone: "from-violet-500 to-fuchsia-600",
+    short: "HR Manager",
+  },
+  {
+    role: "PAYROLL_ADMIN",
+    email: "payroll@demo.devlumiq.com",
+    name: "Priya Payroll",
+    icon: Wallet,
+    tone: "from-emerald-500 to-green-600",
+    short: "Payroll",
+  },
+  {
+    role: "MANAGER",
+    email: "manager@demo.devlumiq.com",
+    name: "Jordan Lead",
+    icon: UserCheck,
+    tone: "from-pink-500 to-rose-600",
+    short: "Manager",
+  },
+  {
+    role: "EMPLOYEE",
+    email: "employee@demo.devlumiq.com",
+    name: "Emma Employee",
+    icon: Award,
+    tone: "from-stone-500 to-stone-700",
+    short: "Employee",
+  },
+  {
+    role: "RECRUITER",
+    email: "recruiter@demo.devlumiq.com",
+    name: "Riley Recruiter",
+    icon: Briefcase,
+    tone: "from-sky-500 to-cyan-600",
+    short: "Recruiter",
   },
 ];
 
-const WORKFORCE_PREVIEW = [
+type WorkforcePreviewItem = {
+  stage: string;
+  count: number;
+  pct: number;
+  color: string;
+};
+
+const FALLBACK_WORKFORCE_PREVIEW: WorkforcePreviewItem[] = [
   {
     stage: "Active employees",
     count: 248,
@@ -91,77 +161,101 @@ const WORKFORCE_PREVIEW = [
   },
 ];
 
-type DemoUser = {
-  role: HrmsRole;
-  email: string;
-  name: string;
-  icon: React.ElementType;
-  tone: string;
-  short: string;
-};
+function buildWorkforcePreview(stats: {
+  totalEmployees: number;
+  presentToday: number;
+  onLeave: number;
+  openRoles: number;
+}): WorkforcePreviewItem[] {
+  const total = Math.max(stats.totalEmployees, 1);
+  return [
+    {
+      stage: "Active employees",
+      count: stats.totalEmployees,
+      pct: 100,
+      color: "from-brand-400 to-teal-400",
+    },
+    {
+      stage: "Present today",
+      count: stats.presentToday,
+      pct: Math.round((stats.presentToday / total) * 100),
+      color: "from-emerald-400 to-green-400",
+    },
+    {
+      stage: "On leave",
+      count: stats.onLeave,
+      pct: Math.round((stats.onLeave / total) * 100),
+      color: "from-amber-400 to-orange-400",
+    },
+    {
+      stage: "Open roles",
+      count: stats.openRoles,
+      pct: Math.min(100, Math.round((stats.openRoles / total) * 100) || 4),
+      color: "from-violet-400 to-fuchsia-400",
+    },
+  ];
+}
 
-const DEMO_USERS: DemoUser[] = [
+const HIGHLIGHTS = [
   {
-    role: "SUPER_ADMIN",
-    email: "superadmin@workflow.mk",
-    name: "Alex Admin",
-    icon: Crown,
-    tone: "from-amber-500 to-orange-600",
-    short: "Super Admin",
+    title: "Unified HR modules",
+    desc: "Onboarding, payroll, leave, and attendance — accessible from one role-based dashboard.",
   },
   {
-    role: "HR_ADMIN",
-    email: "hradmin@workflow.mk",
-    name: "Harper HR",
-    icon: Shield,
-    tone: "from-brand-500 to-teal-600",
-    short: "HR Admin",
+    title: "Self-service for employees",
+    desc: "Leave requests, payslips, and profile updates without routing every request through HR.",
   },
   {
-    role: "HR_MANAGER",
-    email: "hrmanager@workflow.mk",
-    name: "Morgan Manager",
-    icon: Users,
-    tone: "from-violet-500 to-fuchsia-600",
-    short: "HR Manager",
-  },
-  {
-    role: "PAYROLL_ADMIN",
-    email: "payroll@workflow.mk",
-    name: "Priya Payroll",
-    icon: Wallet,
-    tone: "from-emerald-500 to-green-600",
-    short: "Payroll",
-  },
-  {
-    role: "MANAGER",
-    email: "manager@workflow.mk",
-    name: "Jordan Lead",
-    icon: UserCheck,
-    tone: "from-pink-500 to-rose-600",
-    short: "Manager",
-  },
-  {
-    role: "EMPLOYEE",
-    email: "employee@workflow.mk",
-    name: "Emma Employee",
-    icon: Award,
-    tone: "from-stone-500 to-stone-700",
-    short: "Employee",
-  },
-  {
-    role: "RECRUITER",
-    email: "recruiter@workflow.mk",
-    name: "Riley Recruiter",
-    icon: Briefcase,
-    tone: "from-sky-500 to-cyan-600",
-    short: "Recruiter",
+    title: "Role-based dashboards",
+    desc: "Managers, HR admins, and employees each see the modules and data relevant to their role.",
   },
 ];
 
-export default function LoginPage() {
-  const router = useRouter();
+function mergeDemoUsersFromApi(
+  users: Array<{ role: string; email: string; name: string }>,
+): DemoUser[] {
+  return users.flatMap((u) => {
+    const role = u.role as HrmsRole;
+    const ui = DEMO_ROLE_UI[role];
+    if (!ui) return [];
+    return [
+      {
+        role,
+        email: u.email,
+        name: u.name,
+        icon: ui.icon,
+        tone: ui.tone,
+        short: ui.short,
+      },
+    ];
+  });
+}
+
+const DEMO_ROLE_ALIASES: Record<string, HrmsRole> = {
+  admin: "HR_ADMIN",
+  hr_admin: "HR_ADMIN",
+  HR_ADMIN: "HR_ADMIN",
+  recruiter: "RECRUITER",
+  RECRUITER: "RECRUITER",
+  hr_manager: "HR_MANAGER",
+  HR_MANAGER: "HR_MANAGER",
+  employee: "EMPLOYEE",
+  EMPLOYEE: "EMPLOYEE",
+  super_admin: "HR_ADMIN",
+  SUPER_ADMIN: "HR_ADMIN",
+};
+
+function getDemoTargetRoute(role: HrmsRole): string {
+  if (role === "SUPER_ADMIN") return "/hrms/dashboard";
+  return getRoleDefaultRoute(role);
+}
+
+function LoginForm() {
+  const searchParams = useSearchParams();
   const toast = useToast();
+  const demoParam = searchParams.get("demo");
+  const emailParam = searchParams.get("email");
+  const redirectPath = searchParams.get("redirect");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -174,6 +268,33 @@ export default function LoginPage() {
     password?: string;
   }>({});
   const [testimonialIdx, setTestimonialIdx] = useState(0);
+  const [demoUsers, setDemoUsers] = useState<DemoUser[]>(FALLBACK_DEMO_USERS);
+  const [workforcePreview, setWorkforcePreview] = useState<WorkforcePreviewItem[]>(
+    FALLBACK_WORKFORCE_PREVIEW,
+  );
+  const [workforceTotal, setWorkforceTotal] = useState(FALLBACK_WORKFORCE_PREVIEW[0].count);
+  const [workforceNewHires, setWorkforceNewHires] = useState(8);
+  const [mfaStep, setMfaStep] = useState(false);
+  const [mfaCode, setMfaCode] = useState("");
+  const [useBackupCode, setUseBackupCode] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth/demo", { credentials: "include" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data?.users) && data.users.length > 0) {
+          setDemoUsers(mergeDemoUsersFromApi(data.users));
+        }
+        if (data?.workforce?.totalEmployees) {
+          setWorkforcePreview(buildWorkforcePreview(data.workforce));
+          setWorkforceTotal(data.workforce.totalEmployees);
+          if (typeof data.workforce.newHiresThisMonth === 'number') {
+            setWorkforceNewHires(data.workforce.newHiresThisMonth);
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -184,11 +305,63 @@ export default function LoginPage() {
 
   useEffect(() => {
     const id = setInterval(
-      () => setTestimonialIdx((i) => (i + 1) % TESTIMONIALS.length),
+      () => setTestimonialIdx((i) => (i + 1) % HIGHLIGHTS.length),
       5000,
     );
     return () => clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    if (emailParam) {
+      setEmail(emailParam);
+      if (!password) setPassword(DEMO_PASSWORD);
+      return;
+    }
+    if (demoParam) {
+      const normalized = demoParam.toLowerCase();
+      const role =
+        DEMO_ROLE_ALIASES[demoParam] ??
+        DEMO_ROLE_ALIASES[normalized] ??
+        (demoParam.toUpperCase() in HRMS_ROLES ? (demoParam.toUpperCase() as HrmsRole) : null);
+      const demoUser = role
+        ? demoUsers.find((u) => u.role === role)
+        : demoUsers.find((u) => u.role === "HR_ADMIN");
+      if (demoUser) {
+        setEmail(demoUser.email);
+        setPassword(DEMO_PASSWORD);
+      }
+    }
+  }, [demoParam, emailParam, demoUsers, password]);
+
+  const verifyMfa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/auth/mfa/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: mfaCode.trim(), useBackupCode }),
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Invalid MFA code");
+        toast.error("MFA failed", data.error ?? "Invalid code");
+        return;
+      }
+      writeHrmsSession({
+        email: data.email, name: data.name, role: data.role as HrmsRole,
+        userId: data.id, companyId: data.companyId, companyName: data.companyName,
+        isDemo: data.isDemo ?? false,
+      });
+      window.location.href = getRoleDefaultRoute(data.role as HrmsRole);
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -219,6 +392,23 @@ export default function LoginPage() {
         return;
       }
 
+      if (data.mfaRequired) {
+        setMfaStep(true);
+        setMfaCode("");
+        setUseBackupCode(false);
+        return;
+      }
+
+      if (data.mfaEnrollmentRequired) {
+        writeHrmsSession({
+          email: data.email, name: data.name, role: data.role as HrmsRole,
+          userId: data.id, companyId: data.companyId, companyName: data.companyName,
+          isDemo: data.isDemo ?? false,
+        });
+        window.location.href = "/hrms/settings?mfa=1";
+        return;
+      }
+
       // Real auth succeeded — sync localStorage so layout/getActiveRole() works
       writeHrmsSession({
         email: data.email, name: data.name, role: data.role as HrmsRole,
@@ -236,25 +426,31 @@ export default function LoginPage() {
     }
   };
 
-  const handleDemoLogin = async (role: HrmsRole = "HR_ADMIN") => {
+  const handleDemoLogin = useCallback(async (role: HrmsRole = "HR_ADMIN") => {
     setFieldErrors({});
     setError("");
-    const demo = DEMO_USERS.find((r) => r.role === role) ?? DEMO_USERS[0];
     setDemoLoading(true);
+    const demoUser = demoUsers.find((u) => u.role === role) ?? demoUsers.find((u) => u.role === "HR_ADMIN");
+    if (!demoUser) {
+      setError("Demo login unavailable.");
+      setDemoLoading(false);
+      return;
+    }
     try {
-      const res = await fetch("/api/auth/login", {
+      const res = await fetch("/api/auth/demo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: demo.email,
-          password: DEMO_PASSWORD,
-          companySlug: "workflow-demo",
-        }),
+        body: JSON.stringify({ role: demoUser.role }),
+        credentials: "include",
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Demo login failed. Please try again.");
-        toast.error("Demo login failed", data.error ?? "Could not sign in to demo account");
+        const msg =
+          data?.code === "DEMO_NOT_SEEDED"
+            ? "Demo could not connect to the database. Run npm run prod:setup on the server."
+            : (data.error ?? "Demo login failed. Please try again.");
+        setError(msg);
+        toast.error("Demo login failed", msg);
         return;
       }
       writeHrmsSession({
@@ -262,18 +458,18 @@ export default function LoginPage() {
         userId: data.id, companyId: data.companyId, companyName: data.companyName,
         isDemo: data.isDemo ?? true,
       });
-      fetchCurrentEmployee().then(() => emitAudit({
-        action: "LOGIN", module: "Auth", entityType: "Session",
-        description: `${data.name} signed in as ${data.role} (demo)`,
-      })).catch(() => {});
-      window.location.href = getRoleDefaultRoute(data.role as HrmsRole);
+      const target =
+        redirectPath && redirectPath.startsWith("/")
+          ? redirectPath
+          : getDemoTargetRoute(data.role as HrmsRole);
+      window.location.href = target;
     } catch {
       setError("Demo login failed. Please try again.");
       toast.error("Demo login failed", "Network error");
     } finally {
       setDemoLoading(false);
     }
-  };
+  }, [redirectPath, toast, demoUsers]);
 
   const isSubmitting = loading || demoLoading;
 
@@ -296,7 +492,7 @@ export default function LoginPage() {
               <Logo className="w-5 h-5 text-white" />
             </div>
             <span className="font-extrabold text-xl text-white">
-              DevLumiq <span className="text-brand-300">HRMS</span>
+              DevLumiq <span className="text-brand-300">Suite</span>
             </span>
           </Link>
         </div>
@@ -356,9 +552,9 @@ export default function LoginPage() {
                     This month · Workforce snapshot
                   </p>
                   <p className="text-2xl font-extrabold text-white leading-tight">
-                    248{" "}
+                    {workforceTotal}{" "}
                     <span className="text-xs font-semibold text-emerald-300 align-middle">
-                      +8 new hires
+                      +{workforceNewHires} new hires
                     </span>
                   </p>
                 </div>
@@ -369,7 +565,7 @@ export default function LoginPage() {
 
               {/* pipeline bars */}
               <div className="space-y-2.5">
-                {WORKFORCE_PREVIEW.map((p, i) => (
+                {workforcePreview.map((p, i) => (
                   <motion.div
                     key={p.stage}
                     initial={{ opacity: 0, x: -8 }}
@@ -455,23 +651,19 @@ export default function LoginPage() {
                 transition={{ duration: 0.4 }}
                 className="pl-7 pr-2"
               >
-                <p className="text-sm text-stone-200 leading-relaxed italic">
-                  &ldquo;{TESTIMONIALS[testimonialIdx].quote}&rdquo;
+                <p className="text-sm text-stone-200 leading-relaxed">
+                  <span className="font-semibold text-white not-italic">{HIGHLIGHTS[testimonialIdx].title}</span>
+                  {' — '}
+                  {HIGHLIGHTS[testimonialIdx].desc}
                 </p>
-                <footer className="mt-2 text-[11px] text-stone-400 font-semibold">
-                  — {TESTIMONIALS[testimonialIdx].author}{" "}
-                  <span className="text-stone-500 font-normal">
-                    · {TESTIMONIALS[testimonialIdx].role}
-                  </span>
-                </footer>
               </motion.blockquote>
             </AnimatePresence>
             <div className="flex gap-1 mt-2 pl-7">
-              {TESTIMONIALS.map((_, i) => (
+              {HIGHLIGHTS.map((_, i) => (
                 <button
                   key={i}
                   type="button"
-                  aria-label={`Show testimonial ${i + 1}`}
+                  aria-label={`Show highlight ${i + 1}`}
                   onClick={() => setTestimonialIdx(i)}
                   className={`h-1 rounded-full transition-all ${i === testimonialIdx ? "w-6 bg-brand-400" : "w-2 bg-white/20 hover:bg-white/40"}`}
                 />
@@ -480,7 +672,7 @@ export default function LoginPage() {
           </motion.div>
         </div>
         <div className="relative text-stone-600 text-sm">
-          © {new Date().getFullYear()} DevLumiq HRMS · All rights reserved
+          © {new Date().getFullYear()} DevLumiq Suite · All rights reserved
         </div>
       </motion.div>
 
@@ -498,7 +690,7 @@ export default function LoginPage() {
                 <Logo className="w-5 h-5 text-white" />
               </div>
               <span className="font-extrabold text-lg sm:text-xl text-stone-900">
-                DevLumiq <span className="text-brand-600">HRMS</span>
+                DevLumiq <span className="text-brand-600">Suite</span>
               </span>
             </div>
             <Link
@@ -532,6 +724,48 @@ export default function LoginPage() {
               Sign in to your HRMS workspace
             </p>
 
+            {mfaStep ? (
+            <form onSubmit={verifyMfa} className="space-y-4">
+              <div className="rounded-xl border border-brand-100 bg-brand-50/40 p-4 text-sm text-stone-700">
+                <p className="font-semibold text-stone-900 mb-1 flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-brand-600" /> Authenticator code
+                </p>
+                <p>Enter the code from your authenticator app to finish signing in.</p>
+              </div>
+              <input
+                type="text"
+                inputMode={useBackupCode ? "text" : "numeric"}
+                autoComplete="one-time-code"
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value)}
+                placeholder={useBackupCode ? "XXXXXXXX" : "000000"}
+                className="w-full px-4 py-3.5 rounded-xl border border-stone-200 bg-stone-50/50 focus:bg-white focus:ring-2 focus:ring-brand-500/15 outline-none font-medium tracking-widest text-center text-lg"
+              />
+              {error && <p className="text-sm font-medium text-red-600">{error}</p>}
+              <button
+                type="button"
+                onClick={() => { setUseBackupCode((v) => !v); setMfaCode(""); setError(""); }}
+                className="text-xs font-semibold text-brand-600"
+              >
+                {useBackupCode ? "Use authenticator code" : "Use a backup code instead"}
+              </button>
+              <button
+                type="submit"
+                disabled={loading || !mfaCode.trim()}
+                className="btn-cta-primary w-full py-4 rounded-xl font-bold text-base flex items-center justify-center gap-2 disabled:opacity-70"
+              >
+                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Shield className="w-4 h-4" />}
+                Verify and continue
+              </button>
+              <button
+                type="button"
+                onClick={() => { setMfaStep(false); setMfaCode(""); setError(""); }}
+                className="w-full text-sm font-semibold text-stone-500"
+              >
+                Back to sign in
+              </button>
+            </form>
+            ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-sm font-semibold text-stone-700 mb-2">
@@ -653,12 +887,25 @@ export default function LoginPage() {
                   </>
                 )}
               </motion.button>
+              <button
+                type="button"
+                onClick={() => {
+                  const org = window.prompt("Enter your company slug or ID for SSO:");
+                  if (!org?.trim()) return;
+                  window.location.href = `/api/auth/sso/start?org=${encodeURIComponent(org.trim())}`;
+                }}
+                className="w-full py-3 rounded-xl border border-stone-200 bg-white text-sm font-semibold text-stone-700 hover:bg-stone-50 flex items-center justify-center gap-2"
+              >
+                <Shield className="w-4 h-4 text-brand-600" />
+                Sign in with SSO (Okta / Azure AD / Google)
+              </button>
             </form>
+            )}
 
             {/* Demo Access — instant preview for buyers */}
             <div className="mt-5 pt-5 border-t border-stone-100">
-                <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50/60 border border-amber-200/60 p-4">
-                  <div className="flex items-center justify-between gap-3 mb-3">
+                <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50/60 border border-amber-200/60 p-3.5 sm:p-4">
+                  <div className="flex flex-col xs:flex-row xs:items-center xs:justify-between gap-2 mb-3">
                     <div className="flex items-center gap-2 min-w-0">
                       <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-100 to-orange-100 flex items-center justify-center flex-shrink-0">
                         <Sparkles className="w-4 h-4 text-amber-600" />
@@ -668,30 +915,30 @@ export default function LoginPage() {
                           Live Demo Access
                         </p>
                         <p className="text-[11px] text-stone-500 leading-tight">
-                          Click any role — instant preview, no sign-up needed
+                          Tap a role — no sign-up needed
                         </p>
                       </div>
                     </div>
-                    <code className="hidden sm:inline text-[10px] font-mono text-amber-700 bg-white/70 px-2 py-1 rounded-md border border-amber-100/60 flex-shrink-0">
-                      any demo email · {DEMO_PASSWORD}
+                    <code className="text-[10px] font-mono text-amber-700 bg-white/70 px-2 py-1 rounded-md border border-amber-100/60 w-fit flex-shrink-0">
+                      pw: {DEMO_PASSWORD}
                     </code>
                   </div>
-                  <div className="grid grid-cols-3 sm:grid-cols-7 gap-2 sm:gap-2.5">
-                    {DEMO_USERS.map(({ role, icon: Icon, tone, short }) => (
+                  <div className="grid grid-cols-2 min-[380px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                    {demoUsers.map(({ role, icon: Icon, tone, short }) => (
                       <button
                         key={role}
                         type="button"
-                        onClick={() => handleDemoLogin(role)}
+                        onClick={() => handleDemoLogin(role === "SUPER_ADMIN" ? "HR_ADMIN" : role)}
                         disabled={isSubmitting}
                         title={`Sign in as ${HRMS_ROLES[role].name} — ${HRMS_ROLES[role].description}`}
-                        className="group relative flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-xl border border-white/60 bg-white hover:bg-stone-50 hover:border-stone-200 hover:shadow-sm transition-all disabled:opacity-50"
+                        className="group relative flex flex-col items-center justify-start gap-1.5 py-2.5 px-1.5 min-h-[76px] rounded-xl border border-white/60 bg-white hover:bg-stone-50 hover:border-stone-200 hover:shadow-sm transition-all disabled:opacity-50"
                       >
                         <span
-                          className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-gradient-to-br ${tone} flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform`}
+                          className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-gradient-to-br ${tone} flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform flex-shrink-0`}
                         >
                           <Icon className="w-4 h-4 text-white" />
                         </span>
-                        <span className="text-[10px] sm:text-[11px] font-semibold text-stone-600 leading-tight text-center">
+                        <span className="text-[10px] sm:text-[11px] font-semibold text-stone-600 leading-snug text-center line-clamp-2 w-full px-0.5">
                           {short}
                         </span>
                       </button>
@@ -709,7 +956,7 @@ export default function LoginPage() {
             <p className="text-center mt-6 text-sm text-stone-500">
               Don&apos;t have an account?{" "}
               <Link
-                href="/signup"
+                href={REGISTER_URL}
                 className="font-bold text-brand-600 hover:text-brand-700"
               >
                 Create one free
@@ -730,5 +977,19 @@ export default function LoginPage() {
         </div>
       </motion.div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-stone-50">
+          <Loader2 className="w-8 h-8 animate-spin text-brand-500" />
+        </div>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   );
 }

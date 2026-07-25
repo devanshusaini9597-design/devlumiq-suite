@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/server-auth';
+import { assertPayrollRunInCompany } from '@/lib/tenant-guards';
 
 function parseProcessingState(raw: string | null | undefined) {
   if (!raw) return {};
@@ -21,6 +22,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     }
     const { companyId } = auth;
     const { id } = await params;
+    const tenant = await assertPayrollRunInCompany(id, companyId);
+    if (!tenant.ok) return tenant.response;
+
     const run = await prisma.payrollRun.findFirst({
       where: { id, companyId },
       include: { _count: { select: { paySlips: true } } },
@@ -41,6 +45,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const { companyId } = auth;
     const { id } = await params;
     const body = await request.json();
+
+    const tenant = await assertPayrollRunInCompany(id, companyId);
+    if (!tenant.ok) return tenant.response;
 
     const run = await prisma.payrollRun.findFirst({ where: { id, companyId } });
     if (!run) return NextResponse.json({ error: 'Not found' }, { status: 404 });

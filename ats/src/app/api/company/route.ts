@@ -198,9 +198,41 @@ export const PATCH = withPermission('MANAGE_COMPANY', async (request: NextReques
       return NextResponse.json({ error: 'Company not found' }, { status: 404 });
     }
 
+    const allowed: Record<string, unknown> = {};
+    const scalarKeys = [
+      'name', 'slug', 'description', 'website', 'logoUrl', 'faviconUrl',
+      'primaryColor', 'secondaryColor', 'accentColor', 'fontFamily', 'customCss',
+      'metaTitle', 'metaDescription', 'ogImageUrl', 'twitterHandle', 'linkedinUrl',
+      'heroTitle', 'heroSubtitle', 'heroBackground', 'showBenefits', 'showTeamPhotos',
+      'customDomain', 'enableLinkedInShare', 'enableTwitterShare', 'enableFacebookShare',
+      'enableEmailShare', 'isPublished',
+    ] as const;
+    for (const k of scalarKeys) {
+      if (data[k] !== undefined) allowed[k] = data[k];
+    }
+
+    if (data.careersFaq !== undefined) {
+      if (data.careersFaq === null) {
+        allowed.careersFaq = null;
+      } else if (Array.isArray(data.careersFaq)) {
+        allowed.careersFaq = data.careersFaq
+          .map((item: { q?: string; a?: string; keywords?: string[] }) => ({
+            q: typeof item?.q === 'string' ? item.q.slice(0, 500) : '',
+            a: typeof item?.a === 'string' ? item.a.slice(0, 4000) : '',
+            keywords: Array.isArray(item?.keywords)
+              ? item.keywords.filter((k: unknown) => typeof k === 'string').slice(0, 20)
+              : [],
+          }))
+          .filter((i: { q: string; a: string }) => i.q && i.a)
+          .slice(0, 50);
+      } else {
+        return NextResponse.json({ error: 'careersFaq must be an array' }, { status: 400 });
+      }
+    }
+
     const company = await prisma.company.update({
       where: { id: existing.id },
-      data,
+      data: allowed,
     });
 
     return NextResponse.json(company);

@@ -130,6 +130,11 @@ exports.Prisma.BlogPostScalarFieldEnum = {
   featured: 'featured',
   published: 'published',
   publishedAt: 'publishedAt',
+  titleMk: 'titleMk',
+  excerptMk: 'excerptMk',
+  contentMk: 'contentMk',
+  categoryMk: 'categoryMk',
+  readTimeMk: 'readTimeMk',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };

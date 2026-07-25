@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
+import { requireJwtSecret } from '@/lib/auth';
 
 // POST /api/portal/auth/login - Login candidate portal
 export async function POST(request: NextRequest) {
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest) {
     // Generate JWT
     const token = jwt.sign(
       { userId: user.id, email: user.email, type: 'candidate' },
-      process.env.JWT_SECRET || 'default-secret',
+      requireJwtSecret(),
       { expiresIn: '7d' }
     );
 

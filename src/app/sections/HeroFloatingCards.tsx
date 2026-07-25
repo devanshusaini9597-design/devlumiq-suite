@@ -2,6 +2,8 @@
 
 import { motion } from 'framer-motion';
 import { Brain, Shield, Globe } from 'lucide-react';
+import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
+import { tList } from '@/lib/landing-i18n-helpers';
 
 function GradientBorderCard({
   children,
@@ -14,7 +16,6 @@ function GradientBorderCard({
 }) {
   return (
     <div className="relative group">
-      {/* Animated gradient border */}
       <div
         className="absolute -inset-[1px] rounded-xl opacity-60 group-hover:opacity-100 transition-opacity duration-500"
         style={{
@@ -24,7 +25,6 @@ function GradientBorderCard({
         }}
       />
       <div className="relative rounded-xl bg-[#041716]/90 backdrop-blur-xl p-3.5 overflow-hidden">
-        {/* Inner glow on hover */}
         <div
           className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500"
           style={{
@@ -38,6 +38,9 @@ function GradientBorderCard({
 }
 
 export default function HeroFloatingCards() {
+  const { t } = useLandingLocale();
+  const aiTags = tList(t, 'heroFloatingCards.ai.tags', 3);
+
   return (
     <>
       <motion.div
@@ -50,15 +53,12 @@ export default function HeroFloatingCards() {
             <div className="w-7 h-7 rounded-lg bg-accent-cyan/15 flex items-center justify-center ring-1 ring-accent-cyan/20">
               <Brain className="w-3.5 h-3.5 text-accent-cyan" />
             </div>
-            <span className="text-[11px] font-bold text-white/80 tracking-wide">AI Features</span>
+            <span className="text-[11px] font-bold text-white/80 tracking-wide">{t('heroFloatingCards.ai.title')}</span>
           </div>
-          <p className="text-[10px] text-white/50 leading-snug">Works with or without OpenAI key</p>
+          <p className="text-[10px] text-white/50 leading-snug">{t('heroFloatingCards.ai.desc')}</p>
           <div className="mt-2 flex gap-1.5">
-            {['Parse', 'Rank', 'Screen'].map((tag) => (
-              <span
-                key={tag}
-                className="px-1.5 py-0.5 rounded-md text-[9px] font-medium bg-white/5 text-white/50 border border-white/[0.04]"
-              >
+            {aiTags.map((tag) => (
+              <span key={tag} className="px-1.5 py-0.5 rounded-md text-[9px] font-medium bg-white/5 text-white/50 border border-white/[0.04]">
                 {tag}
               </span>
             ))}
@@ -76,10 +76,10 @@ export default function HeroFloatingCards() {
             <div className="w-7 h-7 rounded-lg bg-brand-500/15 flex items-center justify-center ring-1 ring-brand-500/20">
               <Shield className="w-3.5 h-3.5 text-brand-400" />
             </div>
-            <span className="text-[11px] font-bold text-white/80 tracking-wide">Multi-Tenant</span>
+            <span className="text-[11px] font-bold text-white/80 tracking-wide">{t('heroFloatingCards.tenant.title')}</span>
           </div>
-          <p className="text-[10px] text-white/50 leading-snug">Full company isolation</p>
-          <p className="text-[10px] text-brand-400/80 mt-1.5 font-medium">SaaS-ready architecture</p>
+          <p className="text-[10px] text-white/50 leading-snug">{t('heroFloatingCards.tenant.desc')}</p>
+          <p className="text-[10px] text-brand-400/80 mt-1.5 font-medium">{t('heroFloatingCards.tenant.sub')}</p>
         </GradientBorderCard>
       </motion.div>
 
@@ -93,10 +93,10 @@ export default function HeroFloatingCards() {
             <div className="w-7 h-7 rounded-lg bg-accent-amber/15 flex items-center justify-center ring-1 ring-accent-amber/20">
               <Globe className="w-3.5 h-3.5 text-accent-amber" />
             </div>
-            <span className="text-[11px] font-bold text-white/80 tracking-wide">i18n Ready</span>
+            <span className="text-[11px] font-bold text-white/80 tracking-wide">{t('heroFloatingCards.i18n.title')}</span>
           </div>
-          <p className="text-[10px] text-white/50 leading-snug">Multi-language support</p>
-          <p className="text-[10px] text-accent-amber/80 mt-1.5 font-medium max-w-[160px] lg:max-w-[200px] leading-tight">EN, ES, AR, FR, DE, PT, HI, ZH, JA, RU</p>
+          <p className="text-[10px] text-white/50 leading-snug">{t('heroFloatingCards.i18n.desc')}</p>
+          <p className="text-[10px] text-accent-amber/80 mt-1.5 font-medium max-w-[160px] lg:max-w-[200px] leading-tight">{t('heroFloatingCards.i18n.langs')}</p>
         </GradientBorderCard>
       </motion.div>
     </>

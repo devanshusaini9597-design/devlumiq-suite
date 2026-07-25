@@ -4,7 +4,8 @@ import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
 import { motion } from "framer-motion";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
-import { Scale, Sparkles } from "lucide-react";
+import { Scale } from "lucide-react";
+import { tList } from '@/lib/landing-i18n-helpers';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -17,6 +18,10 @@ const fadeUp = {
 
 export default function TermsPage() {
   const { t } = useLandingLocale();
+
+  const permittedItems = tList(t, 'termsPage.sections.1.items', 4);
+  const prohibitedItems = tList(t, 'termsPage.sections.2.items', 4);
+
   return (
     <main className="relative">
       <Navbar />
@@ -33,7 +38,7 @@ export default function TermsPage() {
           >
             <Scale className="w-4 h-4 text-accent-amber" />
             <span className="text-xs font-semibold tracking-wide text-white/80 uppercase">
-              Legal
+              {t('termsPage.badge')}
             </span>
           </motion.div>
           <motion.h1
@@ -43,7 +48,7 @@ export default function TermsPage() {
             custom={1}
             className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.1] mb-6"
           >
-            <span className="text-white">Terms of Service</span>
+            <span className="text-white">{t('termsPage.title')}</span>
           </motion.h1>
           <motion.p
             variants={fadeUp}
@@ -52,7 +57,7 @@ export default function TermsPage() {
             custom={2}
             className="text-base sm:text-lg text-white/50"
           >
-            Last updated: May 27, 2026
+            {t('termsPage.updated')}
           </motion.p>
         </div>
       </section>
@@ -67,78 +72,62 @@ export default function TermsPage() {
             className="glass-card rounded-2xl p-6 sm:p-8 space-y-8"
           >
             <div>
-              <h2 className="text-lg font-bold text-white mb-3">1. License Grant</h2>
+              <h2 className="text-lg font-bold text-white mb-3">{t('termsPage.sections.0.title')}</h2>
               <p className="text-sm text-white/50 leading-relaxed">
-                Upon purchase, DevLumiq Suite grants you a non-exclusive, non-transferable license to use
-                the source code according to the tier purchased (Regular or Extended). The source code
-                is provided "as is" for modification and deployment within the terms of your license.
+                {t('termsPage.sections.0.body')}
               </p>
             </div>
 
             <div>
-              <h2 className="text-lg font-bold text-white mb-3">2. Permitted Use</h2>
+              <h2 className="text-lg font-bold text-white mb-3">{t('termsPage.sections.1.title')}</h2>
               <ul className="space-y-2 text-sm text-white/50 leading-relaxed list-disc pl-5">
-                <li>Modify the code to suit your business needs</li>
-                <li>Deploy on unlimited servers for your single end product</li>
-                <li>Create backup copies for archival purposes</li>
-                <li>Distribute the compiled application to end users (Extended license only)</li>
+                {permittedItems.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
               </ul>
             </div>
 
             <div>
-              <h2 className="text-lg font-bold text-white mb-3">3. Prohibited Use</h2>
+              <h2 className="text-lg font-bold text-white mb-3">{t('termsPage.sections.2.title')}</h2>
               <ul className="space-y-2 text-sm text-white/50 leading-relaxed list-disc pl-5">
-                <li>Resell, redistribute, or share the raw source code publicly</li>
-                <li>Use the source code in a competing template or boilerplate product</li>
-                <li>Remove license headers or attribution from core files</li>
-                <li>Charge end-users for access under the Regular license</li>
+                {prohibitedItems.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
               </ul>
             </div>
 
             <div>
-              <h2 className="text-lg font-bold text-white mb-3">4. Demo Environments</h2>
+              <h2 className="text-lg font-bold text-white mb-3">{t('termsPage.sections.3.title')}</h2>
               <p className="text-sm text-white/50 leading-relaxed">
-                Demo environments are provided for evaluation only. Data may be wiped without notice.
-                Do not enter real personal information into demo accounts. Demo uptime is best-effort
-                and not covered by any SLA.
+                {t('termsPage.sections.3.body')}
               </p>
             </div>
 
             <div>
-              <h2 className="text-lg font-bold text-white mb-3">5. Updates & Support</h2>
+              <h2 className="text-lg font-bold text-white mb-3">{t('termsPage.sections.4.title')}</h2>
               <p className="text-sm text-white/50 leading-relaxed">
-                Updates are provided for the current major version line.
-                Support is provided for all customers. Priority email support
-                is available for Extended license holders. We do not guarantee resolution timelines.
+                {t('termsPage.sections.4.body')}
               </p>
             </div>
 
             <div>
-              <h2 className="text-lg font-bold text-white mb-3">6. Limitation of Liability</h2>
+              <h2 className="text-lg font-bold text-white mb-3">{t('termsPage.sections.5.title')}</h2>
               <p className="text-sm text-white/50 leading-relaxed">
-                DevLumiq Suite shall not be liable for any damages arising from the use or inability to use
-                the software, including but not limited to loss of data, business interruption, or
-                deployment failures. You assume full responsibility for testing and securing your own
-                deployment.
+                {t('termsPage.sections.5.body')}
               </p>
             </div>
 
             <div>
-              <h2 className="text-lg font-bold text-white mb-3">7. Governing Law</h2>
+              <h2 className="text-lg font-bold text-white mb-3">{t('termsPage.sections.6.title')}</h2>
               <p className="text-sm text-white/50 leading-relaxed">
-                These terms are governed by the laws of India. Any disputes shall be resolved in the
-                courts of Bangalore, Karnataka.
+                {t('termsPage.sections.6.body')}
               </p>
             </div>
 
             <div>
-              <h2 className="text-lg font-bold text-white mb-3">8. Contact</h2>
+              <h2 className="text-lg font-bold text-white mb-3">{t('termsPage.sections.7.title')}</h2>
               <p className="text-sm text-white/50 leading-relaxed">
-                For legal inquiries, email{" "}
-                <a href="mailto:devanshusaini72@gmail.com" className="text-brand-300 hover:text-brand-200 transition-colors">
-                  devanshusaini72@gmail.com
-                </a>
-                .
+                {t('termsPage.sections.7.body')}
               </p>
             </div>
           </motion.div>

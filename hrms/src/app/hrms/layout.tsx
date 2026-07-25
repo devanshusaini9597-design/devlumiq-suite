@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import Logo from '@/components/Logo';
 import LocaleSwitcher from '@/components/LocaleSwitcher';
+import { SUITE_NAME } from '@/lib/product';
 import Toaster from '@/components/hrms/Toaster';
 import { CommandPalette, type PaletteItem } from '@/components/hrms/CommandPalette';
 import { WelcomeModal } from '@/components/hrms/WelcomeModal';
@@ -316,7 +317,7 @@ export default function HRMSLayout({ children }: { children: React.ReactNode }) 
         }
       } catch { /* ignore */ }
     }
-    return { name: 'HRMS', logoUrl: null, primaryColor: null, faviconUrl: null };
+    return { name: SUITE_NAME, logoUrl: null, primaryColor: null, faviconUrl: null };
   });
 
   // Session load tracker (ref so timeout reads current value without stale closure)
@@ -360,7 +361,7 @@ export default function HRMSLayout({ children }: { children: React.ReactNode }) 
       api.get('/api/hrms/settings/company').then((res) => {
         const d = (res as { data?: { companyName?: string; logoUrl?: string | null; primaryColor?: string | null; faviconUrl?: string | null } }).data;
         if (d) setCompanyBranding({
-          name: d.companyName || s.companyName || 'HRMS',
+          name: d.companyName || s.companyName || SUITE_NAME,
           logoUrl: d.logoUrl ?? null,
           primaryColor: d.primaryColor ?? null,
           faviconUrl: d.faviconUrl ?? null,
@@ -643,7 +644,7 @@ export default function HRMSLayout({ children }: { children: React.ReactNode }) 
             {!sidebarCollapsed && (
               <div className="min-w-0">
                 <p className="font-bold text-stone-100 text-sm leading-tight truncate">{companyBranding.name}</p>
-                <p className="text-[10px] text-stone-500 font-medium leading-tight">HR Suite</p>
+                <p className="text-[10px] text-stone-500 font-medium leading-tight">DevLumiq Suite</p>
               </div>
             )}
           </Link>

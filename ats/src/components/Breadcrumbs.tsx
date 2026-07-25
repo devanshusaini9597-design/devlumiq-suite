@@ -29,7 +29,37 @@ const routeKeys: Record<string, string> = {
   resume: 'premium.resumeParser.title',
   jobposting: 'premium.jobPosting.title',
   jobboards: 'premium.jobBoards.title',
+  // Tools & settings children
+  skills: 'dashboard.skills',
+  'talent-pools': 'dashboard.talentPools',
+  dei: 'dashboard.dei',
+  integrations: 'dashboard.integrations',
+  assessments: 'dashboard.assessments',
+  esignature: 'dashboard.esignature',
+  'background-checks': 'dashboard.backgroundChecks',
+  company: 'dashboard.company',
+  referrals: 'dashboard.referrals',
+  users: 'dashboard.users',
+  'audit-log': 'dashboard.auditLog',
+  webhooks: 'dashboard.webhooks',
+  'email-deliverability': 'dashboard.emailDeliverability',
+  'recycle-bin': 'dashboard.recycleBin',
+  edit: 'dashboard.edit',
 };
+
+const ID_PARENTS = new Set(['candidates', 'jobs']);
+
+function humanize(seg: string) {
+  return seg
+    .split('-')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+function looksLikeId(seg: string) {
+  return /^[a-f0-9-]{36}$/i.test(seg) || /^\d+$/.test(seg) || /^c[a-z0-9]{20,}$/i.test(seg);
+}
 
 export default function Breadcrumbs() {
   const pathname = usePathname();
@@ -40,18 +70,16 @@ export default function Breadcrumbs() {
 
   const isDashboardHome = pathname === '/dashboard' || pathname === '/dashboard/';
 
-  // Fetch candidate name when on candidate profile page
   useEffect(() => {
     const isCandidateProfile = segments.length === 2 && segments[0] === 'candidates';
     if (isCandidateProfile) {
       const candidateId = segments[1];
-      // Check if it's an ID (not a sub-route)
-      if (/^[a-z0-9-]{10,}$/i.test(candidateId)) {
+      if (looksLikeId(candidateId) || /^[a-z0-9-]{10,}$/i.test(candidateId)) {
         fetch(`/api/candidates/${candidateId}`, { credentials: 'include' })
-          .then(res => res.ok ? res.json() : null)
-          .then(data => {
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
             if (data?.name) {
-              setDynamicNames(prev => ({ ...prev, [candidateId]: data.name }));
+              setDynamicNames((prev) => ({ ...prev, [candidateId]: data.name }));
             }
           })
           .catch(() => {});
@@ -60,14 +88,22 @@ export default function Breadcrumbs() {
   }, [segments]);
 
   const getLabel = (seg: string, index: number) => {
-    // Check if we have a dynamic name for this segment
-    if (dynamicNames[seg]) {
-      return dynamicNames[seg];
-    }
+    if (dynamicNames[seg]) return dynamicNames[seg];
+
     const key = routeKeys[seg];
-    if (key) return t(key);
-    if (/^[a-f0-9-]{36}$|^\d+$|^[a-z0-9-]{10,}$/i.test(seg)) return t('profile.title');
-    return seg;
+    if (key) {
+      const translated = t(key);
+      // LocaleProvider returns the key when missing — fall back to humanized slug
+      if (translated && translated !== key) return translated;
+      return humanize(seg);
+    }
+
+    const parent = index > 0 ? segments[index - 1] : '';
+    if (ID_PARENTS.has(parent) && looksLikeId(seg)) {
+      return t('profile.title');
+    }
+
+    return humanize(seg);
   };
 
   return (
@@ -89,30 +125,30 @@ export default function Breadcrumbs() {
             <Home className="w-4 h-4 flex-shrink-0" />
             <span className="hidden xs:inline">{t('dashboard.title')}</span>
           </Link>
-      {segments.map((seg, i) => {
-        const href = `/dashboard/${segments.slice(0, i + 1).join('/')}`;
-        const label = getLabel(seg, i);
-        const isLast = i === segments.length - 1;
+          {segments.map((seg, i) => {
+            const href = `/dashboard/${segments.slice(0, i + 1).join('/')}`;
+            const label = getLabel(seg, i);
+            const isLast = i === segments.length - 1;
 
-        return (
-          <span key={seg} className="flex items-center gap-0">
-            <ChevronRight className="w-4 h-4 text-stone-300 mx-0.5 flex-shrink-0" />
-            {isLast ? (
-              <span className="px-3 py-1.5 rounded-lg text-sm font-semibold text-stone-900 bg-brand-50/80 text-brand-800 border border-brand-200/50 flex items-center gap-1.5">
-                {dynamicNames[seg] && <User className="w-3.5 h-3.5 flex-shrink-0" />}
-                <span className="truncate max-w-[150px]">{label}</span>
+            return (
+              <span key={`${seg}-${i}`} className="flex items-center gap-0">
+                <ChevronRight className="w-4 h-4 text-stone-300 mx-0.5 flex-shrink-0" />
+                {isLast ? (
+                  <span className="px-3 py-1.5 rounded-lg text-sm font-semibold text-stone-900 bg-brand-50/80 text-brand-800 border border-brand-200/50 flex items-center gap-1.5">
+                    {dynamicNames[seg] && <User className="w-3.5 h-3.5 flex-shrink-0" />}
+                    <span className="truncate max-w-[150px]">{label}</span>
+                  </span>
+                ) : (
+                  <Link
+                    href={href}
+                    className="px-3 py-1.5 rounded-lg text-sm font-medium text-stone-500 hover:text-brand-600 hover:bg-brand-50/60 transition-all duration-200"
+                  >
+                    {label}
+                  </Link>
+                )}
               </span>
-            ) : (
-              <Link
-                href={href}
-                className="px-3 py-1.5 rounded-lg text-sm font-medium text-stone-500 hover:text-brand-600 hover:bg-brand-50/60 transition-all duration-200"
-              >
-                {label}
-              </Link>
-            )}
-          </span>
-        );
-      })}
+            );
+          })}
         </>
       )}
     </nav>

@@ -145,12 +145,13 @@ export async function rateLimitAsync(key: string, limit: number, windowMs: numbe
   return rateLimitMemory(key, limit, windowMs);
 }
 
-/** Convenience: get real client IP from Next.js request headers */
+/** Convenience: get real client IP from Next.js request headers (prefer Cloudflare) */
 export function getClientIp(request: Request): string {
   const headers = new Headers((request as Request).headers);
   return (
-    headers.get('x-forwarded-for')?.split(',')[0].trim() ??
-    headers.get('x-real-ip') ??
+    headers.get('cf-connecting-ip')?.trim() ||
+    headers.get('x-forwarded-for')?.split(',')[0].trim() ||
+    headers.get('x-real-ip') ||
     'unknown'
   );
 }

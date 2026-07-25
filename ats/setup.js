@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * DevLumiq ATS — One-command setup script.
+ * DevLumiq Suite — One-command setup script.
  * Run: node setup.js
  *
  * What this does:
@@ -32,7 +32,7 @@ function run(cmd, label) {
 }
 
 console.log('\n╔══════════════════════════════════════════╗');
-console.log('║   DevLumiq ATS — Setup                   ║');
+console.log('║   DevLumiq Suite — Setup                   ║');
 console.log('╚══════════════════════════════════════════╝\n');
 
 // ── Step 1: .env file ────────────────────────────────────────────────────────
@@ -80,7 +80,9 @@ prismaCheck.$connect().then(async () => {
   await prismaCheck.$disconnect();
 
   if (userCount > 0 || companyCount > 0) {
-    console.log('\n⚠️  Database already has data — skipping seed.');
+    console.log('\n⚠️  Database already has data — skipping full seed.');
+    console.log('   Ensuring demo accounts exist (safe upsert)...');
+    run('node scripts/ensure-demo-users.js', 'Ensure demo users');
     console.log('   To wipe and start fresh: npm run db:reset');
   } else {
     run('node prisma/seed.js', 'Seed demo data');

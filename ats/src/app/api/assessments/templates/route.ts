@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { withAuth, withPermission } from '@/lib/with-permission';
-
+import { requireOrgId } from '@/lib/tenant-guards';
 
 // GET /api/assessments/templates - Get assessment templates
 export const GET = withAuth(async (_req, _ctx, session) => {
+  const org = requireOrgId(session.organizationId);
+  if (!org.ok) return org.response;
+
   try {
     const templates = await prisma.assessmentTemplate.findMany({
       where: {
         isActive: true,
-        ...(session.organizationId
-          ? { OR: [{ organizationId: session.organizationId }, { organizationId: null }] }
-          : {}),
+        OR: [{ organizationId: org.orgId }, { organizationId: null }],
       },
       include: {
         questions: {
@@ -33,8 +34,14 @@ export const GET = withAuth(async (_req, _ctx, session) => {
 
 // POST /api/assessments/templates - Create assessment template
 export const POST = withPermission('MANAGE_SETTINGS', async (request: NextRequest, _ctx, session) => {
+  const org = requireOrgId(session.organizationId);
+  if (!org.ok) return org.response;
+
   try {
-    const { name, description, category, type, duration, difficulty, passingScore, questions } = await request.json();
+    const {
+      name, description, category, type, duration, difficulty, passingScore, questions,
+      proctoringEnabled, proctoringStrictness, requireFullscreen, snapshotIntervalSec,
+    } = await request.json();
 
     const template = await prisma.assessmentTemplate.create({
       data: {
@@ -45,7 +52,11 @@ export const POST = withPermission('MANAGE_SETTINGS', async (request: NextReques
         duration,
         difficulty,
         passingScore,
-        organizationId: session.organizationId ?? undefined,
+        organizationId: org.orgId,
+        proctoringEnabled: Boolean(proctoringEnabled),
+        proctoringStrictness: typeof proctoringStrictness === 'string' ? proctoringStrictness : 'standard',
+        requireFullscreen: Boolean(requireFullscreen),
+        snapshotIntervalSec: typeof snapshotIntervalSec === 'number' ? snapshotIntervalSec : 30,
         questions: {
           create: questions.map((q: any, index: number) => ({
             type: q.type,

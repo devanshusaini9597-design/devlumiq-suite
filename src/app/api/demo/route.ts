@@ -1,131 +1,84 @@
 /**
- * Demo Login API
- * Creates a temporary demo session for potential buyers to explore the platform
+ * Demo Login API — returns redirect URLs to ATS/HRMS login with ?demo= role param.
+ * Demo sessions are created by each app's real DB login (seeded demo users).
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { SignJWT } from 'jose';
+import { clientAtsUrl, clientHrmsUrl } from '@/lib/platform-urls';
 
-const DEMO_ACCOUNTS = {
-  recruiter: {
-    id: 'demo-recruiter-001',
-    email: 'recruiter@demo.devlumiq.com',
-    name: 'Sarah Johnson',
-    role: 'RECRUITER',
-    tenantId: 'demo-tenant-001',
-    tenantName: 'Acme Corporation',
-    avatar: '/avatars/sarah.jpg',
-  },
-  hr_manager: {
-    id: 'demo-hr-001',
-    email: 'hr@demo.devlumiq.com',
-    name: 'Michael Chen',
-    role: 'HR_MANAGER',
-    tenantId: 'demo-tenant-001',
-    tenantName: 'Acme Corporation',
-    avatar: '/avatars/michael.jpg',
-  },
-  admin: {
-    id: 'demo-admin-001',
-    email: 'admin@demo.devlumiq.com',
-    name: 'Emily Davis',
-    role: 'ADMIN',
-    tenantId: 'demo-tenant-001',
-    tenantName: 'Acme Corporation',
-    avatar: '/avatars/emily.jpg',
-  },
-  employee: {
-    id: 'demo-employee-001',
-    email: 'employee@demo.devlumiq.com',
-    name: 'Alex Thompson',
-    role: 'EMPLOYEE',
-    tenantId: 'demo-tenant-001',
-    tenantName: 'Acme Corporation',
-    avatar: '/avatars/alex.jpg',
-  },
+const ATS_DEMO_ROLES: Record<string, string> = {
+  recruiter: 'RECRUITER',
+  admin: 'ADMIN',
+  hr_manager: 'HIRING_MANAGER',
+  employee: 'VIEWER',
+};
+
+const HRMS_DEMO_ROLES: Record<string, string> = {
+  recruiter: 'RECRUITER',
+  admin: 'HR_ADMIN',
+  hr_manager: 'HR_MANAGER',
+  employee: 'EMPLOYEE',
+};
+
+const ATS_DEMO_EMAILS: Record<string, string> = {
+  recruiter: 'recruiter@demo.devlumiq.com',
+  admin: 'admin@demo.devlumiq.com',
+  hr_manager: 'hiring@demo.devlumiq.com',
+  employee: 'viewer@demo.devlumiq.com',
+};
+
+const HRMS_DEMO_EMAILS: Record<string, string> = {
+  recruiter: 'recruiter@demo.devlumiq.com',
+  admin: 'hradmin@demo.devlumiq.com',
+  hr_manager: 'hrmanager@demo.devlumiq.com',
+  employee: 'employee@demo.devlumiq.com',
 };
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { role, app } = body;
+    const demoRole = (role?.toLowerCase().replace(' ', '_') ?? 'recruiter') as string;
 
-    // Validate role
-    const demoRole = role?.toLowerCase().replace(' ', '_') as keyof typeof DEMO_ACCOUNTS;
-    const demoUser = DEMO_ACCOUNTS[demoRole] || DEMO_ACCOUNTS.recruiter;
+    const atsBase = clientAtsUrl();
+    const hrmsBase = clientHrmsUrl();
 
-    // Create a demo session token (expires in 2 hours)
-    const secret = new TextEncoder().encode(
-      process.env.PLATFORM_SESSION_SECRET || process.env.JWT_SECRET || 'demo-secret-key-for-testing'
-    );
-
-    const token = await new SignJWT({
-      sub: demoUser.id,
-      email: demoUser.email,
-      name: demoUser.name,
-      role: demoUser.role,
-      tenantId: demoUser.tenantId,
-      tenantName: demoUser.tenantName,
-      isDemo: true,
-    })
-      .setProtectedHeader({ alg: 'HS256' })
-      .setIssuedAt()
-      .setExpirationTime('2h')
-      .sign(secret);
-
-    // Set the cookie
-    const cookieStore = await cookies();
-    const cookieDomain = process.env.SESSION_COOKIE_DOMAIN || undefined;
-    
-    cookieStore.set('platform_session', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 2 * 60 * 60, // 2 hours
-      path: '/',
-      domain: cookieDomain,
-    });
-
-    // Also set demo-specific cookies for ATS/HRMS
-    cookieStore.set('demo_mode', 'true', {
-      httpOnly: false,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 2 * 60 * 60,
-      path: '/',
-      domain: cookieDomain,
-    });
-
-    // Determine redirect URL
-    let redirectUrl = '/portal';
     if (app === 'ats') {
-      redirectUrl = process.env.NEXT_PUBLIC_ATS_URL 
-        ? `${process.env.NEXT_PUBLIC_ATS_URL}/dashboard`
-        : '/portal';
-    } else if (app === 'hrms') {
-      redirectUrl = process.env.NEXT_PUBLIC_HRMS_URL
-        ? `${process.env.NEXT_PUBLIC_HRMS_URL}/hrms/dashboard`
-        : '/portal';
+      const atsRole = ATS_DEMO_ROLES[demoRole] ?? 'RECRUITER';
+      const email = encodeURIComponent(ATS_DEMO_EMAILS[demoRole] ?? 'recruiter@demo.devlumiq.com');
+      return NextResponse.json({
+        success: true,
+        redirectUrl: `${atsBase}/login?demo=${atsRole}&email=${email}`,
+        message: 'Redirecting to ATS demo login.',
+      });
     }
 
+    if (app === 'hrms') {
+      const hrmsRole = HRMS_DEMO_ROLES[demoRole] ?? 'HR_ADMIN';
+      const email = encodeURIComponent(HRMS_DEMO_EMAILS[demoRole] ?? 'hradmin@demo.devlumiq.com');
+      return NextResponse.json({
+        success: true,
+        redirectUrl: `${hrmsBase}/login?demo=${hrmsRole}&email=${email}`,
+        message: 'Redirecting to HRMS demo login.',
+      });
+    }
+
+    const atsRole = ATS_DEMO_ROLES[demoRole] ?? 'RECRUITER';
+    const hrmsRole = HRMS_DEMO_ROLES[demoRole] ?? 'HR_ADMIN';
+    const atsEmail = encodeURIComponent(ATS_DEMO_EMAILS[demoRole] ?? 'recruiter@demo.devlumiq.com');
+    const hrmsEmail = encodeURIComponent(HRMS_DEMO_EMAILS[demoRole] ?? 'hradmin@demo.devlumiq.com');
     return NextResponse.json({
       success: true,
-      user: {
-        name: demoUser.name,
-        email: demoUser.email,
-        role: demoUser.role,
-        tenantName: demoUser.tenantName,
-      },
-      redirectUrl,
-      expiresIn: '2 hours',
-      message: 'Demo session created. You have 2 hours to explore.',
+      redirectUrl: '/portal',
+      atsUrl: `${atsBase}/login?demo=${atsRole}&email=${atsEmail}`,
+      hrmsUrl: `${hrmsBase}/login?demo=${hrmsRole}&email=${hrmsEmail}`,
+      message: 'Use atsUrl or hrmsUrl to start a DB-backed demo session.',
     });
   } catch (error) {
     console.error('Demo login error:', error);
     return NextResponse.json(
-      { error: 'Failed to create demo session' },
-      { status: 500 }
+      { error: 'Failed to build demo redirect' },
+      { status: 500 },
     );
   }
 }
@@ -160,9 +113,13 @@ export async function GET() {
     ],
     features: [
       'No signup required',
-      'Pre-loaded sample data',
-      '2-hour demo session',
-      'Full feature access',
+      'Pre-loaded sample data (run seed on your database)',
+      'Real database sessions scoped to demo org',
+      'Read-only demo for safe preview',
     ],
+    credentials: {
+      password: 'Demo@1234',
+      note: 'Use demo buttons on each app login page or ?demo=ROLE URL param.',
+    },
   });
 }

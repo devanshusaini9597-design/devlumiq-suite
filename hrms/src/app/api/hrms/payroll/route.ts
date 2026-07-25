@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { requireAuth } from "@/lib/server-auth";
+import { enforcePlanFeature } from "@/lib/plan-gate";
+import { assertApiQuotaAvailable, meterApiCall } from "@/lib/usage-meter";
+import { writeServerAudit } from "@/lib/server-audit";
 
 // GET /api/hrms/payroll - Get payroll runs with filtering
 export async function GET(request: Request) {
@@ -14,6 +17,17 @@ export async function GET(request: Request) {
       );
     }
     const { companyId, role } = auth;
+
+    const blocked = await enforcePlanFeature(companyId, "payroll");
+    if (blocked) return blocked;
+    const quota = await assertApiQuotaAvailable(companyId);
+    if (!quota.ok) {
+      return NextResponse.json(
+        { error: quota.error, limit: quota.limit, used: quota.used },
+        { status: quota.status },
+      );
+    }
+    void meterApiCall(companyId);
 
     const { searchParams } = new URL(request.url);
 
@@ -317,7 +331,18 @@ export async function POST(request: Request) {
         { status: 403 },
       );
     }
-    const { companyId } = auth;
+    const { companyId, authUser } = auth;
+
+    const blocked = await enforcePlanFeature(companyId, "payroll");
+    if (blocked) return blocked;
+    const quota = await assertApiQuotaAvailable(companyId);
+    if (!quota.ok) {
+      return NextResponse.json(
+        { error: quota.error, limit: quota.limit, used: quota.used },
+        { status: quota.status },
+      );
+    }
+    void meterApiCall(companyId);
 
     // Check if payroll run already exists for this month/year
     const existingPayroll = await prisma.payrollRun.findFirst({
@@ -366,6 +391,17 @@ export async function POST(request: Request) {
     // Create payroll run
     const payrollRun = await prisma.payrollRun.create({
       data: payrollRunData,
+    });
+
+    void writeServerAudit({
+      companyId,
+      authUserId: authUser.id,
+      action: "CREATE",
+      module: "payroll",
+      entityType: "PayrollRun",
+      entityId: payrollRun.id,
+      description: `Created payroll run "${payrollRun.name}" for ${month}/${year}`,
+      newValues: { id: payrollRun.id, name: payrollRun.name, month, year, status: payrollRun.status },
     });
 
     return NextResponse.json(

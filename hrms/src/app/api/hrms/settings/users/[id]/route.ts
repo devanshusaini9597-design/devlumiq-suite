@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/server-auth";
+import { assertHrAdminSeatAvailable } from "@/lib/plan-gate";
+import { writeServerAudit } from "@/lib/server-audit";
 
 const WRITE_ROLES = ["SUPER_ADMIN", "HR_ADMIN"];
 
@@ -36,7 +38,7 @@ export async function PATCH(
         { status: 403 },
       );
     }
-    const { companyId, role } = auth;
+    const { companyId, role, authUser } = auth;
 
     const { id } = await params;
 
@@ -66,6 +68,10 @@ export async function PATCH(
           { error: "Only SUPER_ADMIN can grant SUPER_ADMIN" },
           { status: 403 },
         );
+      }
+      if (body.role === "HR_ADMIN" && existing.role !== "HR_ADMIN") {
+        const seatBlocked = await assertHrAdminSeatAvailable(companyId);
+        if (seatBlocked) return seatBlocked;
       }
       data.role = body.role;
     }
@@ -121,6 +127,27 @@ export async function PATCH(
         designation: { select: { id: true, title: true, level: true } },
       },
     });
+
+    if (body.role !== undefined && body.role !== existing.role) {
+      void writeServerAudit({
+        companyId,
+        authUserId: authUser.id,
+        action: "UPDATE",
+        module: "settings",
+        entityType: "Employee",
+        entityId: updated.id,
+        description: `Changed role for ${updated.firstName} ${updated.lastName} from ${existing.role} to ${body.role}`,
+        oldValues: { role: existing.role },
+        newValues: { role: body.role },
+      });
+
+      if (existing.userId) {
+        await prisma.authUser.update({
+          where: { id: existing.userId },
+          data: { role: body.role },
+        });
+      }
+    }
 
     // ── Sync AuthUser.isActive whenever employmentStatus changes
     if (body.employmentStatus !== undefined) {

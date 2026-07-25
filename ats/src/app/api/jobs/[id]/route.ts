@@ -12,6 +12,7 @@ export const GET = withAuth(async (
     const job = await prisma.job.findFirst({
       where: {
         id,
+        deletedAt: null,
         ...(session.organizationId ? { companyId: session.organizationId } : {}),
       },
       include: { applications: { include: { candidate: true } } },
@@ -123,9 +124,16 @@ export const DELETE = withPermission('DELETE_JOB', async (
       return NextResponse.json({ error: 'Job not found' }, { status: 404 });
     }
 
-    await prisma.application.deleteMany({ where: { jobId: id } });
-    await prisma.job.delete({ where: { id } });
-    return NextResponse.json({ ok: true });
+    await prisma.job.update({ where: { id }, data: { deletedAt: new Date() } });
+    await prisma.userActivityLog.create({
+      data: {
+        userId: session.id,
+        action: 'job_soft_deleted',
+        entityType: 'job',
+        entityId: id,
+      },
+    }).catch(() => {});
+    return NextResponse.json({ ok: true, softDeleted: true });
   } catch (e) {
     console.error('DELETE /api/jobs/[id]', e);
     return NextResponse.json({ error: 'Failed to delete job' }, { status: 500 });

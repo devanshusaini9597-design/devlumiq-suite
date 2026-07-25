@@ -1,6 +1,128 @@
 # Changelog
 
-All notable changes to Workflow.mk ATS are documented here.
+All notable changes to DevLumiq Suite ATS are documented here.
+
+---
+
+## [2.1.0] — 2026-07-24
+
+Schema foundation for **standalone ATS v2.2 recruiting features**, merged into the suite without removing HRMS / platform / enterprise wiring.
+
+### Added (schema — additive, safe for existing data)
+
+- Take-home assessments: `accessToken`, review/reminder fields, `ProctoringSession`
+- Multi-channel messaging: `MessageChannel` enum + SMS/WhatsApp fields on `Message` / sequence steps / email templates
+- Skills taxonomy: `Skill`, `CandidateSkill`, `JobSkill`
+- Talent pools: `TalentPool`, `TalentPoolMember` + candidate consent fields
+- DEI: `CandidateSelfId`, `DiversityMetric`, `OrgDeiSettings`
+- Interview AI notes: `InterviewTranscript` + recording/meeting-bot fields on `InterviewEvent`
+- PWA: `PushSubscription`
+- Careers chatbot FAQ override: `Company.careersFaq`
+- Messaging consent fields on `Candidate` (SMS / WhatsApp / talent-pool)
+
+### Added (Phase 2a — skills + CSV)
+
+- APIs: `/api/skills`, `/api/skills/import`, `/api/skills/match`, candidate/job skills routes, `/api/candidates/bulk-import`
+- Libs: `skills.ts`, `skills-catalog.ts`, `csv-import.ts` + bundled `data/onet-skills.json`
+- UI: `/dashboard/skills`, Import CSV on Candidates, SkillEditor / JobSkillEditor / SkillMatchBadge components
+- Unit tests for skill match scoring and CSV parsing
+
+### Added (Phase 2b — talent pools)
+
+- APIs: `/api/talent-pools` (+ members, consent, add-on-reject, suggest, seed-demo, email campaign)
+- UI: `/dashboard/talent-pools` + Kanban reject → “keep warm” modal (GDPR consent)
+- Demo seed pools on first visit; job-match suggestions from pool members
+- Email warm campaigns via SMTP; SMS campaigns deferred until Twilio messaging lands (503)
+
+### Added (Phase 2c — take-home assessments)
+
+- Public take links at `/assess/[token]` with autosave, timer, optional proctoring
+- Assign flow issues `accessToken`, emails invite, returns copyable take URL
+- APIs: take/answer/submit/run/proctoring-event/integrity-report + recruiter assignment detail
+- Judge0 / local code-runner (`ASSESSMENT_CODE_RUNNER` off by default)
+- Cron `/api/cron/retention` expires overdue assignments + sends reminder emails
+- Dashboard: copy take link, assignment detail grading, integrity report modals
+
+### Added (Phase 2d — SMS / multi-channel messaging)
+
+- Lib: `messaging.ts` (Twilio SMS + WhatsApp Cloud), `webhook-auth.ts`, `short-templates.ts`
+- APIs: `/api/messages/sms/send`, `/sms/bulk`, `/whatsapp/send`; consent + phone verify on candidates
+- Webhooks: `/api/webhooks/twilio`, `/api/webhooks/whatsapp` (signature-checked in production)
+- Inbox UI: channel reply (Email / SMS / WhatsApp) + `ChannelMessageComposer` with TCPA opt-in
+- Talent-pool SMS campaigns unlocked when Twilio env is set (requires `smsOptIn`)
+- WhatsApp prefers suite org BYOK (`Settings → Integrations`) then env fallback
+- Keeps existing `/api/whatsapp/send` template path and `integrations/whatsapp.ts`
+
+### Added (Phase 2e — DEI / blind screening)
+
+- Lib: `blind-screening.ts` (mask PII for non-admin roles when org toggle is on)
+- APIs: `/api/dei/settings`, `/api/dei/metrics` (+ OFCCP/EEO CSV export), public `/api/dei/self-id`
+- UI: `/dashboard/dei` (compliance-gated) + careers apply voluntary self-ID form
+- Blind mode wired into candidates list/detail/search and applications (kanban) payloads
+- Self-ID stored in `CandidateSelfId` only — never joined into scoring/ranking
+
+### Added (Phase 2f — careers chatbot)
+
+- Public assistant API `/api/careers/chatbot` (FAQ + job suggest + optional org AI + recruiter handoff)
+- Floating widget on `/careers` + embeddable iframe (`/embed/careers-chatbot` + `/careers-chatbot.js`)
+- Settings → Workspace: FAQ editor + copyable embed snippet (`data-company` slug)
+- Company `careersFaq` sanitized on PATCH; embed routes allow `frame-ancestors *`
+- Guided apply flow inside chat posts to existing `/api/careers/apply`
+
+### Added (Phase 2g — interview transcripts / Recall)
+
+- Libs: `meeting-bot.ts` (Recall BYOK), `transcript-retention.ts`
+- APIs: `/api/interviews/[id]/transcript`, `/meeting-bot`, `/ai-summary`
+- Webhook: `/api/webhooks/recall` (bot.done / transcript.data; secret-gated in prod)
+- UI: `InterviewTranscriptPanel` on calendar interview events (consent, paste/save, bot, AI notes)
+- Cron retention now also purges expired transcripts (`transcriptRetentionDays`, default 90)
+- AI summary uses org BYOK OpenAI when available; never auto-submits scorecards
+
+### Added (Phase 2h — PWA / web-push)
+
+- `public/sw.js` + `manifest.webmanifest`; root layout registers SW via `PwaRegister`
+- Lib: `push.ts` / `push-client.ts`; API `/api/push/subscribe`
+- Settings → Notifications: opt-in `PushNotificationSettings` (no auto-prompt)
+- Fan-out on new careers/candidate applications + interview reminders in cron (no-op without VAPID)
+- Env: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
+
+### Preserved (suite-only — do not remove)
+
+- HRMS hire sync (`hrms-sync` on stage → `HIRED`)
+- Cross-app SSO, platform provisioning, MFA, SCIM, `SsoProvider`, `TenantModule`, `BlogPost`
+- Multi-DB schemas (`schema.mysql.prisma` / `schema.sqlite.prisma`) via `npm run schema:sync-variants`
+
+### Dependencies
+
+- `exceljs` (CSV/spreadsheet import)
+- `web-push` (PWA push — APIs next)
+- Next.js remains **15.5.21** (not downgraded to standalone’s older pin)
+
+### Buyer note
+
+Run `npx prisma generate` then `npx prisma db push` (or migrate) after upgrade. Standalone recruiting feature parity packs (skills → PWA) are complete for suite ATS 2.1.
+
+---
+
+## [2.0.2] — 2026-07-23
+
+Part of **suite v1.1.0**. Same security/packaging work described in the root [CHANGELOG.md](../CHANGELOG.md).
+
+### For buyers (plain English)
+
+- Apps no longer use hidden fallback secrets if env vars are missing — they fail loudly instead.
+- MFA backup-code hashing requires a real `JWT_SECRET`.
+- Content Security Policy uses script **nonces** (stronger XSS defense for marketing/blog pages).
+- Nodemailer and DOMPurify upgraded; blog HTML sanitization uses current libraries.
+- Next.js pinned to **15.5.21**.
+- Build the Codester zip from the **repo root** with `npm run release:zip` so secrets never ship.
+
+### Technical
+
+- Fail-closed secret helpers in `totp.ts` (and suite HRMS OAuth state signing)
+- `serverExternalPackages` for `isomorphic-dompurify` / `jsdom` (Vercel build stability)
+- `EmailSequence.organizationId` added for tenant-scoped email sequences
+- Env validation skips file-storage checks during `next build` (`NEXT_PHASE`)
 
 ---
 

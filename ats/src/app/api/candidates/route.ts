@@ -3,6 +3,11 @@ import { prisma } from '@/lib/prisma';
 import { stageToDisplay } from '@/lib/api-helpers';
 import { withOrgPermission, withOrg } from '@/lib/with-permission';
 import { checkOrgLimit } from '@/lib/plan-limits';
+import {
+  isOrgBlindScreeningEnabled,
+  maskCandidateForList,
+  shouldBlindScreen,
+} from '@/lib/blind-screening';
 
 export const GET = withOrg(async (req: NextRequest, _ctx, session) => {
   try {
@@ -11,7 +16,11 @@ export const GET = withOrg(async (req: NextRequest, _ctx, session) => {
     const limit = Math.min(200, Math.max(1, parseInt(searchParams.get('limit') ?? '50')));
     const skip = (page - 1) * limit;
 
-    const orgFilter = { organizationId: session.organizationId! };
+    const orgFilter = { organizationId: session.organizationId!, deletedAt: null };
+    const blindEnabled = shouldBlindScreen(
+      session.role,
+      await isOrgBlindScreeningEnabled(session.organizationId),
+    );
 
     const [candidates, total] = await Promise.all([
       prisma.candidate.findMany({
@@ -40,26 +49,31 @@ export const GET = withOrg(async (req: NextRequest, _ctx, session) => {
       prisma.candidate.count({ where: orgFilter }),
     ]);
 
-    const list = candidates.map((c) => {
+    const list = candidates.map((c, i) => {
       const app = c.applications[0];
       const position = app?.job?.title ?? '';
       const status = app ? stageToDisplay(app.stage) : 'Applied';
-      return {
-        id: c.id,
-        name: c.name,
-        email: c.email,
-        position,
-        source: c.source ?? '',
-        status,
-        createdAt: c.createdAt.toISOString(),
-        phone: c.phone ?? '',
-        experience: c.experience ?? null,
-      };
+      return maskCandidateForList(
+        {
+          id: c.id,
+          name: c.name,
+          email: c.email,
+          position,
+          source: c.source ?? '',
+          status,
+          createdAt: c.createdAt.toISOString(),
+          phone: c.phone ?? '',
+          experience: c.experience ?? null,
+        },
+        skip + i,
+        blindEnabled,
+      );
     });
 
     return NextResponse.json({
       candidates: list,
       pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+      blindScreening: blindEnabled,
     });
   } catch (e: any) {
     console.error('GET /api/candidates', e);
@@ -146,6 +160,24 @@ export const POST = withOrgPermission('CREATE_CANDIDATE', async (request: NextRe
     await prisma.userActivityLog.create({
       data: { userId: session.id, action: 'candidate_created', entityType: 'candidate', entityId: candidate.id, metadata: { name: candidate.name, email: candidate.email, position: positionTitle } },
     }).catch(() => {});
+
+    if (session.organizationId) {
+      const { notifyNewApplication } = await import('@/lib/push');
+      await notifyNewApplication({
+        organizationId: session.organizationId,
+        candidateName: candidate.name,
+        jobTitle: positionTitle || 'Open role',
+        candidateId: candidate.id,
+      }).catch(() => {});
+
+      const { dispatchOrgWebhooks } = await import('@/lib/dispatch-webhooks');
+      void dispatchOrgWebhooks(session.organizationId, 'candidate.created', {
+        id: candidate.id,
+        name: candidate.name,
+        email: candidate.email,
+        status,
+      });
+    }
 
     return NextResponse.json({
       id: candidate.id,

@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/server-auth';
+import { enforcePlanFeature } from '@/lib/plan-gate';
+import { recordUsage } from '@/lib/usage-meter';
+import { assertCompensationReviewInCompany } from '@/lib/tenant-guards';
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -10,6 +13,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 });
     }
     const { companyId } = auth;
+
+    const blocked = await enforcePlanFeature(companyId, 'compensation');
+    if (blocked) return blocked;
+    void recordUsage(companyId, 'api_calls');
+
+    const tenant = await assertCompensationReviewInCompany(id, companyId);
+    if (!tenant.ok) return tenant.response;
 
     const body = await request.json();
     const data: Record<string, unknown> = {};
@@ -42,6 +52,13 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 });
     }
     const { companyId } = auth;
+
+    const blocked = await enforcePlanFeature(companyId, 'compensation');
+    if (blocked) return blocked;
+    void recordUsage(companyId, 'api_calls');
+
+    const tenant = await assertCompensationReviewInCompany(id, companyId);
+    if (!tenant.ok) return tenant.response;
 
     await prisma.compensationReview.delete({ where: { id, employee: { companyId } } });
     return NextResponse.json({ success: true });

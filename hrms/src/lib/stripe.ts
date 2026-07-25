@@ -104,6 +104,14 @@ export async function getSubscription(subId: string): Promise<any> {
 }
 
 /**
+ * List invoices for a Stripe customer
+ */
+export async function listInvoices(customerId: string, limit = 24): Promise<any[]> {
+  const data = await stripeGet(`/invoices?customer=${encodeURIComponent(customerId)}&limit=${limit}`);
+  return Array.isArray(data?.data) ? data.data : [];
+}
+
+/**
  * Cancel subscription at period end
  */
 export async function cancelSubscription(subId: string): Promise<any> {

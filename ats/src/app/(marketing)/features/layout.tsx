@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Features - DevLumiq ATS | Complete Recruitment Platform',
+  title: 'Features - DevLumiq Suite | Complete Recruitment Platform',
   description:
-    'Discover all features of DevLumiq ATS: Kanban pipeline, candidate management, analytics, calendar scheduling, email integration, and more.'
+    'Discover all features of DevLumiq Suite: Kanban pipeline, candidate management, analytics, calendar scheduling, email integration, and more.'
 };
 
 export default function FeaturesLayout({

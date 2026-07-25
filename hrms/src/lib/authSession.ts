@@ -1,55 +1,25 @@
-/* ─────────────────────────────────────────────────────────────────────────────
-   authSession.ts — Single source of truth for HRMS session persistence.
-   Writes BOTH:
-     • the legacy `hrms_session` JSON blob (read by layout/dashboard/settings)
-     • the canonical `workflow-active-role` key (read by getActiveRole() in
-       hrms-api.ts and by every page that uses the typed api client)
-   plus the `hrms_session` cookie consumed by the Next.js middleware.
-───────────────────────────────────────────────────────────────────────────── */
+/**
+ * authSession.ts — Client-side UI session cache for HRMS.
+ *
+ * AUTHORITATIVE auth is the httpOnly `hrms_session` cookie set by
+ * /api/auth/login (HMAC-signed; verified in server-auth.ts).
+ *
+ * This module only mirrors display fields into localStorage so client
+ * components (layout, role switcher, getActiveRole) can render without
+ * an extra round-trip. Never trust these values for authorization.
+ */
 
 import { HrmsRole } from './hrms-db';
 
 export const SESSION_KEYS = {
-  token: 'token',
   userEmail: 'userEmail',
-  userName: 'userName',
-  isLoggedIn: 'isLoggedIn',
   remember: 'loginRememberEmail',
+  /** Used by getActiveRole() in hrms-api.ts */
   role: 'workflow-active-role',
 } as const;
 
 export const HRMS_SESSION_KEY = 'hrms_session';
 export const HRMS_SESSION_COOKIE = 'hrms_session';
-
-/**
- * Persist the marketing-site/demo auth session. Used on /signup and the
- * email-only login fallback. Mirrors the role into BOTH storage keys.
- */
-export function setSession(params: {
-  email: string;
-  name: string;
-  role: HrmsRole;
-  remember?: boolean;
-}) {
-  if (typeof window === 'undefined') return;
-  const { email, name, role, remember } = params;
-  localStorage.setItem(SESSION_KEYS.token, 'demo-' + Date.now());
-  localStorage.setItem(SESSION_KEYS.userEmail, email);
-  localStorage.setItem(SESSION_KEYS.userName, name);
-  localStorage.setItem(SESSION_KEYS.isLoggedIn, 'true');
-  localStorage.setItem(SESSION_KEYS.role, role);
-  if (remember) localStorage.setItem(SESSION_KEYS.remember, email);
-  else localStorage.removeItem(SESSION_KEYS.remember);
-  // Clear stale employee ID from any previous login
-  localStorage.removeItem('hrms_active_employee_id');
-  // Reset per-session UI flags
-  sessionStorage.removeItem('welcome-shown');
-}
-
-export function clearSession() {
-  if (typeof window === 'undefined') return;
-  [SESSION_KEYS.token, SESSION_KEYS.userEmail, SESSION_KEYS.userName, SESSION_KEYS.isLoggedIn].forEach((k) => localStorage.removeItem(k));
-}
 
 export interface HrmsSessionPayload {
   userId: string;
@@ -63,15 +33,18 @@ export interface HrmsSessionPayload {
 }
 
 /**
- * Single canonical writer for the HRMS session. Persists:
- *   1. `hrms_session` JSON blob in localStorage (legacy reader compat)
- *   2. `workflow-active-role` in localStorage (used by getActiveRole + api client)
- *   3. `hrms_session` cookie (read by Next middleware to gate /hrms/* routes)
- *
- * Phase B1: Cookie is now HMAC-signed with SESSION_SECRET for tamper protection.
- * Server-side will verify the signature.
+ * Cache session fields for client UI after a successful server login.
+ * Does NOT set the auth cookie — that is httpOnly and server-only.
  */
-export function writeHrmsSession(session: { email: string; name: string; role: HrmsRole; userId?: string; companyId?: string; companyName?: string; isDemo?: boolean }): HrmsSessionPayload {
+export function writeHrmsSession(session: {
+  email: string;
+  name: string;
+  role: HrmsRole;
+  userId?: string;
+  companyId?: string;
+  companyName?: string;
+  isDemo?: boolean;
+}): HrmsSessionPayload {
   const payload: HrmsSessionPayload = {
     userId: session.userId || `user_${Date.now()}`,
     email: session.email,
@@ -83,32 +56,34 @@ export function writeHrmsSession(session: { email: string; name: string; role: H
     loginTime: new Date().toISOString(),
   };
   if (typeof window === 'undefined') return payload;
+
   localStorage.setItem(HRMS_SESSION_KEY, JSON.stringify(payload));
   localStorage.setItem(SESSION_KEYS.role, session.role);
   localStorage.setItem(SESSION_KEYS.userEmail, session.email);
-
-  // Clear stale employee ID cache from any previous login session.
-  // fetchCurrentEmployee() will re-resolve from the server session.
   localStorage.removeItem('hrms_active_employee_id');
 
-  // NOTE: The httpOnly session cookie is set exclusively by the server
-  // (via /api/auth/login and /api/auth/signup). Do NOT set it from client-side
-  // JS — it would create a non-httpOnly duplicate that conflicts with server auth.
+  // Remove leftover demo-era keys if present
+  localStorage.removeItem('token');
+  localStorage.removeItem('userName');
+  localStorage.removeItem('isLoggedIn');
 
-  // Reset per-session UI flags so welcome modal triggers for the new role
-  try { sessionStorage.removeItem('welcome-shown'); } catch {}
+  try {
+    sessionStorage.removeItem('welcome-shown');
+  } catch {
+    /* ignore */
+  }
   return payload;
 }
 
-/** Mirror of writeHrmsSession — clears all HRMS session storage and the server httpOnly cookie. */
+/** Clear client UI cache and call server logout to clear the httpOnly cookie. */
 export function clearHrmsSession() {
   if (typeof window === 'undefined') return;
   localStorage.removeItem(HRMS_SESSION_KEY);
   localStorage.removeItem(SESSION_KEYS.role);
   localStorage.removeItem(SESSION_KEYS.userEmail);
-  localStorage.removeItem(SESSION_KEYS.userName);
-  localStorage.removeItem(SESSION_KEYS.isLoggedIn);
   localStorage.removeItem('hrms_active_employee_id');
-  // Clear the httpOnly server cookie via the logout endpoint (fire-and-forget).
+  localStorage.removeItem('token');
+  localStorage.removeItem('userName');
+  localStorage.removeItem('isLoggedIn');
   fetch('/api/auth/logout', { method: 'POST', keepalive: true }).catch(() => {});
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
+import { useMemo } from "react";
 import { motion } from "framer-motion";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
@@ -17,7 +18,9 @@ import {
   FileText,
   Wrench,
   Layers,
+  type LucideIcon,
 } from "lucide-react";
+import { tList, tIndexed } from '@/lib/landing-i18n-helpers';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -32,89 +35,57 @@ const stagger = {
   visible: { transition: { staggerChildren: 0.08 } },
 };
 
-const guides = [
-  {
-    icon: Rocket,
-    title: "Quick Start",
-    desc: "Get both ATS and HRMS running locally in under 15 minutes with the automated setup script.",
-    links: [
-      { label: "One-Command Setup", href: "/docs", isExternal: false },
-      { label: "Environment Variables", href: "/docs", isExternal: false },
-      { label: "Seeding Demo Data", href: "/docs", isExternal: false },
-    ],
-    color: "text-accent-cyan",
-    bg: "bg-accent-cyan/15",
-  },
-  {
-    icon: Database,
-    title: "Database & Schema",
-    desc: "Prisma schema reference, migration workflows, seed scripts, and multi-tenant data model explained.",
-    links: [
-      { label: "Schema Overview", href: "/docs", isExternal: false },
-      { label: "Multi-Tenant Design", href: "/docs", isExternal: false },
-      { label: "Migration Guide", href: "/docs", isExternal: false },
-    ],
-    color: "text-brand-300",
-    bg: "bg-brand-500/15",
-  },
-  {
-    icon: Code2,
-    title: "API Reference",
-    desc: "REST endpoint documentation for candidates, jobs, employees, payroll, leaves, and authentication.",
-    links: [
-      { label: "ATS API Endpoints", href: "/docs", isExternal: false },
-      { label: "HRMS API Endpoints", href: "/docs", isExternal: false },
-      { label: "Webhook Signatures", href: "/docs", isExternal: false },
-    ],
-    color: "text-accent-pink",
-    bg: "bg-accent-pink/15",
-  },
-  {
-    icon: Shield,
-    title: "Security & Auth",
-    desc: "Session auth, RBAC middleware, rate limiting, CSP headers, and multi-tenant isolation patterns.",
-    links: [
-      { label: "Authentication Flow", href: "/docs", isExternal: false },
-      { label: "Role-Based Access", href: "/docs", isExternal: false },
-      { label: "Deployment Hardening", href: "/docs", isExternal: false },
-    ],
-    color: "text-accent-emerald",
-    bg: "bg-accent-emerald/15",
-  },
-  {
-    icon: Globe,
-    title: "Internationalization",
-    desc: "How to add new languages, translate UI strings, and configure RTL layouts for Arabic and Hebrew.",
-    links: [
-      { label: "i18n File Structure", href: "/docs", isExternal: false },
-      { label: "Adding a Language", href: "/docs", isExternal: false },
-      { label: "RTL Support", href: "/docs", isExternal: false },
-    ],
-    color: "text-accent-amber",
-    bg: "bg-accent-amber/15",
-  },
-  {
-    icon: Wrench,
-    title: "Customization",
-    desc: "Brand theming, feature toggles, custom pipelines, and extending the Prisma schema for your needs.",
-    links: [
-      { label: "Theming & Colors", href: "/docs", isExternal: false },
-      { label: "Feature Flags", href: "/docs", isExternal: false },
-      { label: "Extending Models", href: "/docs", isExternal: false },
-    ],
-    color: "text-accent-teal",
-    bg: "bg-accent-teal/15",
-  },
+const GUIDE_ICONS: LucideIcon[] = [Rocket, Database, Code2, Shield, Globe, Wrench];
+const GUIDE_COLORS = [
+  { color: "text-accent-cyan", bg: "bg-accent-cyan/15" },
+  { color: "text-brand-300", bg: "bg-brand-500/15" },
+  { color: "text-accent-pink", bg: "bg-accent-pink/15" },
+  { color: "text-accent-emerald", bg: "bg-accent-emerald/15" },
+  { color: "text-accent-amber", bg: "bg-accent-amber/15" },
+  { color: "text-accent-teal", bg: "bg-accent-teal/15" },
 ];
 
-const quickLinks = [
-  { icon: FileText, label: "README", desc: "Project overview and structure", href: "/docs" },
-  { icon: Layers, label: "Changelog", desc: "Version history and releases", href: "/changelog" },
-  { icon: Zap, label: "Roadmap", desc: "Upcoming features and timeline", href: "/roadmap" },
-];
+const QUICK_LINK_ICONS: LucideIcon[] = [FileText, Layers, Zap];
+const QUICK_LINK_HREFS = ["/docs", "/changelog", "/roadmap"];
 
 export default function DocsPage() {
   const { t } = useLandingLocale();
+
+  const guides = useMemo(
+    () =>
+      tIndexed<{ title: string; desc: string }>(
+        t,
+        'docsPage.guides',
+        6,
+        ['title', 'desc'],
+      ).map((guide, i) => ({
+        ...guide,
+        icon: GUIDE_ICONS[i],
+        ...GUIDE_COLORS[i],
+        links: tList(t, `docsPage.guides.${i}.links`, 3).map((label) => ({
+          label,
+          href: "/docs",
+          isExternal: false,
+        })),
+      })),
+    [t],
+  );
+
+  const quickLinks = useMemo(
+    () =>
+      tIndexed<{ label: string; desc: string }>(
+        t,
+        'docsPage.quickLinks',
+        3,
+        ['label', 'desc'],
+      ).map((link, i) => ({
+        ...link,
+        icon: QUICK_LINK_ICONS[i],
+        href: QUICK_LINK_HREFS[i],
+      })),
+    [t],
+  );
+
   return (
     <main className="relative">
       <Navbar />
@@ -134,7 +105,7 @@ export default function DocsPage() {
           >
             <BookOpen className="w-4 h-4 text-accent-cyan" />
             <span className="text-xs font-semibold tracking-wide text-white/80 uppercase">
-              Documentation
+              {t('docsPage.badge')}
             </span>
           </motion.div>
 
@@ -145,9 +116,9 @@ export default function DocsPage() {
             custom={1}
             className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight leading-[1.1] mb-6"
           >
-            <span className="text-white">Everything You Need</span>
+            <span className="text-white">{t('docsPage.title')}</span>
             <br />
-            <span className="gradient-text">to Ship Fast</span>
+            <span className="gradient-text">{t('docsPage.titleHighlight')}</span>
           </motion.h1>
 
           <motion.p
@@ -157,8 +128,7 @@ export default function DocsPage() {
             custom={2}
             className="max-w-xl mx-auto text-base sm:text-lg text-white/50 leading-relaxed"
           >
-            Comprehensive guides for setup, deployment, API integration, and
-            customization. Built for developers who value their time.
+            {t('docsPage.sub')}
           </motion.p>
         </div>
       </section>
@@ -208,10 +178,11 @@ export default function DocsPage() {
             className="text-center mb-12"
           >
             <h2 className="text-2xl sm:text-3xl font-extrabold text-white mb-3">
-              Developer <span className="gradient-text">Guides</span>
+              {t('docsPage.guides.title')}{' '}
+              <span className="gradient-text">{t('docsPage.guides.titleHighlight')}</span>
             </h2>
             <p className="text-base text-white/60 max-w-xl mx-auto">
-              Step-by-step documentation for every part of the platform.
+              {t('docsPage.guides.sub')}
             </p>
           </motion.div>
 
@@ -271,15 +242,14 @@ export default function DocsPage() {
           >
             <Sparkles className="w-8 h-8 text-accent-cyan mx-auto mb-4" />
             <h2 className="text-2xl sm:text-3xl font-extrabold text-white mb-4">
-              Can't Find What You Need?
+              {t('docsPage.support.title')}
             </h2>
             <p className="text-sm sm:text-base text-white/60 max-w-lg mx-auto mb-8">
-              Our team responds to every support request via email.
-              For priority support, Extended license holders get direct email access.
+              {t('docsPage.support.sub')}
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               <a href="/contact" className="btn-primary">
-                Contact Support
+                {t('docsPage.support.button')}
                 <ArrowRight className="w-4 h-4" />
               </a>
             </div>

@@ -1,82 +1,110 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { withAuth, withPermission } from '@/lib/with-permission';
+import { withOrg, withOrgPermission } from '@/lib/with-permission';
+import { assertCandidateInOrg } from '@/lib/tenant-guards';
+import type { SessionUser } from '@/lib/auth';
+import { allowIntegrationStubs } from '@/lib/integration-stubs';
+import { checkrApiJson } from '@/lib/checkr-client';
+import { resolveCheckrApiKey } from '@/lib/org-credentials';
 
-// Checkr API Integration
-const CHECKR_API_URL = process.env.CHECKR_API_URL || 'https://api.checkr.com/v1';
-const CHECKR_API_KEY = process.env.CHECKR_API_KEY;
-
-/** Call real Checkr API. Throws on failure. */
-async function callCheckrApi(candidate: { name: string }, email: string | null, checkTypes: string[]): Promise<string> {
-  if (!CHECKR_API_KEY) throw new Error('CHECKR_API_KEY not set');
+async function callCheckrApi(
+  organizationId: string,
+  candidate: { name: string },
+  email: string | null,
+  checkTypes: string[],
+): Promise<string> {
   const [firstName, ...rest] = candidate.name.trim().split(' ');
   const lastName = rest.join(' ') || firstName;
 
-  // 1. Create candidate
-  const basicAuth = Buffer.from(`${CHECKR_API_KEY}:`).toString('base64');
-  const headers = { 'Authorization': `Basic ${basicAuth}`, 'Content-Type': 'application/json' };
-
-  const candRes = await fetch(`${CHECKR_API_URL}/candidates`, {
+  const { id: checkrCandidateId } = await checkrApiJson<{ id: string }>(organizationId, '/candidates', {
     method: 'POST',
-    headers,
-    body: JSON.stringify({ first_name: firstName, last_name: lastName, ...(email ? { email } : {}) }),
+    body: JSON.stringify({
+      first_name: firstName,
+      last_name: lastName,
+      ...(email ? { email } : {}),
+    }),
   });
-  if (!candRes.ok) throw new Error(`Checkr candidate creation failed: ${candRes.status}`);
-  const { id: checkrCandidateId } = await candRes.json() as { id: string };
 
-  // 2. Create report
   const pkg = checkTypes.includes('employment') ? 'driver_standard' : 'tasker_standard';
-  const reportRes = await fetch(`${CHECKR_API_URL}/reports`, {
+  const { id: reportId } = await checkrApiJson<{ id: string }>(organizationId, '/reports', {
     method: 'POST',
-    headers,
     body: JSON.stringify({ package: pkg, candidate_id: checkrCandidateId }),
   });
-  if (!reportRes.ok) throw new Error(`Checkr report creation failed: ${reportRes.status}`);
-  const { id: reportId } = await reportRes.json() as { id: string };
   return reportId;
 }
 
-// POST /api/background-checks/request - Initiate background check
-export const POST = withPermission('RUN_BACKGROUND_CHECKS', async (request: NextRequest) => {
+export const POST = withOrgPermission('RUN_BACKGROUND_CHECKS', async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
-    const { 
-      candidateId, 
+    const {
+      candidateId,
       applicationId,
       requestedById,
       checkTypes = ['criminal', 'employment', 'education'],
     } = await request.json();
 
-    // Get candidate details
-    const candidate = await prisma.candidate.findUnique({
-      where: { id: candidateId },
-    });
+    const ownership = await assertCandidateInOrg(candidateId, session.organizationId);
+    if (!ownership.ok) return ownership.response;
 
+    const candidate = await prisma.candidate.findFirst({
+      where: { id: candidateId, organizationId: session.organizationId! },
+    });
     if (!candidate) {
       return NextResponse.json({ error: 'Candidate not found' }, { status: 404 });
     }
 
-    // Create background check record
     const bgCheck = await prisma.backgroundCheck.create({
       data: {
         candidateId,
         applicationId,
         provider: 'CHECKR',
         status: 'pending',
-        requestedById,
+        requestedById: requestedById || session.id,
         checkTypes,
         consentObtained: true,
       },
     });
 
-    // Attempt real Checkr API call; fall back to stub if key not configured
-    let externalId = `stub-${Date.now()}`;
-    if (CHECKR_API_KEY) {
+    const apiKey = await resolveCheckrApiKey(session.organizationId);
+    let externalId: string;
+    if (apiKey) {
       try {
-        const email = (candidate as { email?: string }).email ?? null;
-        externalId = await callCheckrApi(candidate, email, checkTypes);
+        externalId = await callCheckrApi(
+          session.organizationId!,
+          candidate,
+          candidate.email ?? null,
+          checkTypes,
+        );
       } catch (checkrErr) {
-        console.error('[Checkr] API call failed, using stub:', checkrErr);
+        console.error('[Checkr] API call failed:', checkrErr);
+        if (!allowIntegrationStubs()) {
+          await prisma.backgroundCheck.update({
+            where: { id: bgCheck.id },
+            data: { status: 'failed' as any },
+          });
+          return NextResponse.json(
+            {
+              error:
+                'Checkr API call failed. Verify your org Checkr API key in Settings → Integrations.',
+            },
+            { status: 502 },
+          );
+        }
+        externalId = `stub-${Date.now()}`;
       }
+    } else if (allowIntegrationStubs()) {
+      externalId = `stub-${Date.now()}`;
+    } else {
+      await prisma.backgroundCheck.update({
+        where: { id: bgCheck.id },
+        data: { status: 'failed' as any },
+      });
+      return NextResponse.json(
+        {
+          error:
+            'Checkr is not configured. Add your Checkr API key under Settings → Integrations or API Keys (BYOK). Stubs are disabled in production.',
+        },
+        { status: 503 },
+      );
     }
 
     await prisma.backgroundCheck.update({
@@ -88,7 +116,6 @@ export const POST = withPermission('RUN_BACKGROUND_CHECKS', async (request: Next
       success: true,
       backgroundCheckId: bgCheck.id,
       message: 'Background check initiated',
-      // In production: checkrCandidateId: checkrResponse.id
     });
   } catch (error) {
     console.error('Error initiating background check:', error);
@@ -96,40 +123,28 @@ export const POST = withPermission('RUN_BACKGROUND_CHECKS', async (request: Next
   }
 });
 
-// GET /api/background-checks/request - Get background check status
-export const GET = withAuth(async (request: NextRequest, _ctx, session) => {
+export const GET = withOrg(async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
     const { searchParams } = new URL(request.url);
     const candidateId = searchParams.get('candidateId');
-    const orgFilter = session.organizationId ? { candidate: { organizationId: session.organizationId } } : {};
+    const orgId = session.organizationId!;
+
+    if (candidateId) {
+      const ownership = await assertCandidateInOrg(candidateId, orgId);
+      if (!ownership.ok) return ownership.response;
+    }
 
     const checks = await prisma.backgroundCheck.findMany({
-      where: { ...orgFilter, ...(candidateId ? { candidateId } : {}) },
+      where: {
+        candidate: { organizationId: orgId },
+        ...(candidateId ? { candidateId } : {}),
+      },
       include: {
-        candidate: {
-          select: { id: true, name: true, email: true },
-        },
-        application: {
-          select: {
-            job: {
-              select: { title: true },
-            },
-          },
-        },
+        candidate: { select: { id: true, name: true, email: true } },
+        application: { select: { job: { select: { title: true } } } },
       },
       orderBy: { createdAt: 'desc' },
     });
-
-    // In production, fetch real-time status from Checkr
-    // const updatedChecks = await Promise.all(
-    //   checks.map(async (check) => {
-    //     if (check.externalId) {
-    //       const status = await getCheckrStatus(check.externalId);
-    //       return { ...check, status };
-    //     }
-    //     return check;
-    //   })
-    // );
 
     return NextResponse.json(checks);
   } catch (error) {
@@ -138,17 +153,18 @@ export const GET = withAuth(async (request: NextRequest, _ctx, session) => {
   }
 });
 
-// POST /api/background-checks/webhook - Checkr webhook handler
-export const PATCH = withPermission('RUN_BACKGROUND_CHECKS', async (request: NextRequest) => {
+export const PATCH = withOrgPermission('RUN_BACKGROUND_CHECKS', async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
     const payload = await request.json();
-    
-    // Handle Checkr webhook events
     const { event, data } = payload;
-    
-    if (event === 'report.completed') {
-      await prisma.backgroundCheck.updateMany({
-        where: { externalId: data.candidate_id },
+    const orgId = session.organizationId!;
+
+    if (event === 'report.completed' && data?.candidate_id) {
+      const result = await prisma.backgroundCheck.updateMany({
+        where: {
+          externalId: data.candidate_id,
+          candidate: { organizationId: orgId },
+        },
         data: {
           status: 'complete',
           completedAt: new Date(),
@@ -157,33 +173,17 @@ export const PATCH = withPermission('RUN_BACKGROUND_CHECKS', async (request: Nex
             reportId: data.id,
             adjudication: data.adjudication,
             status: data.status,
-            completedAt: data.completed_at,
           },
         },
       });
-    } else if (event === 'report.cleared') {
-      await prisma.backgroundCheck.updateMany({
-        where: { externalId: data.candidate_id },
-        data: {
-          status: 'clear',
-          resultSummary: 'clear',
-          completedAt: new Date(),
-        },
-      });
-    } else if (event === 'report.consider') {
-      await prisma.backgroundCheck.updateMany({
-        where: { externalId: data.candidate_id },
-        data: {
-          status: 'consider',
-          resultSummary: 'consider',
-          completedAt: new Date(),
-        },
-      });
+      if (result.count === 0) {
+        return NextResponse.json({ error: 'Background check not found' }, { status: 404 });
+      }
     }
 
-    return NextResponse.json({ received: true });
+    return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('Error handling webhook:', error);
-    return NextResponse.json({ error: 'Webhook failed' }, { status: 500 });
+    console.error('Error updating background check:', error);
+    return NextResponse.json({ error: 'Failed to update check' }, { status: 500 });
   }
 });

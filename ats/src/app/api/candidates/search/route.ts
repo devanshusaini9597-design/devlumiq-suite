@@ -3,9 +3,18 @@ import { prisma } from '@/lib/prisma';
 import { ciFilter } from '@/lib/db-helpers';
 import { stageToDisplay } from '@/lib/api-helpers';
 import { withPermission } from '@/lib/with-permission';
+import {
+  isOrgBlindScreeningEnabled,
+  maskCandidateForList,
+  shouldBlindScreen,
+} from '@/lib/blind-screening';
 
 export const GET = withPermission('VIEW_CANDIDATES', async (req: NextRequest, _ctx, session) => {
   try {
+    const blindEnabled = shouldBlindScreen(
+      session.role,
+      await isOrgBlindScreeningEnabled(session.organizationId),
+    );
     const { searchParams } = new URL(req.url);
     const query = searchParams.get('q') || '';
     const skills = searchParams.get('skills')?.split(',').filter(Boolean) || [];
@@ -74,33 +83,38 @@ export const GET = withPermission('VIEW_CANDIDATES', async (req: NextRequest, _c
     }
 
     // Transform to match the format expected by frontend
-    const list = candidates.map((c) => {
+    const list = candidates.map((c, i) => {
       const app = c.applications[0];
       const position = app?.job?.title ?? c.currentTitle ?? '';
       const status = app ? stageToDisplay(app.stage) : 'Applied';
-      return {
-        id: c.id,
-        name: c.name,
-        email: c.email,
-        phone: c.phone ?? '',
-        position,
-        source: c.source ?? '',
-        status,
-        experience: c.experience ?? null,
-        skills: c.skills ?? [],
-        tags: c.tags ?? [],
-        createdAt: c.createdAt.toISOString(),
-        applications: c.applications,
-        interviews: c.interviews,
-        notes: c.notes,
-        comments: c.comments
-      };
+      return maskCandidateForList(
+        {
+          id: c.id,
+          name: c.name,
+          email: c.email,
+          phone: c.phone ?? '',
+          position,
+          source: c.source ?? '',
+          status,
+          experience: c.experience ?? null,
+          skills: c.skills ?? [],
+          tags: c.tags ?? [],
+          createdAt: c.createdAt.toISOString(),
+          applications: c.applications,
+          interviews: c.interviews,
+          notes: c.notes,
+          comments: c.comments,
+        },
+        i,
+        blindEnabled,
+      );
     });
 
-    return NextResponse.json({ 
+    return NextResponse.json({
       candidates: list,
       total: list.length,
-      filters: { skills, experience, tags, source, stage }
+      filters: { skills, experience, tags, source, stage },
+      blindScreening: blindEnabled,
     });
   } catch {
     return NextResponse.json({ candidates: [], total: 0 }, { status: 500 });

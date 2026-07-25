@@ -41,11 +41,11 @@ npm run dev:hrms      # http://localhost:3002
 
 ```json
 {
-  "productName": "ATSFlow",
+  "productName": "DevLumiq Suite",
   "urls": {
-    "landing": "https://workflow.mk",
-    "ats": "https://ats.workflow.mk",
-    "hrms": "https://hr.workflow.mk"
+    "landing": "https://devlumiq-suite.vercel.app",
+    "ats": "https://devlumiq-ats-suite.vercel.app",
+    "hrms": "https://devlumiq-hrms-suite.vercel.app"
   },
   "database": {
     "landing": "mysql://user:pass@localhost:3306/cpanel_landing",
@@ -81,7 +81,7 @@ npm run dev:hrms      # http://localhost:3002
 | Bundle registration wired | Done |
 | ATS ↔ HRMS hire sync | Done (automatic via platform tenant linking) |
 | SSO secrets synced | Done |
-| Unified Super Admin | Done (`workflow.mk/super-admin`) |
+| Unified Super Admin | Done (`devlumiq-suite.vercel.app/super-admin`) |
 | Single login + user table | Done (`/login` + Platform DB) |
 | One-command suite setup | Done |
 | Stripe / SMTP | **You configure** (optional until go-live) |

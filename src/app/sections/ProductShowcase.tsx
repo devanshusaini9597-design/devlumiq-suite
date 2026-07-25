@@ -4,39 +4,33 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Sparkles, Briefcase, Building2 } from 'lucide-react';
 import { fadeUp, stagger } from '@/lib/landing-animations';
-
-const atsFeatures = [
-  { title: 'Kanban Pipeline', desc: 'Drag-and-drop candidate pipeline with real-time stage changes persisted to the database' },
-  { title: 'AI-Powered Tools', desc: 'Resume parsing, candidate ranking, screening, JD generation & email drafting — with or without OpenAI' },
-  { title: 'Interview Calendar', desc: 'FullCalendar integration with scheduling, scoring, and Google/Outlook sync-ready architecture' },
-  { title: 'Multi-Language Support', desc: 'Full i18n with English, Spanish, French, German, Arabic, Hindi, Chinese, Japanese, Russian & Portuguese' },
-  { title: 'Chrome Extension', desc: 'Import LinkedIn profiles directly into your candidate database with one click' },
-  { title: 'Email Automation', desc: 'Sequences, templates with variable substitution, and automated drip campaigns' },
-  { title: 'Careers Portal', desc: 'Branded public careers page with custom application forms and social sharing' },
-  { title: 'Analytics & Reports', desc: 'Pipeline metrics, time-to-hire, source quality analytics with PDF/Excel export' },
-];
-
-const hrmsFeatures = [
-  { title: 'Employee Directory', desc: 'Complete profiles, org chart, department/designation management and advanced search' },
-  { title: 'Attendance & Timesheets', desc: 'Daily check-in/out, shift management, weekly timesheet submission and approval workflows' },
-  { title: 'Leave Management', desc: 'Leave types, balance tracking, multi-level approvals, calendar view and carry-forward rules' },
-  { title: 'Payroll & Tax', desc: 'CTC breakdown, salary structures, payslip generation, 80C/HRA/LTA/TDS tax declarations' },
-  { title: 'Performance Reviews', desc: 'Scheduled reviews, ratings, 360-degree feedback, goal tracking and calibration' },
-  { title: 'Onboarding & Offboarding', desc: 'Checklists, task tracking, buddy assignment and orientation scheduling for joiners and leavers' },
-  { title: 'Training Programs', desc: 'Training catalogue, enrollments, attendance tracking, certificates and feedback' },
-  { title: 'Expenses & Benefits', desc: 'Expense claims with approval workflows, benefit plans, and compensation reviews' },
-];
-
-const atsExtras = ['WhatsApp Messaging', 'Background Checks', 'Referral Program', 'E-Signatures', 'Skill Assessments', 'Webhooks & API', 'Zapier Integration', 'Job Board Posting'];
-const hrmsExtras = ['Asset Management', 'Help Desk', 'Surveys', 'Document Templates', 'Announcements', 'Audit Logs', 'Internal Job Postings', 'Company Calendar'];
+import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
+import { tIndexed, tList } from '@/lib/landing-i18n-helpers';
 
 export default function ProductShowcase() {
+  const { t } = useLandingLocale();
   const [activeTab, setActiveTab] = useState<'ats' | 'hrms'>('ats');
+
+  const atsFeatures = tIndexed<{ title: string; desc: string }>(
+    t,
+    'productShowcase.ats.features',
+    8,
+    ['title', 'desc'],
+  );
+  const hrmsFeatures = tIndexed<{ title: string; desc: string }>(
+    t,
+    'productShowcase.hrms.features',
+    8,
+    ['title', 'desc'],
+  );
+  const atsExtras = tList(t, 'productShowcase.ats.extras', 8);
+  const hrmsExtras = tList(t, 'productShowcase.hrms.extras', 8);
+
   const features = activeTab === 'ats' ? atsFeatures : hrmsFeatures;
   const extras = activeTab === 'ats' ? atsExtras : hrmsExtras;
 
   return (
-    <section id="modules" className="py-28 relative overflow-hidden">
+    <section id="modules" className="py-16 sm:py-24 lg:py-28 relative overflow-x-clip">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <motion.div
           variants={fadeUp}
@@ -48,16 +42,15 @@ export default function ProductShowcase() {
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-strong mb-5">
             <Sparkles className="w-3.5 h-3.5 text-accent-cyan" />
             <span className="text-[11px] font-semibold tracking-widest text-white/60 uppercase">
-              Two Powerful Platforms
+              {t('productShowcase.badge')}
             </span>
           </div>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white mb-5">
-            Everything You Need.{" "}
-            <span className="gradient-text">One Suite.</span>
+            {t('productShowcase.title')}{' '}
+            <span className="gradient-text">{t('productShowcase.titleHighlight')}</span>
           </h2>
           <p className="max-w-2xl mx-auto text-base sm:text-lg text-white/60 px-2">
-            A full-featured Applicant Tracking System and Human Resource Management
-            System — each powerful on its own, unstoppable together.
+            {t('productShowcase.sub')}
           </p>
         </motion.div>
 
@@ -79,7 +72,7 @@ export default function ProductShowcase() {
               }`}
             >
               <Briefcase className="w-3.5 h-3.5 sm:w-4 sm:h-4 hidden sm:block flex-shrink-0" />
-              <span className="hidden sm:inline">ATS —</span> Recruitment
+              <span className="hidden sm:inline">{t('productShowcase.tab.atsFull')}</span> {t('productShowcase.tab.ats')}
             </button>
             <button
               onClick={() => setActiveTab('hrms')}
@@ -90,7 +83,7 @@ export default function ProductShowcase() {
               }`}
             >
               <Building2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 hidden sm:block flex-shrink-0" />
-              <span className="hidden sm:inline">HRMS —</span> People Ops
+              <span className="hidden sm:inline">{t('productShowcase.tab.hrmsFull')}</span> {t('productShowcase.tab.hrms')}
             </button>
           </div>
         </motion.div>

@@ -1,32 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { withPermission, withAuth } from '@/lib/with-permission';
+import { withOrg, withOrgPermission } from '@/lib/with-permission';
+import { assertCandidateInOrg } from '@/lib/tenant-guards';
+import { notifyInterviewScheduled } from '@/lib/integrations/notify';
 
 // id param = candidateId (used from the candidate profile page)
-export const GET = withAuth(async (_req: NextRequest, ctx, session) => {
+export const GET = withOrg(async (_req: NextRequest, ctx, session) => {
   try {
     const { id: candidateId } = await (ctx.params as Promise<{ id: string }>);
+    const check = await assertCandidateInOrg(candidateId, session.organizationId);
+    if (!check.ok) return check.response;
 
-    // Verify candidate belongs to user's org
-    if (session.organizationId) {
-      const candidate = await prisma.candidate.findFirst({
-        where: { id: candidateId, organizationId: session.organizationId },
-        select: { id: true },
-      });
-      if (!candidate) {
-        return NextResponse.json({ scores: [] }, { status: 403 });
-      }
-    }
-
-    // Get all interviews for this candidate, with their scores
     const interviews = await prisma.interviewEvent.findMany({
       where: { candidateId },
       include: { scores: { orderBy: { createdAt: 'desc' } } },
     });
 
-    // Flatten scores across all interviews
-    const scores = interviews.flatMap(iv =>
-      iv.scores.map(s => ({
+    const scores = interviews.flatMap((iv) =>
+      iv.scores.map((s) => ({
         id: s.id,
         criteria: s.criteriaName,
         score: s.score,
@@ -34,7 +25,7 @@ export const GET = withAuth(async (_req: NextRequest, ctx, session) => {
         notes: s.notes ?? '',
         scoredBy: s.scoredById,
         createdAt: s.createdAt.toISOString(),
-      }))
+      })),
     );
 
     return NextResponse.json({ scores });
@@ -44,84 +35,78 @@ export const GET = withAuth(async (_req: NextRequest, ctx, session) => {
   }
 });
 
-export const POST = withPermission('SCORE_INTERVIEW', async (req: NextRequest, ctx, session) => {
+export const POST = withOrgPermission('SCORE_INTERVIEW', async (req: NextRequest, ctx, session) => {
   try {
     const { id: candidateId } = await (ctx.params as Promise<{ id: string }>);
+    const check = await assertCandidateInOrg(candidateId, session.organizationId);
+    if (!check.ok) return check.response;
+
     const data = await req.json();
 
-    // Verify candidate belongs to user's org
-    if (session.organizationId) {
-      const candidate = await prisma.candidate.findFirst({
-        where: { id: candidateId, organizationId: session.organizationId },
-        select: { id: true },
-      });
-      if (!candidate) {
-        return NextResponse.json({ error: 'Candidate not found' }, { status: 404 });
-      }
-    }
-
-    // Find or create an interview event for this candidate
     let interview = await prisma.interviewEvent.findFirst({
       where: { candidateId },
       orderBy: { createdAt: 'desc' },
     });
 
     if (!interview) {
-      // Get first admin/recruiter user for scoredById within the same org
-      const user = await prisma.user.findFirst({
-        where: {
-          role: 'ADMIN',
-          ...(session.organizationId ? { organizationId: session.organizationId } : {}),
-        },
-      });
-      if (!user) {
-        return NextResponse.json({ error: 'No admin user found' }, { status: 400 });
-      }
-
       interview = await prisma.interviewEvent.create({
         data: {
-          candidateId,
-          title: 'Interview Scoring',
+          title: 'Interview Evaluation',
           type: 'general',
+          candidateId,
+          assignedToId: session.id,
           start: new Date(),
-          assignedToId: user.id,
+          status: 'completed',
+        },
+      });
+      // Best-effort Slack/Teams notify when a new interview record is created
+      if (session.organizationId) {
+        const candidate = await prisma.candidate.findUnique({
+          where: { id: candidateId },
+          select: { name: true },
+        });
+        void notifyInterviewScheduled(session.organizationId, {
+          candidateName: candidate?.name || 'Candidate',
+          start: interview.start,
+        }).catch(() => {});
+      }
+    }
+
+    const existing = await prisma.interviewScore.findFirst({
+      where: { interviewId: interview.id, criteriaName: data.criteria },
+    });
+
+    let score;
+    if (existing) {
+      score = await prisma.interviewScore.update({
+        where: { id: existing.id },
+        data: { score: data.score, notes: data.notes || '' },
+      });
+    } else {
+      score = await prisma.interviewScore.create({
+        data: {
+          interviewId: interview.id,
+          criteriaName: data.criteria,
+          score: data.score,
+          maxScore: data.maxScore || 5,
+          notes: data.notes || '',
+          scoredById: session.id,
+          weight: 1.0,
         },
       });
     }
 
-    // Get a valid user id for scoredBy
-    let scoredById = data.scoredBy;
-    const userExists = await prisma.user.findFirst({ where: { id: scoredById } });
-    if (!userExists) {
-      const admin = await prisma.user.findFirst({ where: { role: 'ADMIN' } });
-      scoredById = admin?.id ?? '';
-    }
-
-    const score = await prisma.interviewScore.create({
-      data: {
-        interviewId: interview.id,
-        criteriaName: data.criteria,
-        score: data.score,
-        maxScore: data.maxScore || 5,
-        notes: data.notes || '',
-        scoredById,
-        weight: data.weight || 1.0,
-      },
-    });
-
     return NextResponse.json({
-      score: {
-        id: score.id,
-        criteria: score.criteriaName,
-        score: score.score,
-        maxScore: score.maxScore,
-        notes: score.notes ?? '',
-        scoredBy: score.scoredById,
-        createdAt: score.createdAt.toISOString(),
-      },
+      id: score.id,
+      criteria: score.criteriaName,
+      score: score.score,
+      maxScore: score.maxScore,
+      notes: score.notes || '',
+      scoredBy: session.id,
+      createdAt: score.createdAt.toISOString(),
     }, { status: 201 });
-  } catch (error) {
-    console.error('POST score', error);
+  } catch (e) {
+    console.error('POST scores', e);
     return NextResponse.json({ error: 'Failed to save score' }, { status: 500 });
   }
 });

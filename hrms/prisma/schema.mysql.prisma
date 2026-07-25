@@ -27,6 +27,8 @@ model Company {
   atsOrgId                 String?                    @unique
   subscriptionStatus       String                     @default("ACTIVE")
   maxEmployees             Int                        @default(50)
+  /// When true, all org users must complete MFA before a session is issued
+  mfaRequired              Boolean                    @default(false)
   createdAt                DateTime                   @default(now())
   updatedAt                DateTime                   @updatedAt
   users                    AuthUser[]
@@ -83,6 +85,8 @@ model Company {
   TaxInvestmentItem        TaxInvestmentItem[]
   TaxDeadline              TaxDeadline[]
   HrmsWorkflow             HrmsWorkflow[]
+  ssoProviders             SsoProvider[]
+  integrationConfigs       IntegrationConfig[]
 }
 
 model AuthUser {
@@ -93,6 +97,11 @@ model AuthUser {
   name         String
   role         String   @default("HR_ADMIN")
   isActive     Boolean  @default(true)
+  mfaEnabled      Boolean   @default(false)
+  mfaSecret       String?
+  mfaBackupCodes  String?
+  mfaVerifiedAt   DateTime?
+  tokenVersion    Int       @default(0)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -1670,6 +1679,55 @@ model HRMSSubscription {
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
+  @@index([companyId])
+}
+
+model SsoProvider {
+  id               String   @id @default(uuid())
+  companyId        String
+  company          Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  provider         String   // oidc | saml | okta | azure | google
+  enabled          Boolean  @default(false)
+  // OIDC
+  issuer           String?
+  clientId         String?
+  clientSecret     String?
+  authorizationEndpoint String?
+  tokenEndpoint    String?
+  userinfoEndpoint String?
+  jwksUri          String?
+  scopes           String   @default("openid email profile")
+  // SAML
+  entityId         String?
+  ssoUrl           String?
+  certificate      String?
+  // Behaviour
+  autoProvision    Boolean  @default(true)
+  defaultRole      String   @default("HR_ADMIN")
+  attributeEmail   String   @default("email")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([companyId, provider])
+  @@index([companyId])
+}
+
+// Slack / Teams / Calendar / WhatsApp / Accounting connection settings
+model IntegrationConfig {
+  id             String   @id @default(uuid())
+  companyId      String
+  company        Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  provider       String   // slack | teams | google_calendar | outlook | whatsapp | quickbooks | xero | razorpayx
+  enabled        Boolean  @default(false)
+  accessToken    String?
+  refreshToken   String?
+  webhookUrl     String?
+  externalId     String?
+  metadata       Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([companyId, provider])
   @@index([companyId])
 }
 

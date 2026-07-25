@@ -1,35 +1,183 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { withPermission } from '@/lib/with-permission';
+import { withOrgPermission } from '@/lib/with-permission';
+import { assertJobInOrg } from '@/lib/tenant-guards';
+import type { SessionUser } from '@/lib/auth';
+import { allowIntegrationStubs } from '@/lib/integration-stubs';
+import { resolveOrgCredential, type ByokProvider } from '@/lib/org-credentials';
 
 /**
- * ⚠️  JOB BOARD POSTING — STUB IMPLEMENTATION
+ * Job board posting — BYOK via Settings → Integrations (or host env fallback).
  *
- * This endpoint creates a database record for each board posting but does NOT
- * call any real job board APIs. Live posting to LinkedIn, Indeed, Glassdoor etc.
- * requires individual API partnerships and credentials from each platform.
- *
- * What IS functional:
- *   - DB record creation (workflow, audit trail)
- *   - Status tracking in the ATS UI
- *   - DELETE / GET for managing existing stubs
- *
- * What is NOT functional without additional work:
- *   - Actual job syndication to LinkedIn Jobs API
- *   - Indeed Employer API posting
- *   - Glassdoor Partner API
- *   - Any other external job board
- *
- * HOW TO ENABLE: Replace the stub block in the POST handler below with
- * a real API call per board. The DB upsert logic can remain as-is.
- *
- * DO NOT market this feature as "live job board posting" until integrated.
+ * Partner APIs often require marketplace approval; with valid keys we POST live.
+ * Without credentials: fail-closed in production (unless ALLOW_INTEGRATION_STUBS).
  */
 
-// POST /api/jobboards/post - Post job to multiple boards
-export const POST = withPermission('MANAGE_INTEGRATIONS', async (request: NextRequest) => {
+type BoardPostResult = {
+  board: string;
+  status: string;
+  externalId: string | null;
+  postUrl: string;
+  syncError?: string | null;
+  live: boolean;
+};
+
+function boardToProvider(board: string): ByokProvider | null {
+  const key = board.toUpperCase();
+  if (key === 'LINKEDIN') return 'linkedin';
+  if (key === 'INDEED') return 'indeed';
+  if (key === 'NAUKRI') return 'naukri';
+  return null;
+}
+
+async function resolveBoardCredential(
+  organizationId: string | null | undefined,
+  board: string,
+): Promise<string | null> {
+  const provider = boardToProvider(board);
+  if (!provider) return null;
+  const cred = await resolveOrgCredential(organizationId, provider);
+  return cred?.secret ?? null;
+}
+
+async function postToLinkedIn(
+  token: string,
+  job: { title: string; description: string | null; location: string | null },
+): Promise<{ externalId: string; postUrl: string }> {
+  const res = await fetch('https://api.linkedin.com/rest/jobs', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      'LinkedIn-Version': '202401',
+      'X-Restli-Protocol-Version': '2.0.0',
+    },
+    body: JSON.stringify({
+      title: job.title,
+      description: job.description || '',
+      location: job.location || '',
+    }),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`LinkedIn ${res.status}: ${detail.slice(0, 300)}`);
+  }
+  const data = (await res.json().catch(() => ({}))) as { id?: string; jobPostingUrl?: string };
+  return {
+    externalId: data.id || `linkedin-${Date.now()}`,
+    postUrl: data.jobPostingUrl || '',
+  };
+}
+
+async function postToIndeed(
+  token: string,
+  job: { title: string; description: string | null; location: string | null },
+): Promise<{ externalId: string; postUrl: string }> {
+  const res = await fetch('https://apis.indeed.com/ads/v1/jobs', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      title: job.title,
+      description: job.description || '',
+      location: job.location || '',
+    }),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`Indeed ${res.status}: ${detail.slice(0, 300)}`);
+  }
+  const data = (await res.json().catch(() => ({}))) as { jobKey?: string; url?: string };
+  return {
+    externalId: data.jobKey || `indeed-${Date.now()}`,
+    postUrl: data.url || '',
+  };
+}
+
+async function postToNaukri(
+  apiKey: string,
+  job: { title: string; description: string | null; location: string | null },
+): Promise<{ externalId: string; postUrl: string }> {
+  const res = await fetch('https://www.naukri.com/recruiters/api/v1/jobs', {
+    method: 'POST',
+    headers: {
+      'X-API-Key': apiKey,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      title: job.title,
+      description: job.description || '',
+      location: job.location || '',
+    }),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`Naukri ${res.status}: ${detail.slice(0, 300)}`);
+  }
+  const data = (await res.json().catch(() => ({}))) as { jobId?: string; url?: string };
+  return {
+    externalId: data.jobId || `naukri-${Date.now()}`,
+    postUrl: data.url || '',
+  };
+}
+
+async function attemptLivePost(
+  organizationId: string | null | undefined,
+  board: string,
+  job: { title: string; description: string | null; location: string | null },
+): Promise<{ externalId: string; postUrl: string } | null> {
+  const cred = await resolveBoardCredential(organizationId, board);
+  if (!cred) return null;
+  const key = board.toUpperCase();
+  if (key === 'LINKEDIN') return postToLinkedIn(cred, job);
+  if (key === 'INDEED') return postToIndeed(cred, job);
+  if (key === 'NAUKRI') return postToNaukri(cred, job);
+  return null;
+}
+
+async function upsertBoardPosting(data: {
+  jobId: string;
+  board: string;
+  status: string;
+  externalId: string | null;
+  postUrl: string;
+  syncError?: string | null;
+}) {
+  const existing = await prisma.jobBoardIntegration.findFirst({
+    where: { jobId: data.jobId, board: data.board as any },
+  });
+  if (existing) {
+    return prisma.jobBoardIntegration.update({
+      where: { id: existing.id },
+      data: {
+        status: data.status,
+        externalId: data.externalId,
+        postUrl: data.postUrl,
+        syncError: data.syncError ?? null,
+        postedAt: new Date(),
+      },
+    });
+  }
+  return prisma.jobBoardIntegration.create({
+    data: {
+      jobId: data.jobId,
+      board: data.board as any,
+      status: data.status,
+      externalId: data.externalId,
+      postUrl: data.postUrl,
+      syncError: data.syncError ?? null,
+    },
+  });
+}
+
+export const POST = withOrgPermission('MANAGE_INTEGRATIONS', async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
     const { jobId, boards } = await request.json();
+
+    const jobCheck = await assertJobInOrg(jobId, session.organizationId);
+    if (!jobCheck.ok) return jobCheck.response;
 
     const job = await prisma.job.findUnique({
       where: { id: jobId },
@@ -40,36 +188,117 @@ export const POST = withPermission('MANAGE_INTEGRATIONS', async (request: NextRe
       return NextResponse.json({ error: 'Job not found' }, { status: 404 });
     }
 
-    const postings = await Promise.all(
-      boards.map(async (board: string) => {
-        // ── STUB: Replace this block with real board-specific API calls ──────
-        // Example for LinkedIn:
-        //   const res = await fetch('https://api.linkedin.com/v2/jobPostings', {
-        //     method: 'POST',
-        //     headers: { Authorization: `Bearer ${process.env.LINKEDIN_ACCESS_TOKEN}` },
-        //     body: JSON.stringify({ ...jobPayload }),
-        //   });
-        //   const data = await res.json();
-        //   externalId = data.id; postUrl = data.applyUrl;
-        // ─────────────────────────────────────────────────────────────────────
-        const posting = await prisma.jobBoardIntegration.create({
-          data: {
+    if (!Array.isArray(boards) || boards.length === 0) {
+      return NextResponse.json({ error: 'boards array is required' }, { status: 400 });
+    }
+
+    const results: BoardPostResult[] = [];
+    const errors: { board: string; error: string }[] = [];
+    let anyCredential = false;
+
+    for (const board of boards as string[]) {
+      const cred = await resolveBoardCredential(session.organizationId, board);
+      if (cred) anyCredential = true;
+
+      try {
+        const live = await attemptLivePost(session.organizationId, board, {
+          title: job.title,
+          description: job.description,
+          location: job.location,
+        });
+
+        if (live) {
+          const posting = await upsertBoardPosting({
             jobId,
-            board: board as any,
+            board,
+            status: 'published',
+            externalId: live.externalId,
+            postUrl: live.postUrl,
+            syncError: null,
+          });
+          results.push({
+            board,
+            status: posting.status,
+            externalId: posting.externalId,
+            postUrl: posting.postUrl || '',
+            live: true,
+          });
+        } else if (allowIntegrationStubs()) {
+          const posting = await upsertBoardPosting({
+            jobId,
+            board,
             status: 'draft',
             externalId: `stub-${board.toLowerCase()}-${Date.now()}`,
             postUrl: '',
-          },
+            syncError: null,
+          });
+          results.push({
+            board,
+            status: posting.status,
+            externalId: posting.externalId,
+            postUrl: posting.postUrl || '',
+            live: false,
+          });
+        } else {
+          const message = `No API credentials for ${board}. Paste keys in Settings → Integrations (LinkedIn / Indeed / Naukri), or set host env LINKEDIN_JOBS_ACCESS_TOKEN / INDEED_API_KEY / NAUKRI_API_KEY.`;
+          errors.push({ board, error: message });
+          const posting = await upsertBoardPosting({
+            jobId,
+            board,
+            status: 'draft',
+            externalId: null,
+            postUrl: '',
+            syncError: message,
+          });
+          results.push({
+            board,
+            status: posting.status,
+            externalId: posting.externalId,
+            postUrl: '',
+            syncError: message,
+            live: false,
+          });
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Board post failed';
+        errors.push({ board, error: message });
+        const posting = await upsertBoardPosting({
+          jobId,
+          board,
+          status: 'draft',
+          externalId: null,
+          postUrl: '',
+          syncError: message,
         });
-        return posting;
-      })
-    );
+        results.push({
+          board,
+          status: posting.status,
+          externalId: posting.externalId,
+          postUrl: '',
+          syncError: message,
+          live: false,
+        });
+      }
+    }
 
-    return NextResponse.json({
-      success: true,
-      postings,
-      message: `Job board records staged for ${postings.length} board(s). Live API integration required for actual publishing.`,
-      _stub: true,
+    const payload: Record<string, unknown> = {
+      success: errors.length === 0,
+      postings: results,
+      message: anyCredential
+        ? `Processed ${results.length} board(s)${errors.length ? ` with ${errors.length} error(s)` : ''}.`
+        : `Job board records staged for ${results.length} board(s). Live API credentials not configured.`,
+    };
+
+    if (!anyCredential) {
+      payload._stub = true;
+    }
+    if (errors.length) {
+      payload.errors = errors;
+    }
+
+    const failClosed = !anyCredential && !allowIntegrationStubs();
+    return NextResponse.json(payload, {
+      status: failClosed ? 503 : errors.length && anyCredential ? 502 : 200,
     });
   } catch (error) {
     console.error('Error posting to job boards:', error);
@@ -77,9 +306,9 @@ export const POST = withPermission('MANAGE_INTEGRATIONS', async (request: NextRe
   }
 });
 
-// GET /api/jobboards/post - Get job board postings for a job
-export const GET = withPermission('MANAGE_INTEGRATIONS', async (request: NextRequest) => {
+export const GET = withOrgPermission('MANAGE_INTEGRATIONS', async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
+    const orgId = session.organizationId!;
     const { searchParams } = new URL(request.url);
     const jobId = searchParams.get('jobId');
 
@@ -87,8 +316,11 @@ export const GET = withPermission('MANAGE_INTEGRATIONS', async (request: NextReq
       return NextResponse.json({ error: 'Job ID required' }, { status: 400 });
     }
 
+    const jobCheck = await assertJobInOrg(jobId, orgId);
+    if (!jobCheck.ok) return jobCheck.response;
+
     const postings = await prisma.jobBoardIntegration.findMany({
-      where: { jobId },
+      where: { jobId, job: { companyId: orgId } },
       orderBy: { postedAt: 'desc' },
     });
 
@@ -99,13 +331,21 @@ export const GET = withPermission('MANAGE_INTEGRATIONS', async (request: NextReq
   }
 });
 
-// DELETE /api/jobboards/post - Remove job from board
-export const DELETE = withPermission('MANAGE_INTEGRATIONS', async (request: NextRequest) => {
+export const DELETE = withOrgPermission('MANAGE_INTEGRATIONS', async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
+    const orgId = session.organizationId!;
     const { postingId } = await request.json();
 
+    const posting = await prisma.jobBoardIntegration.findFirst({
+      where: { id: postingId, job: { companyId: orgId } },
+    });
+
+    if (!posting) {
+      return NextResponse.json({ error: 'Posting not found' }, { status: 404 });
+    }
+
     await prisma.jobBoardIntegration.delete({
-      where: { id: postingId },
+      where: { id: posting.id },
     });
 
     return NextResponse.json({ success: true });

@@ -11,7 +11,7 @@ export default function DashboardMockup() {
         </div>
         <div className="flex-1 mx-8">
           <div className="max-w-sm mx-auto h-6 rounded-md bg-white/5 flex items-center justify-center">
-            <span className="text-[10px] text-white/40 font-mono">hr.workflow.mk/hrms/dashboard</span>
+            <span className="text-[10px] text-white/40 font-mono">hr.devlumiq.com/hrms/dashboard</span>
           </div>
         </div>
       </div>

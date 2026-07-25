@@ -1,47 +1,93 @@
-﻿interface EmailOptions {
+interface EmailOptions {
   to: string;
   subject: string;
   html: string;
   text?: string;
   from?: string;
+  /** When set, also checks org-scoped suppressions */
+  organizationId?: string | null;
 }
 
-// Create reusable transporter
-const createTransporter = async () => {
-  // Dynamic import to avoid webpack issues
+/** Strip CR/LF/NUL so user-controlled values cannot inject SMTP headers. */
+function sanitizeHeaderValue(value: string): string {
+  return value.replace(/[\r\n\x00]/g, '');
+}
+
+// Create transporter — prefers org BYOK SMTP / SendGrid, then host env
+const createTransporter = async (organizationId?: string | null) => {
   const nodemailer = await import('nodemailer');
-  
-  // Use SMTP credentials from environment variables
-  return nodemailer.default.createTransport({
-    host: process.env.SMTP_HOST || 'smtp.gmail.com',
-    port: parseInt(process.env.SMTP_PORT || '587'),
-    secure: process.env.SMTP_SECURE === 'true',
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-    tls: {
-      rejectUnauthorized: false,
-    },
-  });
+  const { resolveSmtpConfig } = await import('@/lib/org-credentials');
+  const cfg = await resolveSmtpConfig(organizationId);
+
+  if (!cfg) {
+    throw new Error(
+      'Email is not configured. Add SMTP or SendGrid under Settings → API Keys (BYOK), or set SMTP_HOST/SMTP_USER/SMTP_PASS.',
+    );
+  }
+
+  return {
+    transporter: nodemailer.default.createTransport({
+      host: cfg.host,
+      port: cfg.port,
+      secure: cfg.secure,
+      auth: { user: cfg.user, pass: cfg.pass },
+      disableFileAccess: true,
+      disableUrlAccess: true,
+      tls: { rejectUnauthorized: false },
+    }),
+    cfg,
+  };
 };
 
 export async function sendEmail(options: EmailOptions): Promise<boolean> {
   try {
-    const transporter = await createTransporter();
+    const { isSuppressed, suppressEmail, isHardBounceError } = await import(
+      '@/lib/email-suppression'
+    );
+    if (await isSuppressed(options.to, options.organizationId)) {
+      const { logger } = await import('@/lib/logger');
+      logger.info('email.skipped_suppressed', {
+        to: options.to,
+        organizationId: options.organizationId,
+      });
+      return false;
+    }
+
+    const { transporter, cfg } = await createTransporter(options.organizationId);
+    const fromEmail = cfg.fromEmail || cfg.user;
+    const fromName = cfg.fromName || process.env.FROM_NAME || 'Recruitment Team';
 
     const info = await transporter.sendMail({
-      from: options.from || `"${process.env.FROM_NAME || 'Recruitment Team'}" <${process.env.SMTP_USER}>`,
-      to: options.to,
-      subject: options.subject,
+      from: sanitizeHeaderValue(options.from || `"${fromName}" <${fromEmail}>`),
+      to: sanitizeHeaderValue(options.to),
+      subject: sanitizeHeaderValue(options.subject),
       html: options.html,
       text: options.text || '',
     });
 
-    console.log('Email sent:', info.messageId);
+    const { logger } = await import('@/lib/logger');
+    logger.info('email.sent', {
+      to: options.to,
+      messageId: info.messageId,
+      source: cfg.source,
+    });
     return true;
   } catch (error) {
     console.error('Error sending email:', error);
+    try {
+      const { suppressEmail, isHardBounceError } = await import('@/lib/email-suppression');
+      if (isHardBounceError(error)) {
+        await suppressEmail({
+          email: options.to,
+          reason: 'bounce',
+          source: 'smtp',
+          organizationId: options.organizationId,
+          details: { error: error instanceof Error ? error.message : String(error) },
+        });
+      }
+    } catch {
+      /* ignore suppression side-effects */
+    }
     return false;
   }
 }
@@ -82,7 +128,7 @@ export function generateApplicationConfirmationEmail(
           <div class="job-title">${jobTitle}</div>
           <p>We have received your application and our team is reviewing it carefully. We aim to get back to all applicants within <strong>5 business days</strong>.</p>
           <p>In the meantime, feel free to explore more about our company and culture.</p>
-          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://ats.workflow.mk'}" class="button">Visit Our Website</a>
+          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://ats.devlumiq.com'}" class="button">Visit Our Website</a>
         </div>
         <div class="footer">
           <p>This is an automated message. Please do not reply to this email.</p>
@@ -162,7 +208,7 @@ export function generateNewApplicationNotificationEmail(
               <span>${new Date().toLocaleString()}</span>
             </div>
           </div>
-          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://ats.workflow.mk'}/dashboard/candidates/${jobId}" class="button">View in Dashboard</a>
+          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://ats.devlumiq.com'}/dashboard/candidates/${jobId}" class="button">View in Dashboard</a>
         </div>
       </div>
     </body>
@@ -177,7 +223,7 @@ Email: ${candidateEmail}
 Position: ${jobTitle}
 Applied: ${new Date().toLocaleString()}
 
-View in Dashboard: ${process.env.NEXT_PUBLIC_APP_URL || 'https://ats.workflow.mk'}/dashboard/candidates/${jobId}
+View in Dashboard: ${process.env.NEXT_PUBLIC_APP_URL || 'https://ats.devlumiq.com'}/dashboard/candidates/${jobId}
   `;
 
   return { subject, html, text };
@@ -190,7 +236,7 @@ export function generateInviteEmail(
   orgName: string,
   setupUrl: string
 ): { subject: string; html: string; text: string } {
-  const subject = `You've been invited to join ${orgName} on DevLumiq ATS`;
+  const subject = `You've been invited to join ${orgName} on DevLumiq Suite`;
 
   const html = `
     <!DOCTYPE html>
@@ -215,11 +261,11 @@ export function generateInviteEmail(
       <div class="container">
         <div class="header">
           <h1>You're invited!</h1>
-          <p>Join your team on DevLumiq ATS</p>
+          <p>Join your team on DevLumiq Suite</p>
         </div>
         <div class="content">
           <p>Hi <strong>${recipientName}</strong>,</p>
-          <p><strong>${inviterName}</strong> has invited you to join their organisation on DevLumiq ATS:</p>
+          <p><strong>${inviterName}</strong> has invited you to join their organisation on DevLumiq Suite:</p>
           <div class="org-badge">${orgName}</div>
           <p>Click the button below to set up your account and choose your password:</p>
           <div style="text-align: center;">
@@ -230,15 +276,15 @@ export function generateInviteEmail(
           </div>
         </div>
         <div class="footer">
-          <p>This is an automated message from DevLumiq ATS. Please do not reply.</p>
-          <p>&copy; ${new Date().getFullYear()} DevLumiq ATS. All rights reserved.</p>
+          <p>This is an automated message from DevLumiq Suite. Please do not reply.</p>
+          <p>&copy; ${new Date().getFullYear()} DevLumiq Suite. All rights reserved.</p>
         </div>
       </div>
     </body>
     </html>
   `;
 
-  const text = `Hi ${recipientName},\n\n${inviterName} has invited you to join ${orgName} on DevLumiq ATS.\n\nSet up your account: ${setupUrl}\n\nThis link expires in 7 days.`;
+  const text = `Hi ${recipientName},\n\n${inviterName} has invited you to join ${orgName} on DevLumiq Suite.\n\nSet up your account: ${setupUrl}\n\nThis link expires in 7 days.`;
 
   return { subject, html, text };
 }
@@ -248,7 +294,7 @@ export function generatePasswordResetEmail(
   recipientName: string,
   resetUrl: string
 ): { subject: string; html: string; text: string } {
-  const subject = 'Reset your DevLumiq ATS password';
+  const subject = 'Reset your DevLumiq Suite password';
 
   const html = `
     <!DOCTYPE html>
@@ -277,7 +323,7 @@ export function generatePasswordResetEmail(
         </div>
         <div class="content">
           <p>Hi <strong>${recipientName}</strong>,</p>
-          <p>Someone (hopefully you) requested a password reset for your DevLumiq ATS account. Click the button below to choose a new password:</p>
+          <p>Someone (hopefully you) requested a password reset for your DevLumiq Suite account. Click the button below to choose a new password:</p>
           <div style="text-align: center;">
             <a href="${resetUrl}" class="button">Reset My Password</a>
           </div>
@@ -289,15 +335,15 @@ export function generatePasswordResetEmail(
           </div>
         </div>
         <div class="footer">
-          <p>This is an automated message from DevLumiq ATS. Please do not reply.</p>
-          <p>&copy; ${new Date().getFullYear()} DevLumiq ATS. All rights reserved.</p>
+          <p>This is an automated message from DevLumiq Suite. Please do not reply.</p>
+          <p>&copy; ${new Date().getFullYear()} DevLumiq Suite. All rights reserved.</p>
         </div>
       </div>
     </body>
     </html>
   `;
 
-  const text = `Hi ${recipientName},\n\nReset your DevLumiq ATS password:\n${resetUrl}\n\nThis link expires in 1 hour.\n\nIf you did not request this, ignore this email.`;
+  const text = `Hi ${recipientName},\n\nReset your DevLumiq Suite password:\n${resetUrl}\n\nThis link expires in 1 hour.\n\nIf you did not request this, ignore this email.`;
 
   return { subject, html, text };
 }
@@ -307,7 +353,7 @@ export function generateEmailVerificationEmail(
   recipientName: string,
   verifyUrl: string
 ): { subject: string; html: string; text: string } {
-  const subject = 'Verify your DevLumiq ATS email address';
+  const subject = 'Verify your DevLumiq Suite email address';
 
   const html = `
     <!DOCTYPE html>
@@ -335,7 +381,7 @@ export function generateEmailVerificationEmail(
         </div>
         <div class="content">
           <p>Hi <strong>${recipientName}</strong>,</p>
-          <p>Thanks for signing up for DevLumiq ATS! Please verify your email address to activate your account:</p>
+          <p>Thanks for signing up for DevLumiq Suite! Please verify your email address to activate your account:</p>
           <div style="text-align: center;">
             <a href="${verifyUrl}" class="button">Verify Email Address</a>
           </div>
@@ -344,15 +390,121 @@ export function generateEmailVerificationEmail(
           </div>
         </div>
         <div class="footer">
-          <p>This is an automated message from DevLumiq ATS. Please do not reply.</p>
-          <p>&copy; ${new Date().getFullYear()} DevLumiq ATS. All rights reserved.</p>
+          <p>This is an automated message from DevLumiq Suite. Please do not reply.</p>
+          <p>&copy; ${new Date().getFullYear()} DevLumiq Suite. All rights reserved.</p>
         </div>
       </div>
     </body>
     </html>
   `;
 
-  const text = `Hi ${recipientName},\n\nVerify your DevLumiq ATS email address:\n${verifyUrl}\n\nThis link expires in 24 hours.`;
+  const text = `Hi ${recipientName},\n\nVerify your DevLumiq Suite email address:\n${verifyUrl}\n\nThis link expires in 24 hours.`;
 
   return { subject, html, text };
 }
+
+// ─── Assessment invite ────────────────────────────────────────────────────────
+export function generateAssessmentInviteEmail(opts: {
+  candidateName: string;
+  templateName: string;
+  duration: number | null;
+  expiresAt: Date | null;
+  takeUrl: string;
+}): { subject: string; html: string; text: string } {
+  const { candidateName, templateName, duration, expiresAt, takeUrl } = opts;
+  const subject = `Assessment invitation: ${templateName}`;
+  const expiresLabel = expiresAt
+    ? expiresAt.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+    : 'soon';
+  const durationLabel = duration ? `${duration} minutes` : 'Untimed';
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; margin: 0; padding: 0; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+        .header { background: linear-gradient(135deg, #0d9488, #14b8a6); padding: 36px 30px; border-radius: 12px 12px 0 0; text-align: center; }
+        .header h1 { color: white; margin: 0; font-size: 24px; font-weight: 800; }
+        .content { background: #f9fafb; padding: 32px 30px; border-radius: 0 0 12px 12px; }
+        .meta { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; margin: 16px 0; font-size: 14px; }
+        .button { display: inline-block; background: linear-gradient(135deg, #0d9488, #14b8a6); color: white !important; padding: 14px 32px; text-decoration: none; border-radius: 10px; font-weight: 700; font-size: 16px; margin: 20px 0; }
+        .footer { text-align: center; margin-top: 28px; color: #9ca3af; font-size: 13px; }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <div class="header"><h1>You're invited to take an assessment</h1></div>
+        <div class="content">
+          <p>Hi <strong>${candidateName}</strong>,</p>
+          <p>Please complete the following assessment as part of your application:</p>
+          <div class="meta">
+            <div><strong>${templateName}</strong></div>
+            <div>Duration: ${durationLabel}</div>
+            <div>Expires: ${expiresLabel}</div>
+          </div>
+          <p>Use the secure link below. Do not share it — it is unique to you.</p>
+          <div style="text-align:center"><a href="${takeUrl}" class="button">Start Assessment</a></div>
+          <p style="font-size:13px;color:#6b7280;word-break:break-all">${takeUrl}</p>
+        </div>
+        <div class="footer"><p>&copy; ${new Date().getFullYear()} DevLumiq Suite</p></div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  const text = `Hi ${candidateName},\n\nPlease complete "${templateName}" (${durationLabel}). Expires: ${expiresLabel}.\n\nStart: ${takeUrl}\n`;
+
+  return { subject, html, text };
+}
+
+// ─── Assessment reminder ──────────────────────────────────────────────────────
+export function generateAssessmentReminderEmail(opts: {
+  candidateName: string;
+  templateName: string;
+  expiresAt: Date;
+  takeUrl: string;
+}): { subject: string; html: string; text: string } {
+  const { candidateName, templateName, expiresAt, takeUrl } = opts;
+  const subject = `Reminder: "${templateName}" expires soon`;
+  const expiresLabel = expiresAt.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; margin: 0; padding: 0; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+        .header { background: #f59e0b; padding: 28px 30px; border-radius: 12px 12px 0 0; text-align: center; }
+        .header h1 { color: white; margin: 0; font-size: 22px; font-weight: 800; }
+        .content { background: #fffbeb; padding: 28px 30px; border-radius: 0 0 12px 12px; border: 1px solid #fde68a; border-top: none; }
+        .button { display: inline-block; background: #0d9488; color: white !important; padding: 12px 28px; text-decoration: none; border-radius: 10px; font-weight: 700; margin: 16px 0; }
+        .footer { text-align: center; margin-top: 24px; color: #9ca3af; font-size: 13px; }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <div class="header"><h1>Assessment reminder</h1></div>
+        <div class="content">
+          <p>Hi <strong>${candidateName}</strong>,</p>
+          <p>Your assessment <strong>${templateName}</strong> expires on <strong>${expiresLabel}</strong>.</p>
+          <p>Please finish and submit before then.</p>
+          <div style="text-align:center"><a href="${takeUrl}" class="button">Continue Assessment</a></div>
+        </div>
+        <div class="footer"><p>&copy; ${new Date().getFullYear()} DevLumiq Suite</p></div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  const text = `Hi ${candidateName},\n\nReminder: "${templateName}" expires ${expiresLabel}.\nContinue: ${takeUrl}\n`;
+
+  return { subject, html, text };
+}
+

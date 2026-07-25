@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { requireAuth } from "@/lib/server-auth";
+import { enforcePlanFeature } from "@/lib/plan-gate";
+import { recordUsage } from "@/lib/usage-meter";
 
 const ALLOWED_ROLES: string[] = [
   "SUPER_ADMIN",
@@ -87,6 +89,11 @@ export async function GET(request: Request) {
     }
 
     const { companyId, role } = auth;
+
+    const blocked = await enforcePlanFeature(companyId, "performance");
+    if (blocked) return blocked;
+    void recordUsage(companyId, "api_calls");
+
     const { searchParams } = new URL(request.url);
 
     const page = parseInt(searchParams.get("page") || "1");
@@ -230,6 +237,10 @@ export async function POST(request: Request) {
     }
 
     const { companyId, role } = auth;
+
+    const blocked = await enforcePlanFeature(companyId, "performance");
+    if (blocked) return blocked;
+    void recordUsage(companyId, "api_calls");
 
     const body = await request.json();
     const required = [

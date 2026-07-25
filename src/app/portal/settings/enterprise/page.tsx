@@ -265,7 +265,7 @@ export default function EnterpriseSettingsPage() {
           <nav className="flex space-x-8">
             {[
               { id: 'sso', label: 'Single Sign-On', icon: '🔐' },
-              { id: 'billing', label: 'Unified Billing', icon: '💳' },
+              { id: 'billing', label: 'Stripe Billing (ATS + HRMS)', icon: '💳' },
               { id: 'residency', label: 'Data Residency', icon: '🌍' },
               { id: 'api', label: 'API Gateway', icon: '🔑' },
               { id: 'audit', label: 'Audit Logs', icon: '📋' },

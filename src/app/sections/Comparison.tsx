@@ -12,6 +12,8 @@ import {
   Shield,
   Cpu,
 } from "lucide-react";
+import { useLandingLocale } from "@/components/providers/LandingLocaleProvider";
+import { tIndexed } from "@/lib/landing-i18n-helpers";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -26,106 +28,33 @@ const stagger = {
   visible: { transition: { staggerChildren: 0.06 } },
 };
 
-/* Real, verifiable feature comparisons. No pricing. No fake claims. */
-const rows = [
-  {
-    feature: "Source code included",
-    workflow: "Complete TypeScript",
-    build: "Your own code",
-    saas: "Not available",
-    workflowTag: "available",
-    buildTag: "available",
-    saasTag: "unavailable",
-  },
-  {
-    feature: "ATS functionality",
-    workflow: "Kanban, AI parsing, scheduling, email",
-    build: "Build from scratch",
-    saas: "Greenhouse, Lever, etc.",
-    workflowTag: "available",
-    buildTag: "effort",
-    saasTag: "available",
-  },
-  {
-    feature: "HRMS functionality",
-    workflow: "Attendance, payroll, leaves, reviews",
-    build: "Build from scratch",
-    saas: "BambooHR, HiBob, etc.",
-    workflowTag: "available",
-    buildTag: "effort",
-    saasTag: "available",
-  },
-  {
-    feature: "Multi-tenant data isolation",
-    workflow: "Company-level isolation built-in",
-    build: "You architect it",
-    saas: "N/A (vendor-hosted)",
-    workflowTag: "available",
-    buildTag: "effort",
-    saasTag: "unavailable",
-  },
-  {
-    feature: "RBAC (Role-based access control)",
-    workflow: "Multiple roles with permission guards",
-    build: "You build it",
-    saas: "Usually enterprise tier",
-    workflowTag: "available",
-    buildTag: "effort",
-    saasTag: "partial",
-  },
-  {
-    feature: "i18n (multiple languages)",
-    workflow: "Multi-language i18n support",
-    build: "You build it",
-    saas: "Limited language support",
-    workflowTag: "available",
-    buildTag: "effort",
-    saasTag: "partial",
-  },
-  {
-    feature: "Self-hosted deployment",
-    workflow: "Vercel, Docker, VPS",
-    build: "Your infrastructure",
-    saas: "Cloud-only (vendor locked)",
-    workflowTag: "available",
-    buildTag: "available",
-    saasTag: "unavailable",
-  },
-  {
-    feature: "Database schema ownership",
-    workflow: "Prisma schema, yours to modify",
-    build: "You design it",
-    saas: "Vendor-controlled schema",
-    workflowTag: "available",
-    buildTag: "available",
-    saasTag: "unavailable",
-  },
-  {
-    feature: "API & webhook access",
-    workflow: "REST endpoints with HMAC webhooks",
-    build: "You build them",
-    saas: "Rate-limited, extra cost",
-    workflowTag: "available",
-    buildTag: "effort",
-    saasTag: "partial",
-  },
-  {
-    feature: "Chrome extension",
-    workflow: "LinkedIn import included",
-    build: "Separate project",
-    saas: "Usually not available",
-    workflowTag: "available",
-    buildTag: "effort",
-    saasTag: "unavailable",
-  },
+const rowTags = [
+  { workflowTag: "available", buildTag: "available", saasTag: "unavailable" },
+  { workflowTag: "available", buildTag: "effort", saasTag: "available" },
+  { workflowTag: "available", buildTag: "effort", saasTag: "available" },
+  { workflowTag: "available", buildTag: "effort", saasTag: "unavailable" },
+  { workflowTag: "available", buildTag: "effort", saasTag: "partial" },
+  { workflowTag: "available", buildTag: "effort", saasTag: "partial" },
+  { workflowTag: "available", buildTag: "available", saasTag: "unavailable" },
+  { workflowTag: "available", buildTag: "available", saasTag: "unavailable" },
+  { workflowTag: "available", buildTag: "effort", saasTag: "partial" },
+  { workflowTag: "available", buildTag: "effort", saasTag: "unavailable" },
 ];
 
-function StatusBadge({ status }: { status: string }) {
+const takeawayIcons = [Code2, Shield, Cpu];
+
+function StatusBadge({
+  status,
+  t,
+}: {
+  status: string;
+  t: (key: string) => string;
+}) {
   if (status === "available") {
     return (
       <span className="inline-flex items-center gap-1 text-accent-emerald">
         <Check className="w-3.5 h-3.5" />
-        <span className="text-xs font-medium">Included</span>
+        <span className="text-xs font-medium">{t("comparison.status.included")}</span>
       </span>
     );
   }
@@ -133,7 +62,7 @@ function StatusBadge({ status }: { status: string }) {
     return (
       <span className="inline-flex items-center gap-1 text-white/60">
         <GitBranch className="w-3.5 h-3.5" />
-        <span className="text-xs font-medium">Build it</span>
+        <span className="text-xs font-medium">{t("comparison.status.buildIt")}</span>
       </span>
     );
   }
@@ -141,78 +70,143 @@ function StatusBadge({ status }: { status: string }) {
     return (
       <span className="inline-flex items-center gap-1 text-accent-amber">
         <Minus className="w-3.5 h-3.5" />
-        <span className="text-xs font-medium">Limited</span>
+        <span className="text-xs font-medium">{t("comparison.status.limited")}</span>
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1 text-white/50">
       <Minus className="w-3.5 h-3.5" />
-      <span className="text-xs font-medium">Not available</span>
+      <span className="text-xs font-medium">{t("comparison.status.notAvailable")}</span>
     </span>
   );
 }
 
 export default function ComparisonSection() {
+  const { t } = useLandingLocale();
+
+  const rows = tIndexed<{
+    feature: string;
+    workflow: string;
+    build: string;
+    saas: string;
+  }>(t, "comparison.rows", 10, ["feature", "workflow", "build", "saas"]).map(
+    (row, i) => ({ ...row, ...rowTags[i] }),
+  );
+
+  const takeaways = tIndexed<{ title: string; desc: string }>(
+    t,
+    "comparison.takeaways",
+    3,
+    ["title", "desc"],
+  ).map((card, i) => ({ ...card, icon: takeawayIcons[i] }));
+
   return (
-    <section id="comparison" className="py-28 relative overflow-hidden">
+    <section id="comparison" className="py-16 sm:py-24 lg:py-28 relative overflow-x-clip">
       <div className="section-divider" />
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-20">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20">
         <motion.div
           variants={fadeUp}
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true }}
-          className="text-center mb-16"
+          className="text-center mb-10 sm:mb-16"
         >
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-strong mb-5">
             <Scale className="w-3.5 h-3.5 text-accent-amber" />
             <span className="text-[11px] font-semibold tracking-widest text-white/60 uppercase">
-              Feature Comparison
+              {t("comparison.badge")}
             </span>
           </div>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white mb-5">
-            What You Actually{" "}
-            <span className="gradient-text-warm">Get</span>
+            {t("comparison.title")}{" "}
+            <span className="gradient-text-warm">{t("comparison.titleHighlight")}</span>
           </h2>
           <p className="max-w-2xl mx-auto text-base sm:text-lg text-white/60 px-2">
-            A honest look at what is included in the source code versus what you
-            would need to build or buy separately.
+            {t("comparison.sub")}
           </p>
         </motion.div>
 
+        {/* Mobile: stacked cards */}
         <motion.div
           variants={stagger}
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true, margin: "-50px" }}
-          className="glass-card rounded-2xl overflow-hidden"
+          className="md:hidden space-y-3"
+        >
+          {rows.map((row, i) => (
+            <motion.div
+              key={row.feature}
+              variants={fadeUp}
+              custom={i}
+              className="glass-card rounded-xl p-4"
+            >
+              <h3 className="text-sm font-semibold text-white/80 mb-3">{row.feature}</h3>
+              <div className="space-y-2.5">
+                <div className="flex items-start justify-between gap-3 rounded-lg bg-brand-500/[0.06] px-3 py-2">
+                  <span className="text-[11px] font-semibold text-brand-300 uppercase">
+                    {t("comparison.table.suite")}
+                  </span>
+                  <div className="text-right">
+                    <StatusBadge status={row.workflowTag} t={t} />
+                    <p className="text-[10px] text-brand-300/70 mt-1">{row.workflow}</p>
+                  </div>
+                </div>
+                <div className="flex items-start justify-between gap-3 px-3 py-2">
+                  <span className="text-[11px] font-semibold text-white/50 uppercase">
+                    {t("comparison.table.mobileBuild")}
+                  </span>
+                  <div className="text-right">
+                    <StatusBadge status={row.buildTag} t={t} />
+                    <p className="text-[10px] text-white/55 mt-1">{row.build}</p>
+                  </div>
+                </div>
+                <div className="flex items-start justify-between gap-3 px-3 py-2">
+                  <span className="text-[11px] font-semibold text-white/50 uppercase">
+                    {t("comparison.table.mobileSaas")}
+                  </span>
+                  <div className="text-right">
+                    <StatusBadge status={row.saasTag} t={t} />
+                    <p className="text-[10px] text-white/55 mt-1">{row.saas}</p>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          ))}
+        </motion.div>
+
+        {/* Desktop: table */}
+        <motion.div
+          variants={stagger}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, margin: "-50px" }}
+          className="hidden md:block glass-card rounded-2xl overflow-hidden"
         >
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="w-full min-w-[640px]">
             <thead>
               <tr className="border-b border-white/10">
-                <th className="text-left px-4 sm:px-5 py-3 sm:py-4 text-xs font-bold text-white/60 uppercase tracking-wider whitespace-nowrap">
-                  Capability
+                <th className="text-left px-4 sm:px-5 py-3 sm:py-4 text-xs font-bold text-white/60 uppercase tracking-wider">
+                  {t("comparison.table.capability")}
                 </th>
-                <th className="text-center px-3 sm:px-5 py-3 sm:py-4 text-xs font-bold text-brand-300 uppercase tracking-wider bg-brand-500/5 whitespace-nowrap">
+                <th className="text-center px-3 sm:px-5 py-3 sm:py-4 text-xs font-bold text-brand-300 uppercase tracking-wider bg-brand-500/5">
                   <span className="flex items-center justify-center gap-1.5">
                     <Layers className="w-3.5 h-3.5" />
-                    DevLumiq Suite Suite
+                    {t("comparison.table.suite")}
                   </span>
                 </th>
-                <th className="text-center px-3 sm:px-5 py-3 sm:py-4 text-xs font-bold text-white/50 uppercase tracking-wider whitespace-nowrap">
+                <th className="text-center px-3 sm:px-5 py-3 sm:py-4 text-xs font-bold text-white/50 uppercase tracking-wider">
                   <span className="flex items-center justify-center gap-1 sm:gap-1.5">
                     <Code2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                    <span className="hidden sm:inline">Build In-House</span>
-                    <span className="sm:hidden">Build</span>
+                    {t("comparison.table.build")}
                   </span>
                 </th>
-                <th className="text-center px-3 sm:px-5 py-3 sm:py-4 text-xs font-bold text-white/50 uppercase tracking-wider whitespace-nowrap">
+                <th className="text-center px-3 sm:px-5 py-3 sm:py-4 text-xs font-bold text-white/50 uppercase tracking-wider">
                   <span className="flex items-center justify-center gap-1 sm:gap-1.5">
                     <Globe className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                    <span className="hidden sm:inline">HR SaaS Subscription</span>
-                    <span className="sm:hidden">SaaS</span>
+                    {t("comparison.table.saas")}
                   </span>
                 </th>
               </tr>
@@ -225,20 +219,20 @@ export default function ComparisonSection() {
                   custom={i}
                   className="border-b border-white/5 last:border-b-0"
                 >
-                  <td className="px-3 sm:px-5 py-3 sm:py-4 text-xs sm:text-sm text-white/70 font-medium whitespace-nowrap">
+                  <td className="px-3 sm:px-5 py-3 sm:py-4 text-xs sm:text-sm text-white/70 font-medium">
                     {row.feature}
                   </td>
                   <td className="px-3 sm:px-5 py-3 sm:py-4 text-center bg-brand-500/[0.03]">
-                    <StatusBadge status={row.workflowTag} />
-                    <p className="text-[9px] sm:text-[11px] text-brand-300/70 mt-1 hidden sm:block">{row.workflow}</p>
+                    <StatusBadge status={row.workflowTag} t={t} />
+                    <p className="text-[9px] sm:text-[11px] text-brand-300/70 mt-1">{row.workflow}</p>
                   </td>
                   <td className="px-3 sm:px-5 py-3 sm:py-4 text-center">
-                    <StatusBadge status={row.buildTag} />
-                    <p className="text-[9px] sm:text-[11px] text-white/55 mt-1 hidden sm:block">{row.build}</p>
+                    <StatusBadge status={row.buildTag} t={t} />
+                    <p className="text-[9px] sm:text-[11px] text-white/55 mt-1">{row.build}</p>
                   </td>
                   <td className="px-3 sm:px-5 py-3 sm:py-4 text-center">
-                    <StatusBadge status={row.saasTag} />
-                    <p className="text-[9px] sm:text-[11px] text-white/55 mt-1 hidden sm:block">{row.saas}</p>
+                    <StatusBadge status={row.saasTag} t={t} />
+                    <p className="text-[9px] sm:text-[11px] text-white/55 mt-1">{row.saas}</p>
                   </td>
                 </motion.tr>
               ))}
@@ -255,23 +249,7 @@ export default function ComparisonSection() {
           viewport={{ once: true }}
           className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-4"
         >
-          {[
-            {
-              icon: Code2,
-              title: "Full Source Access",
-              desc: "Every file is TypeScript. No compiled binaries, no obfuscation. You can read, modify, and extend every module.",
-            },
-            {
-              icon: Shield,
-              title: "Own Your Data",
-              desc: "Self-host on your own PostgreSQL instance. Your employee and candidate data never leaves your infrastructure.",
-            },
-            {
-              icon: Cpu,
-              title: "Two Apps, One Codebase",
-              desc: "ATS and HRMS share authentication, UI patterns, and deployment scripts. Learn one architecture, run both apps.",
-            },
-          ].map((card, i) => {
+          {takeaways.map((card, i) => {
             const Icon = card.icon;
             return (
               <motion.div

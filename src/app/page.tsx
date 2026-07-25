@@ -5,6 +5,7 @@ import Footer from "./components/Footer";
 import Hero from "./sections/Hero";
 import Stats from "./sections/Stats";
 import ProductShowcase from "./sections/ProductShowcase";
+import UnifiedSuite from "./sections/UnifiedSuite";
 import IndustriesSection from "./sections/Industries";
 import BentoFeatures from "./sections/BentoFeatures";
 import TechStack from "./sections/TechStack";
@@ -28,11 +29,12 @@ import FinalCTA from "./sections/FinalCTA";
 
 export default function Home() {
   return (
-    <main className="relative">
+    <main className="relative overflow-x-clip w-full min-w-0">
       <Navbar />
       <Hero />
       <Stats />
       <ProductShowcase />
+      <UnifiedSuite />
       <IndustriesSection />
       <BentoFeatures />
       <TechStack />

@@ -81,7 +81,7 @@ export default function SetPasswordPage() {
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center shadow-lg shadow-brand-500/30">
             <Logo className="w-5 h-5 text-white" />
           </div>
-          <span className="font-extrabold text-xl text-white">DevLumiq <span className="text-brand-300">HRMS</span></span>
+          <span className="font-extrabold text-xl text-white">DevLumiq <span className="text-brand-300">Suite</span></span>
         </div>
         <div className="relative">
           <h1 className="text-4xl xl:text-5xl font-extrabold text-white leading-tight tracking-tight">
@@ -91,7 +91,7 @@ export default function SetPasswordPage() {
             Set a secure password to access your HRMS workspace.
           </p>
         </div>
-        <div className="relative text-stone-600 text-sm">© {new Date().getFullYear()} DevLumiq HRMS · All rights reserved</div>
+        <div className="relative text-stone-600 text-sm">© {new Date().getFullYear()} DevLumiq Suite · All rights reserved</div>
       </motion.div>
 
       {/* Right — Form */}
@@ -107,7 +107,7 @@ export default function SetPasswordPage() {
               <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center">
                 <Logo className="w-4 h-4 text-white" />
               </div>
-              <span className="font-extrabold text-lg text-stone-900">DevLumiq <span className="text-brand-600">HRMS</span></span>
+              <span className="font-extrabold text-lg text-stone-900">DevLumiq <span className="text-brand-600">Suite</span></span>
             </div>
           </div>
 

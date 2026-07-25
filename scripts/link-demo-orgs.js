@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Links ATS demo org (slug: workflow) ↔ HRMS demo org (slug: workflow-demo)
+ * Links ATS demo org (slug: devlumiq-demo) ↔ HRMS demo org (slug: devlumiq-demo)
  */
 const { execSync } = require('child_process');
 const path = require('path');

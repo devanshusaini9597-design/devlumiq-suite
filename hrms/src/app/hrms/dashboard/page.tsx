@@ -30,6 +30,9 @@ import { fetchCurrentEmployee, getCurrentEmployeeId, api } from '@/lib/hrms-api'
 import { hasHrmsPermission } from '@/lib/hrms-permissions';
 import { getEmptyDashboardData } from '@/lib/hrms-dashboard-db';
 import { DashboardSkeleton } from '@/components/ui/LoadingSkeleton';
+import { clientBundleRegisterUrl } from '@/lib/platform-urls';
+
+const REGISTER_URL = clientBundleRegisterUrl();
 
 // --- End Imports -----------------------------------------------------------
 
@@ -302,7 +305,7 @@ export default function HRMSDashboardPage() {
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           <Link
-            href="/signup"
+            href={REGISTER_URL}
             className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-white text-violet-700 text-xs font-bold hover:bg-violet-50 transition-colors shadow-sm"
           >
             <Building2 className="w-3.5 h-3.5" /> Create Your Company

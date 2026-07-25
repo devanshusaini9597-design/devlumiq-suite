@@ -1,0 +1,568 @@
+openapi: 3.0.3
+info:
+  title: DevLumiq ATS API
+  version: 2.0.1
+  description: |
+    Minimal OpenAPI surface for auth, MFA, candidates, jobs, and webhooks.
+    Cookie session (`ats_session`) after login; MFA uses `ats_mfa_pending`.
+servers:
+  - url: https://{host}
+    variables:
+      host:
+        default: ats.example.com
+  - url: http://localhost:3000
+
+tags:
+  - name: Auth
+  - name: MFA
+  - name: SSO
+  - name: Candidates
+  - name: Jobs
+  - name: Calendar
+  - name: Integrations
+  - name: SCIM
+  - name: Webhooks
+
+paths:
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Password login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+      responses:
+        '200':
+          description: Session established, or MFA challenge
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      user:
+                        $ref: '#/components/schemas/User'
+                  - type: object
+                    properties:
+                      mfaRequired:
+                        type: boolean
+                        example: true
+                      code:
+                        type: string
+                        example: MFA_REQUIRED
+        '401':
+          description: Invalid credentials
+        '429':
+          description: Rate limited
+
+  /api/auth/mfa/setup:
+    get:
+      tags: [MFA]
+      summary: MFA status for current user
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: MFA status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mfaEnabled:
+                    type: boolean
+                  orgRequiresMfa:
+                    type: boolean
+    post:
+      tags: [MFA]
+      summary: Start MFA enrollment (returns TOTP secret)
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Secret + otpauth URL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  secret:
+                    type: string
+                  otpauthUrl:
+                    type: string
+    put:
+      tags: [MFA]
+      summary: Confirm MFA enrollment with TOTP code
+      security:
+        - cookieAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                  example: '123456'
+      responses:
+        '200':
+          description: Enabled; one-time backup codes returned
+
+  /api/auth/mfa/verify:
+    post:
+      tags: [MFA]
+      summary: Complete login MFA challenge
+      parameters:
+        - in: cookie
+          name: ats_mfa_pending
+          schema:
+            type: string
+          required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                useBackupCode:
+                  type: boolean
+      responses:
+        '200':
+          description: Session cookie set
+        '401':
+          description: Invalid or expired challenge
+
+  /api/auth/mfa/org-policy:
+    get:
+      tags: [MFA]
+      summary: Get organization MFA requirement
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Policy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mfaRequired:
+                    type: boolean
+    put:
+      tags: [MFA]
+      summary: Set organization MFA requirement (admin)
+      security:
+        - cookieAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mfaRequired:
+                  type: boolean
+      responses:
+        '200':
+          description: Updated
+        '403':
+          description: Forbidden
+
+  /api/candidates:
+    get:
+      tags: [Candidates]
+      summary: List candidates for current organization
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: query
+          name: q
+          schema:
+            type: string
+          description: Search query
+        - in: query
+          name: stage
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Candidate list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Candidate'
+        '401':
+          description: Unauthorized
+
+  /api/candidates/{id}:
+    get:
+      tags: [Candidates]
+      summary: Get candidate by id (tenant-scoped)
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Candidate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Candidate'
+        '404':
+          description: Not found in org
+
+  /api/jobs:
+    get:
+      tags: [Jobs]
+      summary: List jobs for current organization
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Job list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Job'
+    post:
+      tags: [Jobs]
+      summary: Create job
+      security:
+        - cookieAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobInput'
+      responses:
+        '201':
+          description: Created
+
+  /api/jobs/{id}:
+    get:
+      tags: [Jobs]
+      summary: Get job by id (tenant-scoped)
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Job
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '404':
+          description: Not found in org
+
+  /api/webhooks/checkr:
+    post:
+      tags: [Webhooks]
+      summary: Checkr background-check webhook
+      parameters:
+        - in: header
+          name: X-Checkr-Signature
+          schema:
+            type: string
+          description: HMAC-SHA256 of raw body (required when CHECKR_WEBHOOK_SECRET is set)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type:
+                  type: string
+                  example: report.completed
+                data:
+                  type: object
+      responses:
+        '200':
+          description: Received
+        '401':
+          description: Invalid signature
+        '503':
+          description: Secret missing in production
+
+  /api/webhooks/docusign:
+    post:
+      tags: [Webhooks]
+      summary: DocuSign Connect webhook
+      responses:
+        '200':
+          description: Received
+        '503':
+          description: Secret missing in production
+
+  /api/auth/sso/start:
+    get:
+      tags: [SSO]
+      summary: Auto-route to SAML or OIDC based on tenant IdP config
+      parameters:
+        - name: org
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to SAML or OIDC start
+        '404':
+          description: Org or SSO not configured
+
+  /api/auth/sso/oidc/start:
+    get:
+      tags: [SSO]
+      summary: Start per-tenant OIDC login (PKCE)
+      parameters:
+        - name: org
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Organization id or slug
+        - name: provider
+          in: query
+          schema:
+            type: string
+            default: oidc
+      responses:
+        '302':
+          description: Redirect to IdP
+        '404':
+          description: Org or SSO not configured
+
+  /api/auth/sso/saml/start:
+    get:
+      tags: [SSO]
+      summary: Start SAML 2.0 AuthnRequest (Redirect binding)
+      parameters:
+        - name: org
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to IdP SSO URL
+        '404':
+          description: SAML not configured
+
+  /api/auth/sso/saml/acs:
+    post:
+      tags: [SSO]
+      summary: SAML Assertion Consumer Service (IdP POST binding)
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                SAMLResponse:
+                  type: string
+                RelayState:
+                  type: string
+      responses:
+        '302':
+          description: Redirect to dashboard on success, or /login?error=sso_* on failure
+
+  /api/auth/sso/saml/metadata:
+    get:
+      tags: [SSO]
+      summary: SP metadata XML for IdP configuration
+      parameters:
+        - name: org
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: application/samlmetadata+xml
+        '404':
+          description: SAML not configured
+
+  /api/settings/sso:
+    get:
+      tags: [SSO]
+      summary: List tenant SSO providers
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Provider list (secrets redacted)
+    put:
+      tags: [SSO]
+      summary: Upsert OIDC/SAML IdP settings
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Saved provider + loginUrl
+
+  /api/calendar/events:
+    get:
+      tags: [Calendar]
+      summary: List interview calendar events
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Event list
+    post:
+      tags: [Calendar]
+      summary: Create interview event and sync to Google/Outlook when connected
+      security:
+        - cookieAuth: []
+      responses:
+        '201':
+          description: Created
+
+  /api/settings/integrations:
+    get:
+      tags: [Integrations]
+      summary: List Slack/Teams/Calendar/WhatsApp/Accounting/Payout connections
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Integrations (tokens redacted)
+    put:
+      tags: [Integrations]
+      summary: Upsert integration credentials
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Saved
+
+  /api/scim/v2/Users:
+    get:
+      tags: [SCIM]
+      summary: List users (SCIM 2.0)
+      security:
+        - scimBearer: []
+      responses:
+        '200':
+          description: SCIM ListResponse
+    post:
+      tags: [SCIM]
+      summary: Provision user
+      security:
+        - scimBearer: []
+      responses:
+        '201':
+          description: Created
+
+  /api/admin/audit-export:
+    get:
+      tags: [Integrations]
+      summary: Export audit log for SIEM (JSON/NDJSON)
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Audit events
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: ats_session
+    scimBearer:
+      type: http
+      scheme: bearer
+      description: SCIM token from IntegrationConfig provider=scim
+
+  parameters:
+    IdPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+        initials:
+          type: string
+        isDemo:
+          type: boolean
+
+    Candidate:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        stage:
+          type: string
+        organizationId:
+          type: string
+
+    Job:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        department:
+          type: string
+        location:
+          type: string
+        status:
+          type: string
+        companyId:
+          type: string
+
+    JobInput:
+      type: object
+      required: [title, department, location]
+      properties:
+        title:
+          type: string
+        department:
+          type: string
+        location:
+          type: string
+        description:
+          type: string
+        type:
+          type: string

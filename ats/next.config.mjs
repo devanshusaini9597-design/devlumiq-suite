@@ -8,25 +8,14 @@ const securityHeaders = [
     key: 'Strict-Transport-Security',
     value: 'max-age=63072000; includeSubDomains; preload',
   },
-  {
-    key: 'Content-Security-Policy',
-    value: [
-      "default-src 'self'",
-      "script-src 'self' 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https:",
-      "font-src 'self' data:",
-      "connect-src 'self' https:",
-      "frame-ancestors 'self'",
-      "base-uri 'self'",
-      "form-action 'self'",
-    ].join('; '),
-  },
+  // CSP is set per-request in middleware with a script nonce (no 'unsafe-inline' for scripts).
 ];
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Prevent jsdom (via isomorphic-dompurify) from being bundled incorrectly during page data collection.
+  serverExternalPackages: ['isomorphic-dompurify', 'jsdom'],
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
@@ -40,6 +29,9 @@ const nextConfig = {
     ],
   },
   compress: true,
+  outputFileTracingIncludes: {
+    '/api/admin/seed-demo': ['./prisma/seed.js', './src/lib/refresh-demo-workspace.ts'],
+  },
   async headers() {
     return [
       {

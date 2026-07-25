@@ -10,6 +10,7 @@ import {
   ArrowUpRight,
   Sparkles,
 } from "lucide-react";
+import { useLandingLocale } from "@/components/providers/LandingLocaleProvider";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -24,59 +25,32 @@ const stagger = {
   visible: { transition: { staggerChildren: 0.08 } },
 };
 
-const resources = [
-  {
-    icon: BookOpen,
-    title: "Documentation",
-    desc: "Step-by-step setup guides, API reference, deployment instructions, and environment variable explanations.",
-    link: "/docs",
-    linkText: "Read the docs",
-    color: "text-brand-300",
-    bg: "bg-brand-500/15",
-  },
-  {
-    icon: FileText,
-    title: "Changelog",
-    desc: "Transparent record of every security patch, feature addition, and architectural improvement with version history.",
-    link: "/changelog",
-    linkText: "View changelog",
-    color: "text-accent-cyan",
-    bg: "bg-accent-cyan/15",
-  },
-  {
-    icon: Video,
-    title: "Video Tutorials",
-    desc: "Walkthrough videos covering setup, customization, deployment, and common extension patterns. Coming soon.",
-    link: "#",
-    linkText: "Coming soon",
-    color: "text-accent-pink",
-    bg: "bg-accent-pink/15",
-  },
-  {
-    icon: Headphones,
-    title: "Priority Support",
-    desc: "Paid onboarding and priority email support for Extended license holders. Response within 24 hours.",
-    link: "/contact",
-    linkText: "Contact us",
-    color: "text-accent-amber",
-    bg: "bg-accent-amber/15",
-  },
-  {
-    icon: LifeBuoy,
-    title: "Community",
-    desc: "Real-time help from other developers using DevLumiq Suite. Share customizations, tips, and extensions with the community.",
-    link: "/contact",
-    linkText: "Join discussion",
-    color: "text-accent-teal",
-    bg: "bg-accent-teal/15",
-  },
+const RESOURCE_ICONS = [BookOpen, FileText, Video, Headphones, LifeBuoy];
+const RESOURCE_LINKS = ["/docs", "/changelog", "#", "/contact", "/contact"];
+const RESOURCE_COLORS = [
+  { color: "text-brand-300", bg: "bg-brand-500/15" },
+  { color: "text-accent-cyan", bg: "bg-accent-cyan/15" },
+  { color: "text-accent-pink", bg: "bg-accent-pink/15" },
+  { color: "text-accent-amber", bg: "bg-accent-amber/15" },
+  { color: "text-accent-teal", bg: "bg-accent-teal/15" },
 ];
 
 export default function EcosystemSection() {
+  const { t } = useLandingLocale();
+
+  const resources = RESOURCE_ICONS.map((icon, i) => ({
+    icon,
+    title: t(`ecosystem.resources.${i}.title`),
+    desc: t(`ecosystem.resources.${i}.desc`),
+    link: RESOURCE_LINKS[i],
+    linkText: t(`ecosystem.resources.${i}.linkText`),
+    ...RESOURCE_COLORS[i],
+  }));
+
   return (
-    <section id="ecosystem" className="py-28 relative overflow-hidden">
+    <section id="ecosystem" className="py-16 sm:py-24 lg:py-28 relative overflow-x-clip">
       <div className="section-divider" />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20">
         <motion.div
           variants={fadeUp}
           initial="hidden"
@@ -87,16 +61,15 @@ export default function EcosystemSection() {
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-strong mb-5">
             <Sparkles className="w-3.5 h-3.5 text-accent-teal" />
             <span className="text-[11px] font-semibold tracking-widest text-white/60 uppercase">
-              Ecosystem
+              {t("ecosystem.badge")}
             </span>
           </div>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white mb-5">
-            Everything You Need{" "}
-            <span className="gradient-text-cool">to Succeed</span>
+            {t("ecosystem.title")}{" "}
+            <span className="gradient-text-cool">{t("ecosystem.titleHighlight")}</span>
           </h2>
           <p className="max-w-2xl mx-auto text-base sm:text-lg text-white/60 px-2">
-            Documentation, community, and support designed for developers who
-            want to move fast without breaking things.
+            {t("ecosystem.sub")}
           </p>
         </motion.div>
 

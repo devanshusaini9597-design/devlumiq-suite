@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { ciFilter } from '@/lib/db-helpers';
 import { requireAuth } from '@/lib/auth';
+import { requireOrgId } from '@/lib/tenant-guards';
 
 // POST /api/messages - Create new message
 export async function POST(request: NextRequest) {
@@ -9,8 +10,11 @@ export async function POST(request: NextRequest) {
     const user = await requireAuth();
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
+    const org = requireOrgId(user.organizationId);
+    if (!org.ok) return org.response;
+
     const body = await request.json();
-    const { threadId, toEmail, subject, body: messageBody, attachments } = body;
+    const { threadId, toEmail, subject, body: messageBody, attachments, candidateId } = body;
 
     // If no threadId, create new thread
     let thread;
@@ -18,7 +22,8 @@ export async function POST(request: NextRequest) {
       thread = await prisma.messageThread.create({
         data: {
           subject: subject || 'No Subject',
-          organizationId: user.organizationId ?? undefined,
+          organizationId: org.orgId,
+          candidateId: typeof candidateId === 'string' ? candidateId : undefined,
           lastMessageAt: new Date(),
         },
       });
@@ -26,7 +31,7 @@ export async function POST(request: NextRequest) {
       thread = await prisma.messageThread.findFirst({
         where: {
           id: threadId,
-          ...(user.organizationId ? { organizationId: user.organizationId } : {}),
+          organizationId: org.orgId,
         },
       });
       if (!thread) {
@@ -42,6 +47,7 @@ export async function POST(request: NextRequest) {
         fromName: user.name || 'Recruiter',
         fromEmail: user.email,
         toEmail,
+        channel: 'EMAIL',
         body: messageBody,
         direction: 'OUTBOUND',
         status: 'sent',
@@ -69,6 +75,9 @@ export async function GET(request: NextRequest) {
     const user = await requireAuth();
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
+    const org = requireOrgId(user.organizationId);
+    if (!org.ok) return org.response;
+
     const { searchParams } = new URL(request.url);
     const threadId = searchParams.get('threadId');
     const search = searchParams.get('search');
@@ -76,13 +85,9 @@ export async function GET(request: NextRequest) {
     const limit = parseInt(searchParams.get('limit') || '50');
     const offset = parseInt(searchParams.get('offset') || '0');
 
-    const orgFilter = user.organizationId
-      ? { thread: { organizationId: user.organizationId } }
-      : {};
-
     const where: Record<string, unknown> = {
       isDeleted: false,
-      ...orgFilter,
+      thread: { organizationId: org.orgId },
     };
 
     if (threadId) where.threadId = threadId;

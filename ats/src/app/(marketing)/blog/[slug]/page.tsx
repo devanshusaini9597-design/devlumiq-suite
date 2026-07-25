@@ -2,9 +2,9 @@
  * /blog/[slug] — dynamic blog post page.
  * Server Component — queries BlogPost directly via Prisma.
  */
-// Sanitization removed - content is server-authored by Super Admin
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
+import DOMPurify from 'isomorphic-dompurify';
 import { prisma } from '@/lib/prisma';
 import { BlogBackLink, BlogAllPostsLink } from '@/components/blog/BlogPageHeader';
 
@@ -34,9 +34,9 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const post = await getPost(slug);
-  if (!post) return { title: 'Post not found — DevLumiq ATS' };
+  if (!post) return { title: 'Post not found — DevLumiq Suite' };
   return {
-    title: `${post.title} — DevLumiq ATS Blog`,
+    title: `${post.title} — DevLumiq Suite Blog`,
     description: post.excerpt,
   };
 }
@@ -99,7 +99,7 @@ export default async function BlogPostPage({
             [&_pre_code]:bg-transparent [&_pre_code]:p-0
             [&_blockquote]:border-l-4 [&_blockquote]:border-brand-300 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-stone-500
           "
-          dangerouslySetInnerHTML={{ __html: post.content }}
+          dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(post.content) }}
         />
 
         {/* Back link */}

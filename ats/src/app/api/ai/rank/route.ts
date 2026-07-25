@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { withPermission } from '@/lib/with-permission';
-import { isAIEnabled, rankCandidatesWithAI } from '@/lib/ai';
+import { isAIEnabledForOrg, rankCandidatesWithAI } from '@/lib/ai';
 import { hasFeature } from '@/lib/plan-limits';
 import { getPlanContext } from '@/lib/with-plan';
+import { requireMeterQuota, recordMeteredSuccess } from '@/lib/meter-gate';
 
 // POST /api/ai/rank — Rank candidates against a job using AI
 // Falls back to simple skill-matching score if AI is not configured
@@ -15,6 +16,8 @@ export const POST = withPermission('USE_SMART_SEARCH', async (request: NextReque
       if (!hasFeature(plan, 'ai')) {
         return NextResponse.json({ error: 'AI features require a STARTER or higher plan.', code: 'PLAN_UPGRADE_REQUIRED' }, { status: 403 });
       }
+      const quotaError = await requireMeterQuota(session.organizationId, 'ai_calls');
+      if (quotaError) return quotaError;
     }
 
     const { jobId, candidateIds } = await request.json();
@@ -56,7 +59,7 @@ export const POST = withPermission('USE_SMART_SEARCH', async (request: NextReque
     }
 
     // ── AI Ranking ──────────────────────────────────────────────────────────
-    if (isAIEnabled()) {
+    if (await isAIEnabledForOrg(session.organizationId)) {
       const aiRankings = await rankCandidatesWithAI(
         candidates.map(c => ({
           id: c.id,
@@ -72,10 +75,12 @@ export const POST = withPermission('USE_SMART_SEARCH', async (request: NextReque
           description: job.description,
           requirements: job.requirements,
           skills: jobSkillsList,
-        }
+        },
+        session.organizationId,
       );
 
       if (aiRankings) {
+        await recordMeteredSuccess(session.organizationId, 'ai_calls');
         return NextResponse.json({
           rankings: aiRankings.sort((a, b) => b.score - a.score),
           method: 'ai',
@@ -102,6 +107,7 @@ export const POST = withPermission('USE_SMART_SEARCH', async (request: NextReque
       };
     });
 
+    await recordMeteredSuccess(session.organizationId, 'ai_calls');
     return NextResponse.json({
       rankings: rankings.sort((a, b) => b.score - a.score),
       method: 'rule-based',

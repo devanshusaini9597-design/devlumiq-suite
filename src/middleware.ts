@@ -1,6 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { buildContentSecurityPolicy, createCspNonce } from '@/lib/csp';
 
 const PLATFORM_SESSION = 'platform_session';
+
+function applyCsp(response: NextResponse, _nonce?: string): NextResponse {
+  response.headers.set('Content-Security-Policy', buildContentSecurityPolicy());
+  return response;
+}
+
+function nextWithCsp(request: NextRequest, nonce: string): NextResponse {
+  const requestHeaders = new Headers(request.headers);
+  // Kept for compatibility if any dynamic routes later consume x-nonce.
+  requestHeaders.set('x-nonce', nonce);
+  return applyCsp(
+    NextResponse.next({ request: { headers: requestHeaders } }),
+    nonce,
+  );
+}
 
 function hasPlatformSession(request: NextRequest): boolean {
   const token = request.cookies.get(PLATFORM_SESSION)?.value;
@@ -9,32 +25,27 @@ function hasPlatformSession(request: NextRequest): boolean {
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const landingUrl = process.env.NEXT_PUBLIC_LANDING_URL || '';
+  const nonce = createCspNonce();
 
-  // Redirect legacy per-app super-admin to unified platform console
-  if (pathname.startsWith('/super-admin')) {
-    const target = landingUrl ? `${landingUrl}/super-admin` : '/super-admin';
-    if (landingUrl && !landingUrl.includes(request.nextUrl.host)) {
-      return NextResponse.redirect(target);
-    }
-  }
-
+  // /super-admin is served on the landing app — no external redirect needed
   if (pathname.startsWith('/portal') || pathname.startsWith('/super-admin')) {
     if (!hasPlatformSession(request)) {
       const login = new URL('/login', request.url);
       login.searchParams.set('redirect', pathname);
-      return NextResponse.redirect(login);
+      return applyCsp(NextResponse.redirect(login), nonce);
     }
   }
 
   if (pathname === '/login' && hasPlatformSession(request)) {
     const redirect = request.nextUrl.searchParams.get('redirect') || '/portal';
-    return NextResponse.redirect(new URL(redirect, request.url));
+    return applyCsp(NextResponse.redirect(new URL(redirect, request.url)), nonce);
   }
 
-  return NextResponse.next();
+  return nextWithCsp(request, nonce);
 }
 
 export const config = {
-  matcher: ['/portal/:path*', '/super-admin/:path*', '/login'],
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|woff2?)$).*)',
+  ],
 };

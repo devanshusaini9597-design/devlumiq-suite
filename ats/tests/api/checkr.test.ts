@@ -21,20 +21,32 @@ describe('Checkr API Integration — RBAC enforcement', () => {
 });
 
 describe('Checkr Webhook Handler — signature verification', () => {
-  it('accepts webhook when no CHECKR_WEBHOOK_SECRET is configured', async () => {
-    process.env.CHECKR_WEBHOOK_SECRET = '';
-    const req = new Request('http://localhost/api/webhooks/checkr', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        type: 'report.completed',
-        data: { id: 'rep-123', candidate_id: 'cand-123', adjudication: 'clear' },
-      }),
+  it('returns 503 in production when no CHECKR_WEBHOOK_SECRET; accepts in development', async () => {
+    const body = JSON.stringify({
+      type: 'report.completed',
+      data: { id: 'rep-123', candidate_id: 'cand-123', adjudication: 'clear' },
     });
-    const response = await webhookHandler(req);
-    expect(response.status).toBe(200);
-    const data = await response.json();
+    const makeReq = () =>
+      new Request('http://localhost/api/webhooks/checkr', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+      });
+
+    const prevEnv = process.env.NODE_ENV;
+    process.env.CHECKR_WEBHOOK_SECRET = '';
+
+    process.env.NODE_ENV = 'production';
+    const prodResponse = await webhookHandler(makeReq());
+    expect(prodResponse.status).toBe(503);
+
+    process.env.NODE_ENV = 'development';
+    const devResponse = await webhookHandler(makeReq());
+    expect(devResponse.status).toBe(200);
+    const data = await devResponse.json();
     expect(data.received).toBe(true);
+
+    process.env.NODE_ENV = prevEnv;
   });
 
   it('rejects webhook with wrong HMAC signature when secret is configured', async () => {

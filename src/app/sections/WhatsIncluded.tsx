@@ -3,21 +3,22 @@
 import { motion } from 'framer-motion';
 import { FileText, DatabaseZap, Globe, UserCheck, Zap } from 'lucide-react';
 import { fadeUp, stagger } from '@/lib/landing-animations';
+import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
+
+const itemIcons = [FileText, DatabaseZap, FileText, Globe, UserCheck, Zap];
 
 export default function WhatsIncluded() {
-  const items = [
-    { icon: FileText, title: 'Full Source Code', desc: 'Clean, commented TypeScript codebase — no obfuscation, no lock-in' },
-    { icon: DatabaseZap, title: 'Database Schema', desc: 'Prisma models across both apps with migrations and comprehensive seed data' },
-    { icon: FileText, title: 'Documentation', desc: 'Step-by-step setup guides, API reference, and deployment instructions' },
-    { icon: Globe, title: 'Marketing Pages', desc: 'Home, About, Features, Pricing, FAQ, Contact, Careers — all included' },
-    { icon: UserCheck, title: 'Demo Accounts', desc: 'Pre-seeded demo users for every role — ready for instant exploration' },
-    { icon: Zap, title: 'One-Command Setup', desc: "npm run setup and you're live. Seed data, migrations, env — all automated" },
-  ];
+  const { t } = useLandingLocale();
+  const items = itemIcons.map((icon, i) => ({
+    icon,
+    title: t(`whatsIncluded.items.${i}.title`),
+    desc: t(`whatsIncluded.items.${i}.desc`),
+  }));
 
   return (
-    <section className="py-28 relative overflow-hidden">
+    <section className="py-16 sm:py-24 lg:py-28 relative overflow-x-clip">
       <div className="section-divider" />
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-20">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20">
         <motion.div
           variants={fadeUp}
           initial="hidden"
@@ -26,11 +27,11 @@ export default function WhatsIncluded() {
           className="text-center mb-14"
         >
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white mb-5">
-            What&apos;s{' '}
-            <span className="gradient-text">Included</span>
+            {t('whatsIncluded.title')}{' '}
+            <span className="gradient-text">{t('whatsIncluded.titleHighlight')}</span>
           </h2>
           <p className="max-w-xl mx-auto text-base sm:text-lg text-white/60 px-2">
-            Everything you need to launch, customize, and scale.
+            {t('whatsIncluded.sub')}
           </p>
         </motion.div>
 

@@ -4,6 +4,11 @@ import { requireAuth } from '@/lib/server-auth';
 import { getProfile } from '@/lib/payroll-compliance';
 import { computeEmployeePayslip } from '@/lib/payroll-engine';
 import { sendEmail } from '@/lib/email';
+import { enforcePlanFeature } from '@/lib/plan-gate';
+import { recordUsage } from '@/lib/usage-meter';
+import { writeServerAudit } from '@/lib/server-audit';
+import { disbursePayrollRun } from '@/lib/integrations/payouts';
+import { syncPayrollToAccounting } from '@/lib/integrations/accounting';
 
 /**
  * POST /api/hrms/payroll/[id]/step
@@ -62,6 +67,21 @@ interface ProcessingState {
   earningsSummary?: { basic: number | null; hra: number | null; allowances: number | null; bonusOt: number | null };
   deductionsSummary?: { items: { label: string; value: number | null }[] };
   signOffs?: unknown[];
+  disbursement?: {
+    mode: string;
+    disbursedCount: number;
+    hasFile: boolean;
+    fileName?: string;
+    /** Base64 so JSON state stays compact/safe */
+    fileContentBase64?: string;
+    countryCode?: string;
+    currency?: string;
+    label?: string;
+    live?: boolean;
+    accountingProvider: string;
+    accountingOk: boolean;
+    accountingError?: string;
+  };
 }
 
 function round2(n: number): number {
@@ -94,6 +114,61 @@ function flag(id: string, tone: string, icon: string, title: string, detail: str
   return { id, tone, icon, title, detail };
 }
 
+function workingDaysInRange(start: Date, end: Date): number {
+  const ms = end.getTime() - start.getTime();
+  const days = Math.floor(ms / (24 * 60 * 60 * 1000)) + 1;
+  return Math.max(1, Math.min(31, days));
+}
+
+async function loadLopByEmployee(
+  companyId: string,
+  employeeIds: string[],
+  start: Date,
+  end: Date,
+): Promise<Map<string, number>> {
+  const map = new Map<string, number>();
+  if (!employeeIds.length) return map;
+  const rows = await prisma.attendance.findMany({
+    where: {
+      companyId,
+      employeeId: { in: employeeIds },
+      date: { gte: start, lte: end },
+      status: 'ABSENT',
+    },
+    select: { employeeId: true },
+  });
+  for (const r of rows) {
+    map.set(r.employeeId, (map.get(r.employeeId) ?? 0) + 1);
+  }
+  return map;
+}
+
+/** India-style FY key "2024-25" from a date in the cycle. */
+function financialYearKey(d: Date): string {
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth(); // 0-based
+  if (m >= 3) return `${y}-${String(y + 1).slice(-2)}`;
+  return `${y - 1}-${String(y).slice(-2)}`;
+}
+
+function currencyForProfile(countryName: string): string {
+  const map: Record<string, string> = {
+    India: 'INR',
+    'North Macedonia': 'MKD',
+    'United States': 'USD',
+    'United Kingdom': 'GBP',
+    Germany: 'EUR',
+    UAE: 'AED',
+    Singapore: 'SGD',
+    Australia: 'AUD',
+    Canada: 'CAD',
+    Philippines: 'PHP',
+    Nigeria: 'NGN',
+    'South Africa': 'ZAR',
+  };
+  return map[countryName] || 'USD';
+}
+
 function serializeRun(run: Record<string, any>, state: ProcessingState) {
   return {
     id: run.id,
@@ -113,6 +188,22 @@ function serializeRun(run: Record<string, any>, state: ProcessingState) {
     earningsSummary: state.earningsSummary,
     deductionsSummary: state.deductionsSummary,
     signOffs: state.signOffs ?? [],
+    disbursement: state.disbursement
+      ? {
+          mode: state.disbursement.mode,
+          disbursedCount: state.disbursement.disbursedCount,
+          hasFile: state.disbursement.hasFile,
+          fileName: state.disbursement.fileName,
+          fileContentBase64: state.disbursement.fileContentBase64,
+          countryCode: state.disbursement.countryCode,
+          currency: state.disbursement.currency,
+          label: state.disbursement.label,
+          live: state.disbursement.live,
+          accountingProvider: state.disbursement.accountingProvider,
+          accountingOk: state.disbursement.accountingOk,
+          accountingError: state.disbursement.accountingError,
+        }
+      : undefined,
   };
 }
 
@@ -122,8 +213,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!auth) {
       return NextResponse.json({ error: 'Unauthorized or insufficient permissions' }, { status: 403 });
     }
-    const { companyId } = auth;
+    const { companyId, authUser } = auth;
     const { id } = await params;
+
+    const blocked = await enforcePlanFeature(companyId, 'payroll');
+    if (blocked) return blocked;
+    void recordUsage(companyId, 'api_calls');
 
     const body = await request.json().catch(() => ({} as Record<string, unknown>));
     const action = String(body.action ?? '');
@@ -155,6 +250,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       advanceCurrent(stepStatuses);
       const newState = { ...state, stepStatuses };
       await prisma.payrollRun.update({ where: { id: run.id }, data: { processingState: JSON.stringify(newState) } as any });
+
+      void writeServerAudit({
+        companyId,
+        authUserId: authUser.id,
+        action: 'UPDATE',
+        module: 'payroll',
+        entityType: 'PayrollRun',
+        entityId: run.id,
+        description: `Payroll step "${stepId}" skipped for run "${run.name}"`,
+        oldValues: { stepId, previousStatus: run.status },
+        newValues: { stepId, action: 'skip', stepStatuses: newState.stepStatuses },
+      });
+
       return NextResponse.json({ data: { stepStatuses, run: serializeRun(run, newState) } });
     }
 
@@ -219,9 +327,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           where: { companyId, employmentStatus: 'ACTIVE' },
           include: { salaryStructure: true },
         });
+        const lopByEmp = await loadLopByEmployee(companyId, employees.map((e) => e.id), run.startDate, run.endDate);
+        const workingDays = workingDaysInRange(run.startDate, run.endDate);
         let basic = 0, hra = 0, allowances = 0;
         for (const e of employees) {
-          const slip = computeEmployeePayslip({ id: e.id, annualCTC: e.annualCTC }, e.salaryStructure?.components, profile);
+          const slip = computeEmployeePayslip(
+            { id: e.id, annualCTC: e.annualCTC },
+            e.salaryStructure?.components,
+            profile,
+            { lopDays: lopByEmp.get(e.id) ?? 0, workingDays },
+          );
           basic += slip.basicPay;
           for (const line of slip.earnings) {
             if (line.code === 'HRA') hra += line.amount;
@@ -238,9 +353,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           where: { companyId, employmentStatus: 'ACTIVE' },
           include: { salaryStructure: true },
         });
+        const lopByEmp = await loadLopByEmployee(companyId, employees.map((e) => e.id), run.startDate, run.endDate);
+        const workingDays = workingDaysInRange(run.startDate, run.endDate);
         const totals = new Map<string, number>();
         for (const e of employees) {
-          const slip = computeEmployeePayslip({ id: e.id, annualCTC: e.annualCTC }, e.salaryStructure?.components, profile);
+          const slip = computeEmployeePayslip(
+            { id: e.id, annualCTC: e.annualCTC },
+            e.salaryStructure?.components,
+            profile,
+            { lopDays: lopByEmp.get(e.id) ?? 0, workingDays },
+          );
           for (const d of slip.deductions) totals.set(d.name, (totals.get(d.name) ?? 0) + d.amount);
         }
         resultPatch = {
@@ -259,10 +381,28 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           return NextResponse.json({ error: 'No active employees to generate payslips for.' }, { status: 422 });
         }
 
+        const lopByEmp = await loadLopByEmployee(companyId, employees.map((e) => e.id), run.startDate, run.endDate);
+        const workingDays = workingDaysInRange(run.startDate, run.endDate);
+        const fyKey = financialYearKey(run.startDate);
+        const taxRecords = await prisma.hrmsTaxFyRecord.findMany({
+          where: { companyId, financialYear: fyKey, employeeId: { in: employees.map((e) => e.id) } },
+          select: { employeeId: true, regime: true },
+        });
+        const regimeByEmp = new Map(taxRecords.map((t) => [t.employeeId, t.regime === 'NEW' ? 'new' : 'old']));
+
         let totalGross = 0, totalDed = 0, totalNet = 0, totalEmployerContrib = 0;
 
         for (const e of employees) {
-          const slip = computeEmployeePayslip({ id: e.id, annualCTC: e.annualCTC }, e.salaryStructure?.components, profile);
+          const slip = computeEmployeePayslip(
+            { id: e.id, annualCTC: e.annualCTC },
+            e.salaryStructure?.components,
+            profile,
+            {
+              lopDays: lopByEmp.get(e.id) ?? 0,
+              workingDays,
+              regimeKey: regimeByEmp.get(e.id),
+            },
+          );
 
           const priorSlips = await prisma.paySlip.findMany({
             where: { employeeId: e.id, companyId, payrollRun: { year: run.year, id: { not: run.id } } },
@@ -323,6 +463,73 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         if (run.status !== 'COMPLETED') {
           return NextResponse.json({ error: 'Generate payslips before disbursing.' }, { status: 409 });
         }
+        const slips = await prisma.paySlip.findMany({
+          where: { payrollRunId: run.id, companyId },
+          include: {
+            employee: {
+              select: {
+                id: true,
+                employeeCode: true,
+                firstName: true,
+                lastName: true,
+                bankDetails: true,
+              },
+            },
+          },
+        });
+        const companyRow = await prisma.company.findUnique({
+          where: { id: companyId },
+          select: { name: true },
+        });
+        const disbursement = await disbursePayrollRun({
+          companyId,
+          companyName: companyRow?.name || 'Company',
+          countryCode: profile.countryCode,
+          currency: profile.defaultCurrency || currencyForProfile(profile.countryName),
+          slips: slips.map((s) => ({
+            employeeId: s.employee.id,
+            employeeCode: s.employee.employeeCode,
+            name: `${s.employee.firstName} ${s.employee.lastName}`.trim(),
+            netPay: s.netPay,
+            bankDetails: s.employee.bankDetails || '',
+          })),
+        });
+
+        const accounting = await syncPayrollToAccounting({
+          companyId,
+          runName: run.name,
+          totalGross: run.totalGrossPay ?? 0,
+          totalNet: run.totalNetPay ?? 0,
+          totalDeductions: run.totalDeductions ?? 0,
+        });
+
+        void import('@/lib/integrations/notify').then(({ notifyHrmsEvent }) =>
+          notifyHrmsEvent(
+            companyId,
+            'Payroll disbursement',
+            `${run.name}: ${disbursement.disbursedCount} employee(s) via ${disbursement.label}${disbursement.live ? ' (live)' : ''}`,
+          ),
+        );
+
+        resultPatch = {
+          disbursement: {
+            mode: disbursement.mode,
+            disbursedCount: disbursement.disbursedCount,
+            hasFile: !!disbursement.fileContent,
+            fileName: disbursement.fileName,
+            fileContentBase64: disbursement.fileContent
+              ? Buffer.from(disbursement.fileContent, 'utf8').toString('base64')
+              : undefined,
+            countryCode: disbursement.countryCode,
+            currency: disbursement.currency,
+            label: disbursement.label,
+            live: disbursement.live,
+            accountingProvider: accounting.provider,
+            accountingOk: accounting.ok,
+            accountingError: accounting.error,
+          },
+        };
+
         runUpdate = { status: 'DISBURSED', disbursedBy: auth.authUser.id, disbursedAt: new Date() };
         break;
       }
@@ -364,7 +571,30 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       data: { processingState: JSON.stringify(newState) } as any,
     });
 
-    return NextResponse.json({ data: { stepStatuses, run: serializeRun(updatedRun, newState) } });
+    void writeServerAudit({
+      companyId,
+      authUserId: authUser.id,
+      action: 'UPDATE',
+      module: 'payroll',
+      entityType: 'PayrollRun',
+      entityId: run.id,
+      description: `Payroll step "${stepId}" completed${action === 'skip' ? ' (skipped)' : ''} for run "${run.name}"`,
+      oldValues: { stepId, previousStatus: run.status },
+      newValues: {
+        stepId,
+        action,
+        status: updatedRun.status,
+        stepStatuses: newState.stepStatuses,
+      },
+    });
+
+    return NextResponse.json({
+      data: {
+        stepStatuses,
+        run: serializeRun(updatedRun, newState),
+        disbursement: newState.disbursement,
+      },
+    });
   } catch (err) {
     console.error('[payroll step]', err);
     return NextResponse.json({ error: String((err as Error)?.message ?? err) }, { status: 500 });

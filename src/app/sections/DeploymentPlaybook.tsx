@@ -7,13 +7,14 @@ import {
   Cloud,
   Container,
   Server,
-  ChevronDown,
   Check,
   Copy,
   Terminal,
   ArrowUpRight,
   Sparkles,
 } from "lucide-react";
+import { useLandingLocale } from "@/components/providers/LandingLocaleProvider";
+import { tList } from "@/lib/landing-i18n-helpers";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -24,73 +25,37 @@ const fadeUp = {
   }),
 };
 
-const stagger = {
-  visible: { transition: { staggerChildren: 0.08 } },
-};
-
-const platforms = [
-  {
-    id: "vercel",
-    name: "Vercel",
-    icon: Cloud,
-    tagline: "Fastest to production. Zero-config deployment.",
-    time: "2 minutes",
-    difficulty: "Beginner",
-    color: "text-white",
-    bg: "bg-white/10",
-    steps: [
-      "Download the source package and unzip it",
-      "Import project in Vercel dashboard",
-      "Set DATABASE_URL and JWT_SECRET env vars",
-      "Run prisma generate && prisma db push",
-      "Deploy — Vercel handles the rest",
-    ],
-    code: `vercel --prod\n# or connect your repo for auto-deploys`,
-    pros: ["Auto-deploy on push", "Edge network", "Preview deployments"],
-  },
-  {
-    id: "docker",
-    name: "Docker",
-    icon: Container,
-    tagline: "Full control. Self-hosted or cloud VM.",
-    time: "10 minutes",
-    difficulty: "Intermediate",
-    color: "text-accent-cyan",
-    bg: "bg-accent-cyan/15",
-    steps: [
-      "Clone repo and copy .env.example to .env",
-      "docker compose up -d db redis",
-      "npx prisma migrate dev && npx prisma db seed",
-      "docker build -t workflow .",
-      "docker run -p 3000:3000 --env-file .env workflow",
-    ],
-    code: `docker compose up -d\ndocker build -t workflow .`,
-    pros: ["Full isolation", "Any cloud provider", "Reproducible builds"],
-  },
-  {
-    id: "aws",
-    name: "AWS / VPS",
-    icon: Server,
-    tagline: "Enterprise-grade. Complete infrastructure control.",
-    time: "30 minutes",
-    difficulty: "Advanced",
-    color: "text-accent-amber",
-    bg: "bg-accent-amber/15",
-    steps: [
-      "Provision EC2 / Lightsail with Ubuntu 22.04",
-      "Install Node 20, PostgreSQL 15, PM2",
-      "Clone repo, install deps, set env vars",
-      "Run migrations and seed data",
-      "PM2 start ecosystem.config.js + Nginx reverse proxy",
-    ],
-    code: `pm2 start ecosystem.config.js\npm2 save && pm2 startup`,
-    pros: ["Full ownership", "Custom domain & SSL", "Scales vertically"],
-  },
+const PLATFORM_IDS = ["vercel", "docker", "aws"] as const;
+const PLATFORM_ICONS = [Cloud, Container, Server];
+const PLATFORM_COLORS = [
+  { color: "text-white", bg: "bg-white/10" },
+  { color: "text-accent-cyan", bg: "bg-accent-cyan/15" },
+  { color: "text-accent-amber", bg: "bg-accent-amber/15" },
+];
+const PLATFORM_CODES = [
+  `vercel --prod\n# or connect your repo for auto-deploys`,
+  `npm run setup\nnpm run build && npm start`,
+  `pm2 start ecosystem.config.js\npm2 save && pm2 startup`,
 ];
 
 export default function DeploymentPlaybook() {
+  const { t } = useLandingLocale();
   const [active, setActive] = useState("vercel");
   const [copied, setCopied] = useState(false);
+
+  const platforms = PLATFORM_IDS.map((id, i) => ({
+    id,
+    name: t(`deployment.platforms.${i}.name`),
+    icon: PLATFORM_ICONS[i],
+    tagline: t(`deployment.platforms.${i}.tagline`),
+    time: t(`deployment.platforms.${i}.time`),
+    difficulty: t(`deployment.platforms.${i}.difficulty`),
+    ...PLATFORM_COLORS[i],
+    steps: tList(t, `deployment.platforms.${i}.steps`, 5),
+    code: PLATFORM_CODES[i],
+    pros: tList(t, `deployment.platforms.${i}.pros`, 3),
+  }));
+
   const platform = platforms.find((p) => p.id === active)!;
   const Icon = platform.icon;
 
@@ -101,9 +66,9 @@ export default function DeploymentPlaybook() {
   };
 
   return (
-    <section id="deploy" className="py-28 relative overflow-hidden">
+    <section id="deploy" className="py-16 sm:py-24 lg:py-28 relative overflow-x-clip">
       <div className="section-divider" />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20">
         <motion.div
           variants={fadeUp}
           initial="hidden"
@@ -114,16 +79,15 @@ export default function DeploymentPlaybook() {
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-strong mb-5">
             <Rocket className="w-3.5 h-3.5 text-accent-amber" />
             <span className="text-[11px] font-semibold tracking-widest text-white/60 uppercase">
-              Deployment
+              {t("deployment.badge")}
             </span>
           </div>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white mb-5">
-            Ship to Production{" "}
-            <span className="gradient-text-warm">Your Way</span>
+            {t("deployment.title")}{" "}
+            <span className="gradient-text-warm">{t("deployment.titleHighlight")}</span>
           </h2>
           <p className="max-w-2xl mx-auto text-base sm:text-lg text-white/60 px-2">
-            Three battle-tested deployment paths. Each documented step-by-step
-            with copy-paste commands.
+            {t("deployment.sub")}
           </p>
         </motion.div>
 
@@ -190,7 +154,7 @@ export default function DeploymentPlaybook() {
             <div>
               <h4 className="text-sm font-bold text-white/80 mb-4 flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-accent-cyan" />
-                Step-by-Step
+                {t("deployment.stepsTitle")}
               </h4>
               <div className="space-y-3">
                 {platform.steps.map((step, i) => (
@@ -204,7 +168,7 @@ export default function DeploymentPlaybook() {
               </div>
 
               <div className="mt-6 space-y-2">
-                <p className="text-[10px] uppercase tracking-wider text-white/55 font-semibold">Pros</p>
+                <p className="text-[10px] uppercase tracking-wider text-white/55 font-semibold">{t("deployment.prosLabel")}</p>
                 <div className="flex flex-wrap gap-2">
                   {platform.pros.map((pro) => (
                     <span key={pro} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full glass text-[11px] text-white/50">
@@ -220,7 +184,7 @@ export default function DeploymentPlaybook() {
             <div>
               <h4 className="text-sm font-bold text-white/80 mb-4 flex items-center gap-2">
                 <Terminal className="w-4 h-4 text-accent-amber" />
-                Quick Commands
+                {t("deployment.commandsTitle")}
               </h4>
               <div className="relative glass rounded-xl p-4 font-mono text-xs text-white/60 overflow-x-auto">
                 <button
@@ -238,14 +202,13 @@ export default function DeploymentPlaybook() {
 
               <div className="mt-4 glass rounded-xl p-4">
                 <p className="text-xs text-white/60 leading-relaxed">
-                  Full deployment guides for all three platforms are included in the
-                  repository under <code className="text-brand-300">/documentation</code>.
+                  {t("deployment.docsNote")}
                 </p>
                 <a
                   href="/docs"
                   className="inline-flex items-center gap-1 text-xs font-semibold text-brand-300 hover:text-brand-200 mt-3 transition-colors group/link"
                 >
-                  Read full guides <ArrowUpRight className="w-3 h-3 transition-transform group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" />
+                  {t("deployment.docsLink")} <ArrowUpRight className="w-3 h-3 transition-transform group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" />
                 </a>
               </div>
             </div>

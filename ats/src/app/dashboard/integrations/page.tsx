@@ -4,12 +4,15 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Puzzle, Shield, FileSignature, Calendar, Video, MessageSquare, Share2,
-  Zap, CheckCircle, X, ExternalLink, Link2, RefreshCw, Settings, ChevronRight,
-  Linkedin, Search, Building2, Globe, Github, Slack, Trello, Mail,
-  Cloud, Database, Webhook, Code2, Plus, AlertCircle, Clock, TrendingUp,
-  Layers, Sparkles, Crown, Award, ArrowRight, Loader2, CheckCheck
+  Zap, CheckCircle, X, ExternalLink, Link2, Settings, ChevronRight,
+  Linkedin, Search, Building2, Globe,
+  Database, Webhook, Code2, Plus, AlertCircle, Clock,
+  Layers, Sparkles, Crown, Loader2, CheckCheck
 } from 'lucide-react';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import PageHeader from '@/components/ui/PageHeader';
+import PageShell from '@/components/ui/PageShell';
+import StatCard from '@/components/ui/StatCard';
 import Link from 'next/link';
 
 interface Integration {
@@ -30,6 +33,9 @@ interface Integration {
   premium?: boolean;
 }
 
+/** Built-in surfaces — always available, not org OAuth rows */
+const BUILTIN_IDS = new Set(['careers-page', 'api', 'webhooks']);
+
 const integrations: Integration[] = [
   // HR & Verification
   {
@@ -38,10 +44,9 @@ const integrations: Integration[] = [
     description: 'Fast, compliant background checks with criminal, employment, and education verification.',
     icon: <Shield className="w-6 h-6" />,
     category: 'hr',
-    connected: true,
-    status: 'connected',
+    connected: false,
+    status: 'disconnected',
     features: ['Criminal checks', 'Employment verification', 'Education verification', 'FCRA compliant'],
-    stats: { label: 'Checks this month', value: '24' },
     setupTime: '5 min',
     popular: true,
     premium: true,
@@ -52,10 +57,9 @@ const integrations: Integration[] = [
     description: 'Send and track offer letters with legally binding electronic signatures.',
     icon: <FileSignature className="w-6 h-6" />,
     category: 'hr',
-    connected: true,
-    status: 'connected',
+    connected: false,
+    status: 'disconnected',
     features: ['Offer letters', 'Contracts', 'NDAs', 'Audit trail'],
-    stats: { label: 'Documents sent', value: '156' },
     setupTime: '3 min',
     popular: true,
     premium: true,
@@ -67,10 +71,9 @@ const integrations: Integration[] = [
     description: 'Post jobs directly to LinkedIn and track applications from professional candidates.',
     icon: <Linkedin className="w-6 h-6" />,
     category: 'jobboards',
-    connected: true,
-    status: 'connected',
+    connected: false,
+    status: 'disconnected',
     features: ['Auto-post jobs', 'Applicant tracking', 'Sponsored posts', 'Analytics'],
-    stats: { label: 'Active posts', value: '12' },
     setupTime: '2 min',
     popular: true,
   },
@@ -80,22 +83,21 @@ const integrations: Integration[] = [
     description: 'Reach millions of job seekers on the world\'s #1 job site.',
     icon: <Search className="w-6 h-6" />,
     category: 'jobboards',
-    connected: true,
-    status: 'connected',
+    connected: false,
+    status: 'disconnected',
     features: ['Free job posts', 'Resume search', 'Sponsored jobs', 'Apply tracking'],
-    stats: { label: 'Applications', value: '89' },
     setupTime: '2 min',
     popular: true,
   },
   {
-    id: 'glassdoor',
-    name: 'Glassdoor',
-    description: 'Post jobs and showcase your employer brand on Glassdoor.',
+    id: 'naukri',
+    name: 'Naukri',
+    description: 'Post jobs and source candidates on Naukri with your recruiter API key.',
     icon: <Building2 className="w-6 h-6" />,
     category: 'jobboards',
     connected: false,
     status: 'disconnected',
-    features: ['Employer branding', 'Job posts', 'Review monitoring', 'Salary insights'],
+    features: ['Job posts', 'Recruiter API', 'Applicant sync', 'BYOK'],
     setupTime: '4 min',
   },
   {
@@ -107,7 +109,6 @@ const integrations: Integration[] = [
     connected: true,
     status: 'connected',
     features: ['Website widget', 'Mobile responsive', 'Custom branding', 'Auto-sync'],
-    stats: { label: 'Page views', value: '1.2k' },
     setupTime: '10 min',
   },
   // Productivity
@@ -117,10 +118,21 @@ const integrations: Integration[] = [
     description: 'Sync interviews and meetings with Google Calendar automatically.',
     icon: <Calendar className="w-6 h-6" />,
     category: 'productivity',
-    connected: true,
-    status: 'connected',
+    connected: false,
+    status: 'disconnected',
     features: ['Auto-sync events', 'Interview scheduling', 'Reminders', 'Availability'],
-    stats: { label: 'Events synced', value: '48' },
+    setupTime: '2 min',
+    popular: true,
+  },
+  {
+    id: 'outlook',
+    name: 'Outlook / Microsoft 365',
+    description: 'Sync interview events to Outlook calendar via OAuth.',
+    icon: <Calendar className="w-6 h-6" />,
+    category: 'productivity',
+    connected: false,
+    status: 'disconnected',
+    features: ['Calendar sync', 'Interview events', 'Office 365', 'OAuth'],
     setupTime: '2 min',
     popular: true,
   },
@@ -136,30 +148,16 @@ const integrations: Integration[] = [
     setupTime: '3 min',
     premium: true,
   },
-  {
-    id: 'zoom',
-    name: 'Zoom',
-    description: 'Generate Zoom meeting links automatically for video interviews.',
-    icon: <Video className="w-6 h-6" />,
-    category: 'productivity',
-    connected: true,
-    status: 'connected',
-    features: ['Auto-generate links', 'Recording', 'Waiting room', 'Calendar sync'],
-    stats: { label: 'Meetings', value: '32' },
-    setupTime: '3 min',
-    popular: true,
-  },
   // Communication
   {
-    id: 'gmail',
-    name: 'Gmail',
-    description: 'Send emails and track opens directly from the ATS.',
-    icon: <Mail className="w-6 h-6" />,
+    id: 'teams',
+    name: 'Microsoft Teams',
+    description: 'Send hiring alerts to a Teams channel via incoming webhook.',
+    icon: <Video className="w-6 h-6" />,
     category: 'communication',
-    connected: true,
-    status: 'connected',
-    features: ['Send emails', 'Email templates', 'Open tracking', 'Signature'],
-    stats: { label: 'Emails sent', value: '1.4k' },
+    connected: false,
+    status: 'disconnected',
+    features: ['Channel alerts', 'Incoming webhook', 'Hiring updates', 'Mentions'],
     setupTime: '2 min',
     popular: true,
   },
@@ -170,7 +168,7 @@ const integrations: Integration[] = [
     icon: <MessageSquare className="w-6 h-6" />,
     category: 'communication',
     connected: false,
-    status: 'pending',
+    status: 'disconnected',
     features: ['Direct messages', 'Templates', 'Media sharing', 'Read receipts'],
     setupTime: '5 min',
     premium: true,
@@ -179,7 +177,7 @@ const integrations: Integration[] = [
   {
     id: 'zapier',
     name: 'Zapier',
-    description: 'Connect with 5,000+ apps and automate your hiring workflows.',
+    description: 'Connect with 5,000+ apps via org webhooks and Zapier triggers.',
     icon: <Zap className="w-6 h-6" />,
     category: 'developer',
     connected: false,
@@ -208,8 +206,7 @@ const integrations: Integration[] = [
     category: 'developer',
     connected: true,
     status: 'connected',
-    features: ['Full CRUD', 'GraphQL', 'Rate limiting', 'Documentation'],
-    stats: { label: 'API calls', value: '45K' },
+    features: ['Full CRUD', 'API keys', 'Rate limiting', 'Documentation'],
     setupTime: '20 min',
     premium: true,
   },
@@ -232,30 +229,55 @@ export default function IntegrationsPage() {
   const [disconnectConfirm, setDisconnectConfirm] = useState<string | null>(null);
   const [loadingConnected, setLoadingConnected] = useState(true);
 
-  // Start with localStorage cache for instant render, then sync from DB
+  // Start empty / localStorage only — never trust static demo `connected` flags
   const [connectedIntegrations, setConnectedIntegrations] = useState<Set<string>>(() => {
     if (typeof window === 'undefined') {
-      return new Set(integrations.filter(i => i.connected).map(i => i.id));
+      return new Set(['careers-page', 'api']);
     }
     try {
       const saved = localStorage.getItem('ats-integrations');
-      if (saved) return new Set(JSON.parse(saved) as string[]);
+      if (saved) {
+        const parsed = JSON.parse(saved) as string[];
+        return new Set([...parsed, 'careers-page', 'api']);
+      }
     } catch { /* ignore */ }
-    return new Set(integrations.filter(i => i.connected).map(i => i.id));
+    return new Set(['careers-page', 'api']);
   });
 
-  // Load connected integrations from DB on mount
+  // Load connected integrations from suite settings API
   useEffect(() => {
-    fetch('/api/integrations', { credentials: 'include' })
-      .then(res => res.ok ? res.json() : null)
-      .then(data => {
-        if (data?.connected && Array.isArray(data.connected)) {
-          // DB providers are stored uppercase (e.g. 'LINKEDIN'), map back to lowercase IDs
+    fetch('/api/settings/integrations', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.integrations && Array.isArray(data.integrations)) {
+          const idMap: Record<string, string> = {
+            google_calendar: 'google-calendar',
+            checkr: 'checkr',
+            docusign: 'docusign',
+            linkedin: 'linkedin',
+            indeed: 'indeed',
+            naukri: 'naukri',
+            slack: 'slack',
+            outlook: 'outlook',
+            teams: 'teams',
+            whatsapp: 'whatsapp',
+          };
           const ids = new Set<string>(
-            data.connected.map((p: string) => p.toLowerCase())
+            data.integrations
+              .filter((r: { enabled?: boolean; hasToken?: boolean; webhookUrl?: string | null }) =>
+                r.enabled && (r.hasToken || r.webhookUrl),
+              )
+              .map((r: { provider: string }) => idMap[r.provider] || r.provider.replace(/_/g, '-')),
           );
+          // Built-ins always available
+          ids.add('careers-page');
+          ids.add('api');
           setConnectedIntegrations(ids);
-          try { localStorage.setItem('ats-integrations', JSON.stringify([...ids])); } catch {}
+          try {
+            localStorage.setItem('ats-integrations', JSON.stringify([...ids]));
+          } catch {
+            /* ignore */
+          }
         }
       })
       .catch(() => {})
@@ -266,52 +288,96 @@ export default function IntegrationsPage() {
   useEffect(() => {
     try {
       localStorage.setItem('ats-integrations', JSON.stringify([...connectedIntegrations]));
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }, [connectedIntegrations]);
 
-  const filteredIntegrations = integrations.filter(i => {
+  const filteredIntegrations = integrations.filter((i) => {
     const matchesCategory = activeCategory === 'all' || i.category === activeCategory;
     const q = searchQuery.toLowerCase().trim();
-    const matchesSearch = !q || i.name.toLowerCase().includes(q) || i.description.toLowerCase().includes(q) || i.features.some(f => f.toLowerCase().includes(q));
+    const matchesSearch =
+      !q ||
+      i.name.toLowerCase().includes(q) ||
+      i.description.toLowerCase().includes(q) ||
+      i.features.some((f) => f.toLowerCase().includes(q));
     return matchesCategory && matchesSearch;
   });
 
   const connectedCount = connectedIntegrations.size;
-  const pendingCount = integrations.filter(i => i.status === 'pending').length;
+  const pendingCount = integrations.filter((i) => i.status === 'pending').length;
+
+  /** Deep-link every card to a real configure surface */
+  const settingsHrefFor = (id: string) => {
+    const settings = (provider: string) =>
+      `/dashboard/settings/integrations?provider=${encodeURIComponent(provider)}`;
+    switch (id) {
+      case 'docusign':
+        return '/dashboard/esignature';
+      case 'checkr':
+        return '/dashboard/background-checks';
+      case 'webhooks':
+      case 'zapier':
+        return '/dashboard/settings/webhooks';
+      case 'api':
+        return '/dashboard/settings?tab=api-keys';
+      case 'careers-page':
+        return '/dashboard/company';
+      case 'google-calendar':
+        return settings('google_calendar');
+      case 'outlook':
+        return settings('outlook');
+      case 'slack':
+        return settings('slack');
+      case 'teams':
+        return settings('teams');
+      case 'whatsapp':
+        return settings('whatsapp');
+      case 'linkedin':
+        return settings('linkedin');
+      case 'indeed':
+        return settings('indeed');
+      case 'naukri':
+        return settings('naukri');
+      default:
+        return '/dashboard/settings/integrations';
+    }
+  };
 
   const handleConnect = async (id: string) => {
     setConnecting(id);
-    try {
-      // POST /api/integrations/:id/connect — persists connection config server-side when implemented
-      const res = await fetch(`/api/integrations/${id}/connect`, {
-        method: 'POST',
-        credentials: 'include',
-      });
-      if (res.ok || res.status === 404) {
-        // Accept 404 gracefully: the route may not be customised yet for every provider
-        setConnectedIntegrations(prev => new Set([...prev, id]));
-      }
-    } catch {
-      // Network error — still update UI so the demo works end-to-end
-      setConnectedIntegrations(prev => new Set([...prev, id]));
-    } finally {
-      setConnecting(null);
-    }
+    window.location.href = settingsHrefFor(id);
   };
 
   const handleDisconnect = async (id: string) => {
     setDisconnectConfirm(null);
+    if (BUILTIN_IDS.has(id)) return;
+    const providerMap: Record<string, string> = {
+      'google-calendar': 'google_calendar',
+      checkr: 'checkr',
+      docusign: 'docusign',
+      linkedin: 'linkedin',
+      indeed: 'indeed',
+      naukri: 'naukri',
+      slack: 'slack',
+      outlook: 'outlook',
+      teams: 'teams',
+      whatsapp: 'whatsapp',
+    };
+    const provider = providerMap[id] || id.replace(/-/g, '_');
     try {
-      await fetch(`/api/integrations/${id}/connect`, {
-        method: 'DELETE',
+      const res = await fetch(`/api/integrations/oauth/${provider}/disconnect`, {
+        method: 'POST',
         credentials: 'include',
-      }).catch(() => {});
-    } finally {
-      setConnectedIntegrations(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(id);
-        return newSet;
       });
+      if (!res.ok) return;
+      setConnectedIntegrations((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    } catch {
+      /* keep connected state on network failure */
     }
   };
 
@@ -355,20 +421,14 @@ export default function IntegrationsPage() {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className="space-y-6"
     >
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-3 rounded-xl bg-gradient-to-br from-brand-500 to-teal-500 shadow-lg shadow-brand-500/25">
-            <Puzzle className="w-6 h-6 text-white" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-stone-900">{t('integrations.title') || 'Integrations'}</h1>
-            <p className="text-sm text-stone-500">{t('integrations.subtitle') || 'Connect tools to supercharge your hiring'}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
+    <PageShell>
+      <PageHeader
+        icon={Puzzle}
+        title={t('integrations.title') || 'Integrations'}
+        subtitle={t('integrations.subtitle') || 'Connect tools to supercharge your hiring'}
+      >
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <div className="flex items-center gap-2 px-4 py-2 bg-emerald-50 rounded-xl border border-emerald-200">
             <Link2 className="w-5 h-5 text-emerald-600" />
             <span className="text-sm font-bold text-emerald-700">{connectedCount} {t('integrations.connected') || 'Connected'}</span>
@@ -386,63 +446,34 @@ export default function IntegrationsPage() {
             </div>
           )}
         </div>
-      </div>
+      </PageHeader>
 
       {/* Stats Row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="p-4 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200"
-        >
-          <div className="flex items-center gap-2 mb-2">
-            <CheckCircle className="w-5 h-5 text-emerald-600" />
-            <span className="text-xs font-medium text-stone-600">Active</span>
-          </div>
-          <p className="text-2xl font-bold text-stone-900">{connectedCount}</p>
-        </motion.div>
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.05 }}
-          className="p-4 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200"
-        >
-          <div className="flex items-center gap-2 mb-2">
-            <Share2 className="w-5 h-5 text-blue-600" />
-            <span className="text-xs font-medium text-stone-600">Job Boards</span>
-          </div>
-          <p className="text-2xl font-bold text-stone-900">
-            {integrations.filter(i => i.category === 'jobboards' && connectedIntegrations.has(i.id)).length}
-          </p>
-        </motion.div>
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="p-4 rounded-xl bg-gradient-to-br from-purple-50 to-pink-50 border border-purple-200"
-        >
-          <div className="flex items-center gap-2 mb-2">
-            <Zap className="w-5 h-5 text-purple-600" />
-            <span className="text-xs font-medium text-stone-600">Automation</span>
-          </div>
-          <p className="text-2xl font-bold text-stone-900">
-            {integrations.filter(i => i.category === 'productivity' && connectedIntegrations.has(i.id)).length}
-          </p>
-        </motion.div>
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15 }}
-          className="p-4 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200"
-        >
-          <div className="flex items-center gap-2 mb-2">
-            <Sparkles className="w-5 h-5 text-amber-600" />
-            <span className="text-xs font-medium text-stone-600">Premium</span>
-          </div>
-          <p className="text-2xl font-bold text-stone-900">
-            {integrations.filter(i => i.premium && connectedIntegrations.has(i.id)).length}
-          </p>
-        </motion.div>
+        <StatCard
+          label="Active"
+          value={connectedCount}
+          icon={CheckCircle}
+          iconClassName="text-emerald-600 bg-emerald-50"
+        />
+        <StatCard
+          label="Job Boards"
+          value={integrations.filter(i => i.category === 'jobboards' && connectedIntegrations.has(i.id)).length}
+          icon={Share2}
+          iconClassName="text-sky-600 bg-sky-50"
+        />
+        <StatCard
+          label="Automation"
+          value={integrations.filter(i => i.category === 'productivity' && connectedIntegrations.has(i.id)).length}
+          icon={Zap}
+          iconClassName="text-brand-600 bg-brand-50"
+        />
+        <StatCard
+          label="Premium"
+          value={integrations.filter(i => i.premium && connectedIntegrations.has(i.id)).length}
+          icon={Sparkles}
+          iconClassName="text-amber-600 bg-amber-50"
+        />
       </div>
 
       {/* Category Tabs */}
@@ -625,18 +656,10 @@ export default function IntegrationsPage() {
 
                   {/* Stats & Setup Time */}
                   <div className="flex items-center justify-between mb-4 text-xs text-stone-500 bg-stone-50 rounded-xl px-3 py-2.5">
-                    {integration.stats && isConnected ? (
-                      <div className="flex items-center gap-1.5">
-                        <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
-                        <span className="font-bold text-stone-700">{integration.stats.value}</span>
-                        <span>{integration.stats.label}</span>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5" />
-                        <span>Setup: <span className="font-semibold text-stone-700">{integration.setupTime}</span></span>
-                      </div>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>Setup: <span className="font-semibold text-stone-700">{integration.setupTime}</span></span>
+                    </div>
                     <span className={`font-semibold ${isConnected ? 'text-emerald-600' : 'text-stone-400'}`}>
                       {isConnected ? '● Live' : 'Ready'}
                     </span>
@@ -646,15 +669,24 @@ export default function IntegrationsPage() {
                   <div className="flex gap-2">
                     {isConnected ? (
                       <>
-                        <button
-                          onClick={() => setDisconnectConfirm(integration.id)}
-                          className="flex-1 py-2.5 px-4 bg-stone-100 text-stone-600 rounded-xl font-semibold text-sm hover:bg-red-50 hover:text-red-600 border border-transparent hover:border-red-100 transition-all"
+                        {!BUILTIN_IDS.has(integration.id) && (
+                          <button
+                            onClick={() => setDisconnectConfirm(integration.id)}
+                            className="flex-1 py-2.5 px-4 bg-stone-100 text-stone-600 rounded-xl font-semibold text-sm hover:bg-red-50 hover:text-red-600 border border-transparent hover:border-red-100 transition-all"
+                          >
+                            Disconnect
+                          </button>
+                        )}
+                        <Link
+                          href={settingsHrefFor(integration.id)}
+                          className={`${BUILTIN_IDS.has(integration.id) ? 'flex-1 justify-center' : ''} inline-flex items-center gap-2 p-2.5 bg-brand-50 text-brand-600 rounded-xl hover:bg-brand-100 transition-colors border border-brand-100`}
+                          aria-label="Open settings"
                         >
-                          Disconnect
-                        </button>
-                        <button className="p-2.5 bg-brand-50 text-brand-600 rounded-xl hover:bg-brand-100 transition-colors border border-brand-100">
                           <Settings className="w-5 h-5" />
-                        </button>
+                          {BUILTIN_IDS.has(integration.id) && (
+                            <span className="text-sm font-semibold">Configure</span>
+                          )}
+                        </Link>
                       </>
                     ) : (
                       <button
@@ -701,28 +733,24 @@ export default function IntegrationsPage() {
                 </span>
                 <span className="flex items-center gap-1">
                   <CheckCheck className="w-3.5 h-3.5 text-emerald-400" />
-                  GraphQL
-                </span>
-                <span className="flex items-center gap-1">
-                  <CheckCheck className="w-3.5 h-3.5 text-emerald-400" />
                   Webhooks
                 </span>
                 <span className="flex items-center gap-1">
                   <CheckCheck className="w-3.5 h-3.5 text-emerald-400" />
-                  SDKs
+                  BYOK vault
                 </span>
               </div>
             </div>
           </div>
           <div className="flex gap-2">
-            <button className="flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 rounded-xl text-sm font-medium transition-colors">
+            <Link href="/dashboard/settings/webhooks" className="flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 rounded-xl text-sm font-medium transition-colors">
               <ExternalLink className="w-4 h-4" />
-              Documentation
-            </button>
-            <button className="flex items-center gap-2 px-4 py-2.5 bg-brand-500 hover:bg-brand-600 rounded-xl text-sm font-medium transition-colors">
+              Webhooks
+            </Link>
+            <Link href="/dashboard/settings?tab=api-keys" className="flex items-center gap-2 px-4 py-2.5 bg-brand-500 hover:bg-brand-600 rounded-xl text-sm font-medium transition-colors">
               <Database className="w-4 h-4" />
               API Keys
-            </button>
+            </Link>
           </div>
         </div>
       </motion.div>
@@ -808,6 +836,7 @@ export default function IntegrationsPage() {
           </>
         )}
       </AnimatePresence>
+    </PageShell>
     </motion.div>
   );
 }

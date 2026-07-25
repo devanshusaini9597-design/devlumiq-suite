@@ -1,0 +1,133 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master, develop]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ats:
+    name: ATS — lint, typecheck, test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ats
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: ats/package-lock.json
+      - run: npm ci
+      - name: Generate Prisma client
+        run: npx prisma generate
+        env:
+          DATABASE_URL: 'file:./dev.db'
+      - name: Typecheck
+        run: npx tsc --noEmit
+        env:
+          JWT_SECRET: ci-test-secret-not-for-production
+          DATABASE_URL: 'file:./dev.db'
+          NEXT_PUBLIC_APP_URL: http://localhost:3001
+      - name: Unit tests
+        run: npm test
+        env:
+          JWT_SECRET: ci-test-secret-not-for-production
+          DATABASE_URL: 'file:./dev.db'
+          NEXT_PUBLIC_APP_URL: http://localhost:3001
+          NODE_ENV: test
+
+  hrms:
+    name: HRMS — typecheck, test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hrms
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: hrms/package-lock.json
+      - run: npm ci
+      - name: Generate Prisma client
+        run: npx prisma generate
+        env:
+          DATABASE_URL: 'file:./dev.db'
+      - name: Typecheck
+        run: npx tsc --noEmit
+        env:
+          JWT_SECRET: ci-test-secret-not-for-production
+          DATABASE_URL: 'file:./dev.db'
+          NEXT_PUBLIC_APP_URL: http://localhost:3002
+      - name: Unit tests
+        run: npm test
+        env:
+          JWT_SECRET: ci-test-secret-not-for-production
+          DATABASE_URL: 'file:./dev.db'
+          NEXT_PUBLIC_APP_URL: http://localhost:3002
+          NODE_ENV: test
+
+  gitleaks:
+    name: Secrets scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  e2e:
+    name: ATS — Playwright smoke
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ats
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: ats/package-lock.json
+      - run: npm ci
+      - name: Generate Prisma client + SQLite schema
+        run: npx prisma generate
+        env:
+          DATABASE_URL: 'file:./e2e.db'
+      - name: Push schema
+        run: npx prisma db push --skip-generate
+        env:
+          DATABASE_URL: 'file:./e2e.db'
+      - name: Build ATS
+        run: npx next build
+        env:
+          JWT_SECRET: ci-e2e-secret-not-for-production
+          DATABASE_URL: 'file:./e2e.db'
+          NEXT_PUBLIC_APP_URL: http://127.0.0.1:3101
+          NODE_ENV: production
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: E2E smoke
+        run: npx playwright test
+        env:
+          CI: 'true'
+          JWT_SECRET: ci-e2e-secret-not-for-production
+          DATABASE_URL: 'file:./e2e.db'
+          NEXT_PUBLIC_APP_URL: http://127.0.0.1:3101
+          E2E_PORT: '3101'
+          # Live bridges stay skipped unless secrets provided
+          E2E_HRMS_URL: ${{ secrets.E2E_HRMS_URL }}
+          E2E_SYNC_SECRET: ${{ secrets.E2E_SYNC_SECRET }}
+          SSO_SHARED_SECRET: ${{ secrets.SSO_SHARED_SECRET }}
+          HRMS_SYNC_SECRET: ${{ secrets.HRMS_SYNC_SECRET }}

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { randomBytes } from 'crypto';
-import { sendEmail, generateEmailVerificationEmail } from '@/lib/email';
+import { generateEmailVerificationEmail } from '@/lib/email';
+import { enqueueEmail } from '@/lib/enqueue-email';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
 
     const user = await prisma.user.findUnique({
       where: { email },
-      select: { id: true, name: true, email: true, isEmailVerified: true },
+      select: { id: true, name: true, email: true, isEmailVerified: true, organizationId: true },
     });
 
     // Always return 200 to avoid leaking email existence
@@ -41,7 +42,13 @@ export async function POST(request: NextRequest) {
 
     const verifyUrl = `${APP_URL}/verify-email?token=${token}`;
     const { subject, html, text } = generateEmailVerificationEmail(user.name, verifyUrl);
-    await sendEmail({ to: user.email, subject, html, text });
+    await enqueueEmail({
+      to: user.email,
+      subject,
+      html,
+      text,
+      organizationId: user.organizationId,
+    });
 
     return NextResponse.json({ message: 'If your email is pending verification, a new link has been sent.' });
   } catch (e) {

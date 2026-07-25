@@ -1,6 +1,6 @@
-﻿# Workflow.mk ATS — Documentation
+﻿# DevLumiq Suite ATS — Documentation
 
-This document will help you install, configure, and customize Workflow.mk ATS. Follow the steps in order — no prior coding experience required.
+This document will help you install, configure, and customize DevLumiq Suite ATS. Follow the steps in order — no prior coding experience required.
 
 ---
 
@@ -27,7 +27,7 @@ This document will help you install, configure, and customize Workflow.mk ATS. F
 
 ## 1. Introduction
 
-Workflow.mk ATS is a **full-stack** Applicant Tracking System built with:
+DevLumiq Suite ATS is a **full-stack** Applicant Tracking System built with:
 
 - **Next.js 15** (App Router)
 - **React 19**
@@ -51,7 +51,7 @@ It includes a real PostgreSQL database, REST API routes, a full recruitment dash
 
 ### Step 1: Extract the project
 
-Unzip the downloaded archive to a folder, e.g. `workflow-ats`.
+Unzip the downloaded archive to a folder, e.g. `devlumiq-suite/ats`.
 
 ### Step 2: Open a terminal in the project folder
 
@@ -119,12 +119,11 @@ Open your browser and go to: **http://localhost:3000**
 ## 4. Logging In
 
 - **Default accounts** (all passwords: `Demo@1234`):
-  - `admin@workflow.mk` → Admin
-  - `recruiter@workflow.mk` → Recruiter
-  - `hiring@workflow.mk` → Hiring Manager
-  - `interviewer@workflow.mk` → Interviewer
-  - `viewer@workflow.mk` → Viewer
-  - `demo@workflow.mk` → Recruiter
+  - `admin@demo.devlumiq.com` → Admin
+  - `recruiter@demo.devlumiq.com` → Recruiter
+  - `hiring@demo.devlumiq.com` → Hiring Manager
+  - `interviewer@demo.devlumiq.com` → Interviewer
+  - `viewer@demo.devlumiq.com` → Viewer
 - New accounts require email verification and must be created via the registration page or invited by an admin.
 - After signing in you will see the **Dashboard**. Use the sidebar to navigate to Candidates, Jobs, Kanban, Calendar, Analytics, Reports, Settings, and more.
 
@@ -215,7 +214,13 @@ For a live site, use **PostgreSQL**:
 
 ### Database Compatibility
 
-Workflow.mk ATS requires **PostgreSQL**. The schema uses PostgreSQL-specific features (`@db.Decimal` precision types, `Int[]` arrays) that are not compatible with MySQL or SQLite.
+DevLumiq Suite ATS works with **PostgreSQL** (recommended for Vercel), **MySQL**, and **SQLite**. The setup script (`scripts/detect-db-provider.js`) selects the correct Prisma schema from your `DATABASE_URL` automatically.
+
+- **PostgreSQL** — recommended for production (Neon, Supabase, Railway)
+- **MySQL** — supported for cPanel / shared hosting (use `prisma db push`, not `migrate deploy`)
+- **SQLite** — local development only (not for Vercel serverless)
+
+See **DATABASE_SETUP.md** in the repo root for full details.
 
 ---
 
@@ -249,7 +254,7 @@ This script:
 
 ## 9. AI Features
 
-Workflow.mk ATS includes optional AI-powered features via OpenAI. All features work **without** an API key using rule-based fallbacks.
+DevLumiq Suite ATS includes optional AI-powered features via OpenAI. All features work **without** an API key using rule-based fallbacks.
 
 ### Setup
 
@@ -300,17 +305,18 @@ The file storage utility is at `src/lib/file-storage.ts`.
 
 | Integration | Status | Configuration |
 |-------------|--------|---------------|
-| Email/SMTP | ✅ Working | Set SMTP_* vars in .env |
-| Checkr (background checks) | ✅ Working | Set CHECKR_API_KEY in .env |
-| Zapier | ✅ Working | Set ZAPIER_WEBHOOK_URL in .env |
-| Chrome Extension (LinkedIn) | ✅ Working | Set EXTENSION_API_KEY in .env |
-| WhatsApp | ✅ Working | Set WHATSAPP_TOKEN in .env |
-| AI (OpenAI) | ✅ Working (optional) | Set OPENAI_API_KEY in .env |
+| Email/SMTP | ✅ Built-in | Set SMTP_* vars in .env |
+| REST API & Webhooks | ✅ Built-in | API keys + HMAC webhooks |
+| Chrome Extension (LinkedIn) | ✅ Built-in | Set EXTENSION_API_KEY in .env |
+| Careers Portal | ✅ Built-in | Public job listings |
+| AI (OpenAI) | ✅ Optional | Set OPENAI_API_KEY in .env — rule-based fallbacks without key |
+| WhatsApp | 🔧 Stub | Business API — configure WHATSAPP_TOKEN in .env |
+| Checkr (background checks) | 🔧 Stub | Workflow UI — bring your CHECKR_API_KEY |
+| Zapier | 🔧 Stub | Webhook endpoint — full Zapier app planned |
 | DocuSign | 🔧 Stub | Workflow works, real DocuSign SDK not integrated |
 | Job Boards (LinkedIn, Indeed) | 🔧 Stub | DB records created, board APIs not connected |
 | Google Calendar | 🔧 Local only | Events in DB, external sync needs OAuth |
-| Slack | ❌ Not connected | Planned |
-| Outlook | ❌ Not connected | Planned |
+| Slack / Outlook | 📋 Planned | On public roadmap |
 
 ---
 
@@ -330,7 +336,7 @@ The file storage utility is at `src/lib/file-storage.ts`.
 
 ## 13. Translations
 
-Workflow.mk ATS supports 10 languages: English, Spanish, Arabic, French, German, Portuguese, Hindi, Chinese, Japanese, and Russian.
+DevLumiq Suite ATS supports 10 languages: English, Spanish, Arabic, French, German, Portuguese, Hindi, Chinese, Japanese, and Russian.
 
 - All translation strings are in **`src/lib/translations.ts`**.
 - Edit or add keys in that file. The active locale is picked up automatically.
@@ -340,7 +346,7 @@ Workflow.mk ATS supports 10 languages: English, Spanish, Arabic, French, German,
 
 ## 14. Browser Support
 
-Workflow.mk ATS targets modern evergreen browsers:
+DevLumiq Suite ATS targets modern evergreen browsers:
 
 - Chrome, Firefox, Safari, Edge (current versions)
 - Mobile: iOS Safari, Chrome for Android
@@ -379,7 +385,7 @@ If you incorporate your own images, fonts, or third-party assets, ensure you hol
 
 **Login not working**
 
-- Confirm you ran `npm run seed`. The default login is `demo@workflow.mk` / `Demo@1234`. If you skipped seeding, you must register via the signup page or be invited by an admin.
+- Confirm you ran `npm run seed`. The default login is `recruiter@demo.devlumiq.com` / `Demo@1234`. If you skipped seeding, register via the suite landing `/register` or be invited by an admin.
 
 **Build fails**
 
@@ -389,4 +395,4 @@ If you incorporate your own images, fonts, or third-party assets, ensure you hol
 
 For technical details on API routes, database schema, and scripts, refer to **README.md** and **docs/API.md**.
 
-**Thank you for choosing Workflow.mk ATS.**
+**Thank you for choosing DevLumiq Suite ATS.**

@@ -14,6 +14,7 @@ export default function Footer() {
     { label: t('nav.docs'), href: "/docs" },
     { label: t('nav.about'), href: "/about" },
     { label: t('nav.contact'), href: "/contact" },
+    { label: t('footer.status'), href: "/status" },
     { label: t('nav.login'), href: "/login" },
     { label: t('nav.getStarted'), href: "/register" },
     { label: t('footer.privacy'), href: "/privacy" },
@@ -21,9 +22,9 @@ export default function Footer() {
   ];
 
   return (
-    <footer className="border-t border-white/5 py-12">
+    <footer className="border-t border-white/5 py-10 sm:py-12 overflow-x-clip">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
           {/* Logo */}
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-accent-cyan flex items-center justify-center">

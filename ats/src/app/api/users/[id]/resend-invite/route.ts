@@ -3,7 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { randomBytes } from 'crypto';
 import { withPermission } from '@/lib/with-permission';
 import type { SessionUser } from '@/lib/auth';
-import { sendEmail, generateInviteEmail } from '@/lib/email';
+import { generateInviteEmail } from '@/lib/email';
+import { enqueueEmail } from '@/lib/enqueue-email';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
@@ -59,7 +60,13 @@ export const POST = withPermission(
 
       const setupUrl = `${APP_URL}/setup-account?token=${inviteToken}`;
       const { subject, html, text } = generateInviteEmail(target.name, session.name ?? 'Your administrator', orgName, setupUrl);
-      await sendEmail({ to: target.email, subject, html, text });
+      await enqueueEmail({
+        to: target.email,
+        subject,
+        html,
+        text,
+        organizationId: session.organizationId,
+      });
 
       return NextResponse.json({ success: true });
     } catch (e) {

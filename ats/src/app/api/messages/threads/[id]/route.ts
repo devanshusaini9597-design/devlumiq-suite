@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireAuth } from '@/lib/auth';
+import { withOrg } from '@/lib/with-permission';
+import type { SessionUser } from '@/lib/auth';
 
-export async function GET(
+export const GET = withOrg(async (
   _request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+  { params }: { params: Promise<{ id: string }> },
+  session: SessionUser,
+) => {
   try {
-    const user = await requireAuth();
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
     const { id } = await params;
     const thread = await prisma.messageThread.findUnique({
       where: { id },
@@ -32,24 +31,24 @@ export async function GET(
       },
     });
 
-    if (!thread) {
+    if (!thread || thread.organizationId !== session.organizationId) {
       return NextResponse.json({ error: 'Thread not found' }, { status: 404 });
     }
 
-    // Mark unread inbound messages as read
     const unreadMessageIds = thread.messages
       .filter(m => !m.isRead && m.direction === 'INBOUND')
       .map(m => m.id);
 
     if (unreadMessageIds.length > 0) {
       await prisma.message.updateMany({
-        where: { id: { in: unreadMessageIds } },
+        where: { id: { in: unreadMessageIds }, threadId: thread.id },
         data: { isRead: true, readAt: new Date() },
       });
     }
 
     return NextResponse.json({
       id: thread.id,
+      candidateId: thread.candidateId ?? null,
       subject: thread.subject,
       createdAt: thread.createdAt.toISOString(),
       lastMessageAt: thread.lastMessageAt.toISOString(),
@@ -60,6 +59,9 @@ export async function GET(
         fromEmail: m.fromEmail,
         fromUserId: m.fromUserId,
         toEmail: m.toEmail,
+        toPhone: m.toPhone,
+        fromPhone: m.fromPhone,
+        channel: m.channel,
         body: m.body,
         bodyHtml: m.bodyHtml,
         direction: m.direction,
@@ -75,25 +77,29 @@ export async function GET(
     console.error('GET /api/messages/threads/[id]', e);
     return NextResponse.json({ error: 'Failed to load thread' }, { status: 500 });
   }
-}
+});
 
-// DELETE /api/messages/threads/[id] - Hard delete thread (cascades to messages)
-export async function DELETE(
+export const DELETE = withOrg(async (
   _request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+  { params }: { params: Promise<{ id: string }> },
+  session: SessionUser,
+) => {
   try {
-    const user = await requireAuth();
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
     const { id } = await params;
 
-    // Hard delete the thread; Message.onDelete: Cascade removes all messages automatically
-    await prisma.messageThread.delete({ where: { id } });
+    const thread = await prisma.messageThread.findFirst({
+      where: { id, organizationId: session.organizationId! },
+    });
+
+    if (!thread) {
+      return NextResponse.json({ error: 'Thread not found' }, { status: 404 });
+    }
+
+    await prisma.messageThread.delete({ where: { id: thread.id } });
 
     return NextResponse.json({ success: true, message: 'Thread deleted' });
   } catch (e) {
     console.error('DELETE /api/messages/threads/[id]', e);
     return NextResponse.json({ error: 'Failed to delete thread' }, { status: 500 });
   }
-}
+});

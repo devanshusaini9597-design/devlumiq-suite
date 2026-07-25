@@ -30,7 +30,10 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json();
-  const { title, excerpt, content, category, readTime, coverGradient, featured, published } = body;
+  const {
+    title, excerpt, content, category, readTime, coverGradient, featured, published,
+    titleMk, excerptMk, contentMk, categoryMk, readTimeMk,
+  } = body;
 
   if (!title?.trim() || !content?.trim()) {
     return NextResponse.json({ error: 'title and content are required' }, { status: 400 });
@@ -53,6 +56,11 @@ export async function POST(request: NextRequest) {
       featured: Boolean(featured),
       published: Boolean(published),
       publishedAt: published ? new Date() : null,
+      titleMk: titleMk?.trim() || null,
+      excerptMk: excerptMk?.trim() || null,
+      contentMk: contentMk?.trim() || null,
+      categoryMk: categoryMk?.trim() || null,
+      readTimeMk: readTimeMk?.trim() || null,
     },
   });
 

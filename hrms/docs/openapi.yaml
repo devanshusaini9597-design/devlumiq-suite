@@ -1,0 +1,170 @@
+openapi: 3.0.3
+info:
+  title: DevLumiq HRMS API
+  version: 1.0.0
+  description: |
+    HRMS OpenAPI surface for auth, MFA, SSO, payroll, and integrations.
+    Cookie session (`hrms_session`) after login.
+servers:
+  - url: https://{host}
+    variables:
+      host:
+        default: hrms.example.com
+  - url: http://localhost:3002
+
+tags:
+  - name: Auth
+  - name: MFA
+  - name: SSO
+  - name: Payroll
+  - name: Integrations
+
+paths:
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Password login (may return MFA challenge)
+      responses:
+        '200':
+          description: Session or MFA challenge
+        '401':
+          description: Invalid credentials
+
+  /api/auth/sso/start:
+    get:
+      tags: [SSO]
+      summary: Auto-route to SAML or OIDC
+      parameters:
+        - name: org
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to SAML or OIDC start
+
+  /api/auth/sso/oidc/start:
+    get:
+      tags: [SSO]
+      summary: Start per-tenant OIDC login (Enterprise plan)
+      parameters:
+        - name: org
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to IdP
+
+  /api/auth/sso/saml/start:
+    get:
+      tags: [SSO]
+      summary: Start SAML 2.0 AuthnRequest
+      parameters:
+        - name: org
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to IdP
+
+  /api/auth/sso/saml/acs:
+    post:
+      tags: [SSO]
+      summary: SAML Assertion Consumer Service
+      responses:
+        '302':
+          description: Session cookie + redirect
+
+  /api/auth/sso/saml/metadata:
+    get:
+      tags: [SSO]
+      summary: SP metadata XML
+      parameters:
+        - name: org
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Metadata XML
+
+  /api/scim/v2/Users:
+    get:
+      tags: [Integrations]
+      summary: SCIM 2.0 list/filter AuthUsers
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: ListResponse
+    post:
+      tags: [Integrations]
+      summary: SCIM 2.0 provision AuthUser
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Created
+
+  /api/settings/sso:
+    get:
+      tags: [SSO]
+      summary: List SSO providers
+      responses:
+        '200':
+          description: Providers
+    put:
+      tags: [SSO]
+      summary: Configure OIDC or SAML IdP
+      responses:
+        '200':
+          description: Saved (loginUrl + metadataUrl for SAML)
+
+  /api/settings/integrations:
+    get:
+      tags: [Integrations]
+      summary: List payout/accounting/Slack integrations
+      responses:
+        '200':
+          description: Integrations
+    put:
+      tags: [Integrations]
+      summary: Upsert integration credentials
+      responses:
+        '200':
+          description: Saved
+
+  /api/hrms/payroll/{id}/step:
+    post:
+      tags: [Payroll]
+      summary: Advance payroll wizard (includes LOP, disbursement, accounting sync)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Step completed
+
+  /api/hrms/usage:
+    get:
+      tags: [Integrations]
+      summary: Plan usage summary (API calls, storage)
+      responses:
+        '200':
+          description: Usage meters
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: SCIM token from IntegrationConfig provider=scim

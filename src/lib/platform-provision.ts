@@ -1,8 +1,6 @@
-/**
- * Atomic tenant provisioning across ATS + HRMS with platform registry.
- */
 import bcrypt from 'bcryptjs';
 import { prisma } from './blog-db';
+import { getAtsUrl, getHrmsUrl } from './platform-urls';
 
 const PLATFORM_SECRET = () =>
   process.env.PLATFORM_SERVICE_SECRET || process.env.HRMS_SYNC_SECRET || '';
@@ -12,7 +10,7 @@ function slugify(name: string) {
 }
 
 async function provisionAts(opts: { companyName: string; email: string; password: string; name: string }) {
-  const atsUrl = process.env.ATS_INTERNAL_URL || process.env.NEXT_PUBLIC_ATS_URL || 'http://localhost:3001';
+  const atsUrl = getAtsUrl();
   const res = await fetch(`${atsUrl}/api/platform/internal/provision`, {
     method: 'POST',
     headers: {
@@ -30,7 +28,7 @@ async function provisionAts(opts: { companyName: string; email: string; password
 }
 
 async function provisionHrms(opts: { companyName: string; email: string; password: string; name: string; atsOrgId: string }) {
-  const hrmsUrl = process.env.HRMS_INTERNAL_URL || process.env.NEXT_PUBLIC_HRMS_URL || 'http://localhost:3002';
+  const hrmsUrl = getHrmsUrl();
   const res = await fetch(`${hrmsUrl}/api/platform/internal/provision`, {
     method: 'POST',
     headers: {
@@ -48,7 +46,7 @@ async function provisionHrms(opts: { companyName: string; email: string; passwor
 }
 
 async function rollbackAts(orgId: string) {
-  const atsUrl = process.env.ATS_INTERNAL_URL || process.env.NEXT_PUBLIC_ATS_URL || 'http://localhost:3001';
+  const atsUrl = getAtsUrl();
   await fetch(`${atsUrl}/api/platform/internal/provision`, {
     method: 'DELETE',
     headers: {
@@ -60,7 +58,7 @@ async function rollbackAts(orgId: string) {
 }
 
 async function rollbackHrms(companyId: string) {
-  const hrmsUrl = process.env.HRMS_INTERNAL_URL || process.env.NEXT_PUBLIC_HRMS_URL || 'http://localhost:3002';
+  const hrmsUrl = getHrmsUrl();
   await fetch(`${hrmsUrl}/api/platform/internal/provision`, {
     method: 'DELETE',
     headers: {

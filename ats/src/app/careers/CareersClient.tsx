@@ -10,6 +10,7 @@ import {
   ChevronLeft,
 } from 'lucide-react';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import { CareersChatbot } from '@/components/careers/CareersChatbot';
 
 const DEPT_COLORS: Record<string, string> = {
   Engineering:   'bg-blue-100 text-blue-700 border-blue-200',
@@ -663,7 +664,7 @@ export default function CareersClient({ initialJobs, initialFilters, company, co
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <a
-                href={company?.website ? `mailto:careers@${new URL(company.website.startsWith('http') ? company.website : 'https://' + company.website).hostname}` : 'mailto:careers@workflow.mk'}
+                href={company?.website ? `mailto:careers@${new URL(company.website.startsWith('http') ? company.website : 'https://' + company.website).hostname}` : 'mailto:careers@devlumiq.com'}
                 className="inline-flex items-center gap-2.5 px-8 py-4 rounded-2xl bg-white text-stone-900 font-extrabold hover:bg-white/90 hover:scale-[1.02] transition-all shadow-xl shadow-black/25 text-sm"
               >
                 <Mail className="w-4 h-4" />
@@ -682,6 +683,8 @@ export default function CareersClient({ initialJobs, initialFilters, company, co
           </motion.div>
         </div>
       </section>
+
+      <CareersChatbot companySlug={companySlug} />
     </div>
   );
 }

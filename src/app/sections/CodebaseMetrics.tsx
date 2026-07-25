@@ -13,6 +13,7 @@ import {
   Cpu,
 } from "lucide-react";
 import { fadeUp, stagger } from "@/lib/landing-animations";
+import { useLandingLocale } from "@/components/providers/LandingLocaleProvider";
 
 function MetricCard({ metric, index }: { metric: { icon: React.ElementType; label: string; desc: string; color: string; bg: string }; index: number }) {
   const Icon = metric.icon;
@@ -35,56 +36,30 @@ function MetricCard({ metric, index }: { metric: { icon: React.ElementType; labe
   );
 }
 
-const metrics = [
-  {
-    icon: FileCode2,
-    label: "TypeScript Codebase",
-    desc: "Full TypeScript across ATS, HRMS, and the landing page. Strict mode enabled. No compiled bundles or obfuscation.",
-    color: "text-accent-cyan",
-    bg: "bg-accent-cyan/15",
-  },
-  {
-    icon: Database,
-    label: "Prisma Schema",
-    desc: "Relational database models with migrations, indexes, foreign keys, and comprehensive seed data for demos.",
-    color: "text-brand-300",
-    bg: "bg-brand-500/15",
-  },
-  {
-    icon: Globe,
-    label: "REST API",
-    desc: "Typed API routes with request/response contracts. Webhook support with HMAC signature verification.",
-    color: "text-accent-emerald",
-    bg: "bg-accent-emerald/15",
-  },
-  {
-    icon: TestTube,
-    label: "Tested",
-    desc: "Vitest unit tests and Playwright E2E covering critical user flows. Run tests before deploying.",
-    color: "text-accent-pink",
-    bg: "bg-accent-pink/15",
-  },
-  {
-    icon: Timer,
-    label: "Fast Build",
-    desc: "Next.js 15 with Turbopack for fast development builds. Static export supported for edge deployment.",
-    color: "text-accent-amber",
-    bg: "bg-accent-amber/15",
-  },
-  {
-    icon: GitBranch,
-    label: "Version Controlled",
-    desc: "Clean Git history with atomic commits. Every major feature is documented in commit messages and the changelog.",
-    color: "text-accent-teal",
-    bg: "bg-accent-teal/15",
-  },
+const METRIC_ICONS = [FileCode2, Database, Globe, TestTube, Timer, GitBranch];
+const METRIC_COLORS = [
+  { color: "text-accent-cyan", bg: "bg-accent-cyan/15" },
+  { color: "text-brand-300", bg: "bg-brand-500/15" },
+  { color: "text-accent-emerald", bg: "bg-accent-emerald/15" },
+  { color: "text-accent-pink", bg: "bg-accent-pink/15" },
+  { color: "text-accent-amber", bg: "bg-accent-amber/15" },
+  { color: "text-accent-teal", bg: "bg-accent-teal/15" },
 ];
 
 export default function CodebaseMetrics() {
+  const { t } = useLandingLocale();
+
+  const metrics = METRIC_ICONS.map((icon, i) => ({
+    icon,
+    label: t(`codebaseMetrics.items.${i}.label`),
+    desc: t(`codebaseMetrics.items.${i}.desc`),
+    ...METRIC_COLORS[i],
+  }));
+
   return (
-    <section id="metrics" className="py-28 relative overflow-hidden">
+    <section id="metrics" className="py-16 sm:py-24 lg:py-28 relative overflow-x-clip">
       <div className="section-divider" />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20">
         <motion.div
           variants={fadeUp}
           initial="hidden"
@@ -95,16 +70,15 @@ export default function CodebaseMetrics() {
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-strong mb-5">
             <Cpu className="w-3.5 h-3.5 text-accent-cyan" />
             <span className="text-[11px] font-semibold tracking-widest text-white/60 uppercase">
-              By The Numbers
+              {t("codebaseMetrics.badge")}
             </span>
           </div>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white mb-5">
-            A Codebase You Can{" "}
-            <span className="gradient-text">Trust</span>
+            {t("codebaseMetrics.title")}{" "}
+            <span className="gradient-text">{t("codebaseMetrics.titleHighlight")}</span>
           </h2>
           <p className="max-w-2xl mx-auto text-base sm:text-lg text-white/60 px-2">
-            Real statistics from the actual build — not marketing guesses.
-            Every metric is backed by the production codebase.
+            {t("codebaseMetrics.sub")}
           </p>
         </motion.div>
 
@@ -131,7 +105,7 @@ export default function CodebaseMetrics() {
           <div className="inline-flex items-center gap-3 glass rounded-full px-4 sm:px-6 py-3 max-w-[90vw] flex-wrap justify-center">
             <Cpu className="w-4 h-4 text-accent-emerald flex-shrink-0" />
             <span className="text-xs sm:text-sm text-white/50">
-              Production-grade architecture with enterprise-level code quality.
+              {t("codebaseMetrics.note")}
             </span>
           </div>
         </motion.div>

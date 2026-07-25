@@ -1228,7 +1228,7 @@ export default function TaxPage() {
                       Our partnered CA can file your ITR at a flat fee.
                     </p>
                     <a
-                      href="mailto:tax-help@workflow.mk?subject=Tax%20filing%20assistance"
+                      href="mailto:tax-help@devlumiq.com?subject=Tax%20filing%20assistance"
                       className="inline-flex items-center gap-1 text-[11px] font-bold text-violet-700 mt-2 hover:underline flex-wrap"
                     >
                       <MailOpen className="w-3 h-3" /> <span>Talk to a CA</span> <ArrowRight className="w-3 h-3" />

@@ -8,6 +8,7 @@ import { ToastProvider } from '@/components/ui/Toast';
 import { GlobalPreloaderWrapper } from '@/components/GlobalPreloaderWrapper';
 import { GlobalRouteLoadingBar } from '@/components/GlobalRouteLoadingBar';
 import ScrollToTop from '@/components/ScrollToTop';
+import { PwaRegister } from '@/components/PwaRegister';
 import './globals.css';
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -20,34 +21,35 @@ const jetbrainsMono = JetBrains_Mono({ variable: '--font-mono', subsets: ['latin
 
 export const metadata: Metadata = {
   title: {
-    default: 'DevLumiq ATS - Applicant Tracking System',
-    template: '%s | DevLumiq ATS',
+    default: 'DevLumiq Suite - Applicant Tracking System',
+    template: '%s | DevLumiq Suite',
   },
-  description: 'DevLumiq ATS - Modern applicant tracking system for HR teams. Candidate management, pipeline workflows, Kanban boards, analytics, and more. Start your free trial today.',
+  description: 'DevLumiq Suite - Modern applicant tracking system for HR teams. Candidate management, pipeline workflows, Kanban boards, analytics, and more. Start your free trial today.',
   keywords: ['ATS', 'applicant tracking', 'recruitment software', 'HR software', 'hiring software', 'candidate management', 'job posting', 'recruitment CRM'],
-  authors: [{ name: 'DevLumiq ATS' }],
-  creator: 'DevLumiq ATS',
-  publisher: 'DevLumiq ATS',
+  authors: [{ name: 'DevLumiq Suite' }],
+  creator: 'DevLumiq Suite',
+  publisher: 'DevLumiq Suite',
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://devlumiq-ats-suite.vercel.app'),
+  manifest: '/manifest.webmanifest',
   openGraph: {
     type: 'website',
     locale: 'en_US',
     url: process.env.NEXT_PUBLIC_APP_URL || 'https://devlumiq-ats-suite.vercel.app',
-    siteName: 'DevLumiq ATS',
-    title: 'DevLumiq ATS - Applicant Tracking System',
+    siteName: 'DevLumiq Suite',
+    title: 'DevLumiq Suite - Applicant Tracking System',
     description: 'Modern applicant tracking system for HR teams. Candidate management, pipeline workflows, Kanban boards, analytics, and more.',
     images: [
       {
         url: '/og-image.svg',
         width: 1200,
         height: 630,
-        alt: 'DevLumiq ATS - Applicant Tracking System',
+        alt: 'DevLumiq Suite - Applicant Tracking System',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'DevLumiq ATS - Applicant Tracking System',
+    title: 'DevLumiq Suite - Applicant Tracking System',
     description: 'Modern applicant tracking system for HR teams. Start your free trial today.',
     images: ['/og-image.svg'],
     creator: '@workflow',
@@ -96,6 +98,7 @@ export default function RootLayout({
               <GlobalRouteLoadingBar />
               {children}
               <ScrollToTop />
+              <PwaRegister />
             </GlobalPreloaderWrapper>
           </ToastProvider>
           </MotionProvider>

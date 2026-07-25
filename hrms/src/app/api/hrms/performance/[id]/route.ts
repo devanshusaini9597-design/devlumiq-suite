@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/server-auth";
 import { Prisma } from "@prisma/client";
+import { enforcePlanFeature } from "@/lib/plan-gate";
+import { recordUsage } from "@/lib/usage-meter";
+import { assertPerformanceReviewInCompany } from "@/lib/tenant-guards";
 
 const HR_ROLES = ["SUPER_ADMIN", "HR_ADMIN", "HR_MANAGER"];
 
@@ -56,9 +59,17 @@ export async function GET(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const { companyId } = auth;
+
+    const blocked = await enforcePlanFeature(companyId, "performance");
+    if (blocked) return blocked;
+    void recordUsage(companyId, "api_calls");
+
     const { id } = await params;
+    const tenant = await assertPerformanceReviewInCompany(id, companyId);
+    if (!tenant.ok) return tenant.response;
+
     const review = await prisma.performanceReview.findFirst({
-      where: { id, employee: { companyId } },
+      where: { id, companyId },
       include: reviewInclude,
     });
     if (!review) {
@@ -85,8 +96,16 @@ export async function PATCH(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const { companyId, role, authUser } = auth;
+
+    const blocked = await enforcePlanFeature(companyId, "performance");
+    if (blocked) return blocked;
+    void recordUsage(companyId, "api_calls");
+
     const { id } = await params;
     const body = await request.json();
+
+    const tenant = await assertPerformanceReviewInCompany(id, companyId);
+    if (!tenant.ok) return tenant.response;
 
     const currentEmployee = await prisma.employee.findFirst({
       where: { userId: authUser.id, companyId },
@@ -94,7 +113,7 @@ export async function PATCH(
     });
     const currentEmployeeId = currentEmployee?.id ?? null;
 
-    const existing = await prisma.performanceReview.findFirst({ where: { id, employee: { companyId } } });
+    const existing = await prisma.performanceReview.findFirst({ where: { id, companyId } });
     if (!existing) {
       return NextResponse.json({ error: "Review not found" }, { status: 404 });
     }
@@ -194,6 +213,10 @@ export async function DELETE(
       );
     }
     const { companyId } = auth;
+
+    const blocked = await enforcePlanFeature(companyId, "performance");
+    if (blocked) return blocked;
+    void recordUsage(companyId, "api_calls");
 
     const { id } = await params;
     const existing = await prisma.performanceReview.findFirst({ where: { id, employee: { companyId } } });

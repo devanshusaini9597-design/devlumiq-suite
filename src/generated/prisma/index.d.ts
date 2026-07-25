@@ -1186,6 +1186,11 @@ export namespace Prisma {
     featured: boolean | null
     published: boolean | null
     publishedAt: Date | null
+    titleMk: string | null
+    excerptMk: string | null
+    contentMk: string | null
+    categoryMk: string | null
+    readTimeMk: string | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -1202,6 +1207,11 @@ export namespace Prisma {
     featured: boolean | null
     published: boolean | null
     publishedAt: Date | null
+    titleMk: string | null
+    excerptMk: string | null
+    contentMk: string | null
+    categoryMk: string | null
+    readTimeMk: string | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -1218,6 +1228,11 @@ export namespace Prisma {
     featured: number
     published: number
     publishedAt: number
+    titleMk: number
+    excerptMk: number
+    contentMk: number
+    categoryMk: number
+    readTimeMk: number
     createdAt: number
     updatedAt: number
     _all: number
@@ -1236,6 +1251,11 @@ export namespace Prisma {
     featured?: true
     published?: true
     publishedAt?: true
+    titleMk?: true
+    excerptMk?: true
+    contentMk?: true
+    categoryMk?: true
+    readTimeMk?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -1252,6 +1272,11 @@ export namespace Prisma {
     featured?: true
     published?: true
     publishedAt?: true
+    titleMk?: true
+    excerptMk?: true
+    contentMk?: true
+    categoryMk?: true
+    readTimeMk?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -1268,6 +1293,11 @@ export namespace Prisma {
     featured?: true
     published?: true
     publishedAt?: true
+    titleMk?: true
+    excerptMk?: true
+    contentMk?: true
+    categoryMk?: true
+    readTimeMk?: true
     createdAt?: true
     updatedAt?: true
     _all?: true
@@ -1357,6 +1387,11 @@ export namespace Prisma {
     featured: boolean
     published: boolean
     publishedAt: Date | null
+    titleMk: string | null
+    excerptMk: string | null
+    contentMk: string | null
+    categoryMk: string | null
+    readTimeMk: string | null
     createdAt: Date
     updatedAt: Date
     _count: BlogPostCountAggregateOutputType | null
@@ -1390,6 +1425,11 @@ export namespace Prisma {
     featured?: boolean
     published?: boolean
     publishedAt?: boolean
+    titleMk?: boolean
+    excerptMk?: boolean
+    contentMk?: boolean
+    categoryMk?: boolean
+    readTimeMk?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }, ExtArgs["result"]["blogPost"]>
@@ -1406,6 +1446,11 @@ export namespace Prisma {
     featured?: boolean
     published?: boolean
     publishedAt?: boolean
+    titleMk?: boolean
+    excerptMk?: boolean
+    contentMk?: boolean
+    categoryMk?: boolean
+    readTimeMk?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }, ExtArgs["result"]["blogPost"]>
@@ -1422,6 +1467,11 @@ export namespace Prisma {
     featured?: boolean
     published?: boolean
     publishedAt?: boolean
+    titleMk?: boolean
+    excerptMk?: boolean
+    contentMk?: boolean
+    categoryMk?: boolean
+    readTimeMk?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }, ExtArgs["result"]["blogPost"]>
@@ -1438,11 +1488,16 @@ export namespace Prisma {
     featured?: boolean
     published?: boolean
     publishedAt?: boolean
+    titleMk?: boolean
+    excerptMk?: boolean
+    contentMk?: boolean
+    categoryMk?: boolean
+    readTimeMk?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }
 
-  export type BlogPostOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "slug" | "title" | "excerpt" | "content" | "coverGradient" | "category" | "readTime" | "featured" | "published" | "publishedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["blogPost"]>
+  export type BlogPostOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "slug" | "title" | "excerpt" | "content" | "coverGradient" | "category" | "readTime" | "featured" | "published" | "publishedAt" | "titleMk" | "excerptMk" | "contentMk" | "categoryMk" | "readTimeMk" | "createdAt" | "updatedAt", ExtArgs["result"]["blogPost"]>
 
   export type $BlogPostPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     name: "BlogPost"
@@ -1459,6 +1514,11 @@ export namespace Prisma {
       featured: boolean
       published: boolean
       publishedAt: Date | null
+      titleMk: string | null
+      excerptMk: string | null
+      contentMk: string | null
+      categoryMk: string | null
+      readTimeMk: string | null
       createdAt: Date
       updatedAt: Date
     }, ExtArgs["result"]["blogPost"]>
@@ -1895,6 +1955,11 @@ export namespace Prisma {
     readonly featured: FieldRef<"BlogPost", 'Boolean'>
     readonly published: FieldRef<"BlogPost", 'Boolean'>
     readonly publishedAt: FieldRef<"BlogPost", 'DateTime'>
+    readonly titleMk: FieldRef<"BlogPost", 'String'>
+    readonly excerptMk: FieldRef<"BlogPost", 'String'>
+    readonly contentMk: FieldRef<"BlogPost", 'String'>
+    readonly categoryMk: FieldRef<"BlogPost", 'String'>
+    readonly readTimeMk: FieldRef<"BlogPost", 'String'>
     readonly createdAt: FieldRef<"BlogPost", 'DateTime'>
     readonly updatedAt: FieldRef<"BlogPost", 'DateTime'>
   }
@@ -5623,6 +5688,11 @@ export namespace Prisma {
     featured: 'featured',
     published: 'published',
     publishedAt: 'publishedAt',
+    titleMk: 'titleMk',
+    excerptMk: 'excerptMk',
+    contentMk: 'contentMk',
+    categoryMk: 'categoryMk',
+    readTimeMk: 'readTimeMk',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt'
   };
@@ -5750,6 +5820,11 @@ export namespace Prisma {
     featured?: BoolFilter<"BlogPost"> | boolean
     published?: BoolFilter<"BlogPost"> | boolean
     publishedAt?: DateTimeNullableFilter<"BlogPost"> | Date | string | null
+    titleMk?: StringNullableFilter<"BlogPost"> | string | null
+    excerptMk?: StringNullableFilter<"BlogPost"> | string | null
+    contentMk?: StringNullableFilter<"BlogPost"> | string | null
+    categoryMk?: StringNullableFilter<"BlogPost"> | string | null
+    readTimeMk?: StringNullableFilter<"BlogPost"> | string | null
     createdAt?: DateTimeFilter<"BlogPost"> | Date | string
     updatedAt?: DateTimeFilter<"BlogPost"> | Date | string
   }
@@ -5766,6 +5841,11 @@ export namespace Prisma {
     featured?: SortOrder
     published?: SortOrder
     publishedAt?: SortOrderInput | SortOrder
+    titleMk?: SortOrderInput | SortOrder
+    excerptMk?: SortOrderInput | SortOrder
+    contentMk?: SortOrderInput | SortOrder
+    categoryMk?: SortOrderInput | SortOrder
+    readTimeMk?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -5785,6 +5865,11 @@ export namespace Prisma {
     featured?: BoolFilter<"BlogPost"> | boolean
     published?: BoolFilter<"BlogPost"> | boolean
     publishedAt?: DateTimeNullableFilter<"BlogPost"> | Date | string | null
+    titleMk?: StringNullableFilter<"BlogPost"> | string | null
+    excerptMk?: StringNullableFilter<"BlogPost"> | string | null
+    contentMk?: StringNullableFilter<"BlogPost"> | string | null
+    categoryMk?: StringNullableFilter<"BlogPost"> | string | null
+    readTimeMk?: StringNullableFilter<"BlogPost"> | string | null
     createdAt?: DateTimeFilter<"BlogPost"> | Date | string
     updatedAt?: DateTimeFilter<"BlogPost"> | Date | string
   }, "id" | "slug">
@@ -5801,6 +5886,11 @@ export namespace Prisma {
     featured?: SortOrder
     published?: SortOrder
     publishedAt?: SortOrderInput | SortOrder
+    titleMk?: SortOrderInput | SortOrder
+    excerptMk?: SortOrderInput | SortOrder
+    contentMk?: SortOrderInput | SortOrder
+    categoryMk?: SortOrderInput | SortOrder
+    readTimeMk?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     _count?: BlogPostCountOrderByAggregateInput
@@ -5823,6 +5913,11 @@ export namespace Prisma {
     featured?: BoolWithAggregatesFilter<"BlogPost"> | boolean
     published?: BoolWithAggregatesFilter<"BlogPost"> | boolean
     publishedAt?: DateTimeNullableWithAggregatesFilter<"BlogPost"> | Date | string | null
+    titleMk?: StringNullableWithAggregatesFilter<"BlogPost"> | string | null
+    excerptMk?: StringNullableWithAggregatesFilter<"BlogPost"> | string | null
+    contentMk?: StringNullableWithAggregatesFilter<"BlogPost"> | string | null
+    categoryMk?: StringNullableWithAggregatesFilter<"BlogPost"> | string | null
+    readTimeMk?: StringNullableWithAggregatesFilter<"BlogPost"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"BlogPost"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"BlogPost"> | Date | string
   }
@@ -6068,6 +6163,11 @@ export namespace Prisma {
     featured?: boolean
     published?: boolean
     publishedAt?: Date | string | null
+    titleMk?: string | null
+    excerptMk?: string | null
+    contentMk?: string | null
+    categoryMk?: string | null
+    readTimeMk?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -6084,6 +6184,11 @@ export namespace Prisma {
     featured?: boolean
     published?: boolean
     publishedAt?: Date | string | null
+    titleMk?: string | null
+    excerptMk?: string | null
+    contentMk?: string | null
+    categoryMk?: string | null
+    readTimeMk?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -6100,6 +6205,11 @@ export namespace Prisma {
     featured?: BoolFieldUpdateOperationsInput | boolean
     published?: BoolFieldUpdateOperationsInput | boolean
     publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    titleMk?: NullableStringFieldUpdateOperationsInput | string | null
+    excerptMk?: NullableStringFieldUpdateOperationsInput | string | null
+    contentMk?: NullableStringFieldUpdateOperationsInput | string | null
+    categoryMk?: NullableStringFieldUpdateOperationsInput | string | null
+    readTimeMk?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -6116,6 +6226,11 @@ export namespace Prisma {
     featured?: BoolFieldUpdateOperationsInput | boolean
     published?: BoolFieldUpdateOperationsInput | boolean
     publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    titleMk?: NullableStringFieldUpdateOperationsInput | string | null
+    excerptMk?: NullableStringFieldUpdateOperationsInput | string | null
+    contentMk?: NullableStringFieldUpdateOperationsInput | string | null
+    categoryMk?: NullableStringFieldUpdateOperationsInput | string | null
+    readTimeMk?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -6132,6 +6247,11 @@ export namespace Prisma {
     featured?: boolean
     published?: boolean
     publishedAt?: Date | string | null
+    titleMk?: string | null
+    excerptMk?: string | null
+    contentMk?: string | null
+    categoryMk?: string | null
+    readTimeMk?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -6148,6 +6268,11 @@ export namespace Prisma {
     featured?: BoolFieldUpdateOperationsInput | boolean
     published?: BoolFieldUpdateOperationsInput | boolean
     publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    titleMk?: NullableStringFieldUpdateOperationsInput | string | null
+    excerptMk?: NullableStringFieldUpdateOperationsInput | string | null
+    contentMk?: NullableStringFieldUpdateOperationsInput | string | null
+    categoryMk?: NullableStringFieldUpdateOperationsInput | string | null
+    readTimeMk?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -6164,6 +6289,11 @@ export namespace Prisma {
     featured?: BoolFieldUpdateOperationsInput | boolean
     published?: BoolFieldUpdateOperationsInput | boolean
     publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    titleMk?: NullableStringFieldUpdateOperationsInput | string | null
+    excerptMk?: NullableStringFieldUpdateOperationsInput | string | null
+    contentMk?: NullableStringFieldUpdateOperationsInput | string | null
+    categoryMk?: NullableStringFieldUpdateOperationsInput | string | null
+    readTimeMk?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -6460,6 +6590,20 @@ export namespace Prisma {
     not?: NestedDateTimeNullableFilter<$PrismaModel> | Date | string | null
   }
 
+  export type StringNullableFilter<$PrismaModel = never> = {
+    equals?: string | StringFieldRefInput<$PrismaModel> | null
+    in?: string[] | null
+    notIn?: string[] | null
+    lt?: string | StringFieldRefInput<$PrismaModel>
+    lte?: string | StringFieldRefInput<$PrismaModel>
+    gt?: string | StringFieldRefInput<$PrismaModel>
+    gte?: string | StringFieldRefInput<$PrismaModel>
+    contains?: string | StringFieldRefInput<$PrismaModel>
+    startsWith?: string | StringFieldRefInput<$PrismaModel>
+    endsWith?: string | StringFieldRefInput<$PrismaModel>
+    not?: NestedStringNullableFilter<$PrismaModel> | string | null
+  }
+
   export type DateTimeFilter<$PrismaModel = never> = {
     equals?: Date | string | DateTimeFieldRefInput<$PrismaModel>
     in?: Date[] | string[]
@@ -6488,6 +6632,11 @@ export namespace Prisma {
     featured?: SortOrder
     published?: SortOrder
     publishedAt?: SortOrder
+    titleMk?: SortOrder
+    excerptMk?: SortOrder
+    contentMk?: SortOrder
+    categoryMk?: SortOrder
+    readTimeMk?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -6504,6 +6653,11 @@ export namespace Prisma {
     featured?: SortOrder
     published?: SortOrder
     publishedAt?: SortOrder
+    titleMk?: SortOrder
+    excerptMk?: SortOrder
+    contentMk?: SortOrder
+    categoryMk?: SortOrder
+    readTimeMk?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -6520,6 +6674,11 @@ export namespace Prisma {
     featured?: SortOrder
     published?: SortOrder
     publishedAt?: SortOrder
+    titleMk?: SortOrder
+    excerptMk?: SortOrder
+    contentMk?: SortOrder
+    categoryMk?: SortOrder
+    readTimeMk?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -6563,6 +6722,23 @@ export namespace Prisma {
     _max?: NestedDateTimeNullableFilter<$PrismaModel>
   }
 
+  export type StringNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: string | StringFieldRefInput<$PrismaModel> | null
+    in?: string[] | null
+    notIn?: string[] | null
+    lt?: string | StringFieldRefInput<$PrismaModel>
+    lte?: string | StringFieldRefInput<$PrismaModel>
+    gt?: string | StringFieldRefInput<$PrismaModel>
+    gte?: string | StringFieldRefInput<$PrismaModel>
+    contains?: string | StringFieldRefInput<$PrismaModel>
+    startsWith?: string | StringFieldRefInput<$PrismaModel>
+    endsWith?: string | StringFieldRefInput<$PrismaModel>
+    not?: NestedStringNullableWithAggregatesFilter<$PrismaModel> | string | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedStringNullableFilter<$PrismaModel>
+    _max?: NestedStringNullableFilter<$PrismaModel>
+  }
+
   export type DateTimeWithAggregatesFilter<$PrismaModel = never> = {
     equals?: Date | string | DateTimeFieldRefInput<$PrismaModel>
     in?: Date[] | string[]
@@ -6596,20 +6772,6 @@ export namespace Prisma {
     token?: SortOrder
     expiresAt?: SortOrder
     createdAt?: SortOrder
-  }
-
-  export type StringNullableFilter<$PrismaModel = never> = {
-    equals?: string | StringFieldRefInput<$PrismaModel> | null
-    in?: string[] | null
-    notIn?: string[] | null
-    lt?: string | StringFieldRefInput<$PrismaModel>
-    lte?: string | StringFieldRefInput<$PrismaModel>
-    gt?: string | StringFieldRefInput<$PrismaModel>
-    gte?: string | StringFieldRefInput<$PrismaModel>
-    contains?: string | StringFieldRefInput<$PrismaModel>
-    startsWith?: string | StringFieldRefInput<$PrismaModel>
-    endsWith?: string | StringFieldRefInput<$PrismaModel>
-    not?: NestedStringNullableFilter<$PrismaModel> | string | null
   }
 
   export type PlatformUserListRelationFilter = {
@@ -6662,23 +6824,6 @@ export namespace Prisma {
     hrmsPlan?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
-  }
-
-  export type StringNullableWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: string | StringFieldRefInput<$PrismaModel> | null
-    in?: string[] | null
-    notIn?: string[] | null
-    lt?: string | StringFieldRefInput<$PrismaModel>
-    lte?: string | StringFieldRefInput<$PrismaModel>
-    gt?: string | StringFieldRefInput<$PrismaModel>
-    gte?: string | StringFieldRefInput<$PrismaModel>
-    contains?: string | StringFieldRefInput<$PrismaModel>
-    startsWith?: string | StringFieldRefInput<$PrismaModel>
-    endsWith?: string | StringFieldRefInput<$PrismaModel>
-    not?: NestedStringNullableWithAggregatesFilter<$PrismaModel> | string | null
-    _count?: NestedIntNullableFilter<$PrismaModel>
-    _min?: NestedStringNullableFilter<$PrismaModel>
-    _max?: NestedStringNullableFilter<$PrismaModel>
   }
 
   export type IntFilter<$PrismaModel = never> = {
@@ -6781,6 +6926,10 @@ export namespace Prisma {
     set?: Date | string | null
   }
 
+  export type NullableStringFieldUpdateOperationsInput = {
+    set?: string | null
+  }
+
   export type DateTimeFieldUpdateOperationsInput = {
     set?: Date | string
   }
@@ -6797,10 +6946,6 @@ export namespace Prisma {
     connectOrCreate?: PlatformUserCreateOrConnectWithoutPlatformTenantInput | PlatformUserCreateOrConnectWithoutPlatformTenantInput[]
     createMany?: PlatformUserCreateManyPlatformTenantInputEnvelope
     connect?: PlatformUserWhereUniqueInput | PlatformUserWhereUniqueInput[]
-  }
-
-  export type NullableStringFieldUpdateOperationsInput = {
-    set?: string | null
   }
 
   export type PlatformUserUpdateManyWithoutPlatformTenantNestedInput = {
@@ -6885,6 +7030,20 @@ export namespace Prisma {
     not?: NestedDateTimeNullableFilter<$PrismaModel> | Date | string | null
   }
 
+  export type NestedStringNullableFilter<$PrismaModel = never> = {
+    equals?: string | StringFieldRefInput<$PrismaModel> | null
+    in?: string[] | null
+    notIn?: string[] | null
+    lt?: string | StringFieldRefInput<$PrismaModel>
+    lte?: string | StringFieldRefInput<$PrismaModel>
+    gt?: string | StringFieldRefInput<$PrismaModel>
+    gte?: string | StringFieldRefInput<$PrismaModel>
+    contains?: string | StringFieldRefInput<$PrismaModel>
+    startsWith?: string | StringFieldRefInput<$PrismaModel>
+    endsWith?: string | StringFieldRefInput<$PrismaModel>
+    not?: NestedStringNullableFilter<$PrismaModel> | string | null
+  }
+
   export type NestedDateTimeFilter<$PrismaModel = never> = {
     equals?: Date | string | DateTimeFieldRefInput<$PrismaModel>
     in?: Date[] | string[]
@@ -6957,34 +7116,6 @@ export namespace Prisma {
     not?: NestedIntNullableFilter<$PrismaModel> | number | null
   }
 
-  export type NestedDateTimeWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: Date | string | DateTimeFieldRefInput<$PrismaModel>
-    in?: Date[] | string[]
-    notIn?: Date[] | string[]
-    lt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
-    lte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
-    gt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
-    gte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
-    not?: NestedDateTimeWithAggregatesFilter<$PrismaModel> | Date | string
-    _count?: NestedIntFilter<$PrismaModel>
-    _min?: NestedDateTimeFilter<$PrismaModel>
-    _max?: NestedDateTimeFilter<$PrismaModel>
-  }
-
-  export type NestedStringNullableFilter<$PrismaModel = never> = {
-    equals?: string | StringFieldRefInput<$PrismaModel> | null
-    in?: string[] | null
-    notIn?: string[] | null
-    lt?: string | StringFieldRefInput<$PrismaModel>
-    lte?: string | StringFieldRefInput<$PrismaModel>
-    gt?: string | StringFieldRefInput<$PrismaModel>
-    gte?: string | StringFieldRefInput<$PrismaModel>
-    contains?: string | StringFieldRefInput<$PrismaModel>
-    startsWith?: string | StringFieldRefInput<$PrismaModel>
-    endsWith?: string | StringFieldRefInput<$PrismaModel>
-    not?: NestedStringNullableFilter<$PrismaModel> | string | null
-  }
-
   export type NestedStringNullableWithAggregatesFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel> | null
     in?: string[] | null
@@ -7000,6 +7131,20 @@ export namespace Prisma {
     _count?: NestedIntNullableFilter<$PrismaModel>
     _min?: NestedStringNullableFilter<$PrismaModel>
     _max?: NestedStringNullableFilter<$PrismaModel>
+  }
+
+  export type NestedDateTimeWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    in?: Date[] | string[]
+    notIn?: Date[] | string[]
+    lt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    lte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gt?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    gte?: Date | string | DateTimeFieldRefInput<$PrismaModel>
+    not?: NestedDateTimeWithAggregatesFilter<$PrismaModel> | Date | string
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedDateTimeFilter<$PrismaModel>
+    _max?: NestedDateTimeFilter<$PrismaModel>
   }
 
   export type NestedIntWithAggregatesFilter<$PrismaModel = never> = {

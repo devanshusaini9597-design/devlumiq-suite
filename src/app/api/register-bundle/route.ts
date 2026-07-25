@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/blog-db';
 import { attachUnifiedSessionCookies } from '@/lib/platform-cookies';
 import { provisionUnifiedTenant } from '@/lib/platform-provision';
+import { getAtsUrl, getHrmsUrl } from '@/lib/platform-urls';
 
 export async function POST(request: NextRequest) {
   try {
@@ -36,8 +37,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Registration succeeded but session failed.' }, { status: 500 });
     }
 
-    const atsUrl = process.env.NEXT_PUBLIC_ATS_URL || 'http://localhost:3001';
-    const hrmsUrl = process.env.NEXT_PUBLIC_HRMS_URL || 'http://localhost:3002';
+    const atsUrl = getAtsUrl();
+    const hrmsUrl = getHrmsUrl();
 
     const response = NextResponse.json({
       success: true,

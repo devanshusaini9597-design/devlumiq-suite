@@ -1,16 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { withAuth, withPermission } from '@/lib/with-permission';
+import { requireOrgId } from '@/lib/tenant-guards';
 
 // GET /api/scorecards/templates - Get all scorecard templates
 export const GET = withAuth(async (_req, _ctx, session) => {
+  const org = requireOrgId(session.organizationId);
+  if (!org.ok) return org.response;
+
   try {
     const templates = await prisma.scorecardTemplate.findMany({
       where: {
         isActive: true,
         OR: [
           { organizationId: null },
-          { organizationId: session.organizationId ?? undefined },
+          { organizationId: org.orgId },
         ],
       },
       include: {
@@ -30,6 +34,9 @@ export const GET = withAuth(async (_req, _ctx, session) => {
 
 // POST /api/scorecards/templates - Create scorecard template
 export const POST = withPermission('SCORE_INTERVIEW', async (request: NextRequest, _ctx, session) => {
+  const org = requireOrgId(session.organizationId);
+  if (!org.ok) return org.response;
+
   try {
     const { name, description, category, criteria, isDefault } = await request.json();
 
@@ -39,7 +46,7 @@ export const POST = withPermission('SCORE_INTERVIEW', async (request: NextReques
         description,
         category,
         isDefault,
-        organizationId: session.organizationId ?? undefined,
+        organizationId: org.orgId,
         criteria: {
           create: criteria.map((c: any, index: number) => ({
             name: c.name,

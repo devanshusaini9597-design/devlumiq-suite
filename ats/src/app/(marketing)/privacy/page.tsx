@@ -146,10 +146,10 @@ export default function PrivacyPage() {
               <h3 className="font-bold text-lg sm:text-xl text-white tracking-tight">{t('legal.questions')}</h3>
               <p className="text-stone-400 text-sm mt-1">{t('legal.responseTime')}</p>
               <a
-                href="mailto:privacy@workflow.mk"
+                href="mailto:privacy@devlumiq.com"
                 className="text-brand-300 hover:text-brand-200 font-medium text-sm sm:text-base mt-1 inline-flex items-center gap-1.5 transition-all duration-200 hover:underline hover:gap-2"
               >
-                privacy@workflow.mk
+                privacy@devlumiq.com
               </a>
             </div>
           </div>

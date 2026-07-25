@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
 import { prisma } from '@/lib/prisma';
-import { sendEmail, generatePasswordResetEmail } from '@/lib/email';
+import { generatePasswordResetEmail } from '@/lib/email';
+import { enqueueEmail } from '@/lib/enqueue-email';
 import { checkRateLimit, getRateLimitKey } from '@/lib/rate-limit';
 
 export async function POST(request: Request) {
@@ -82,9 +83,10 @@ export async function POST(request: Request) {
 
     // Send email using template helper
     const emailPayload = generatePasswordResetEmail(user.name, resetUrl);
-    await sendEmail({
+    await enqueueEmail({
       to: user.email,
       ...emailPayload,
+      companyId: user.companyId,
     });
 
     return NextResponse.json({ success: true });

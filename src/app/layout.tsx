@@ -4,10 +4,17 @@ import CursorSpotlight from "./components/CursorSpotlight";
 import AbstractBackground from "./components/AbstractBackground";
 import { LandingLocaleProvider } from "@/components/providers/LandingLocaleProvider";
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+};
+
 export const metadata: Metadata = {
   title: "DevLumiq Suite — Complete HR & Recruitment Suite",
   description:
-    "The all-in-one HR management and applicant tracking platform. Hire smarter, manage better — ATS + HRMS in a single, beautiful product.",
+    "Unified ATS + HRMS platform. One signup for linked hiring and people-ops workspaces — Kanban pipeline, AI screening, attendance, payroll, and more.",
+  metadataBase: new URL("https://devlumiq-suite.vercel.app"),
   keywords: [
     "HRMS",
     "ATS",
@@ -22,7 +29,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "DevLumiq Suite — Complete HR & Recruitment Suite",
     description:
-      "Hire smarter, manage better. Full-stack ATS + HRMS built with Next.js 15, React 19, Prisma & PostgreSQL.",
+      "Hire smarter, manage better. One signup for linked ATS + HRMS. Built with Next.js 15, React 19, Prisma & PostgreSQL.",
     type: "website",
     locale: "en_US",
     siteName: "DevLumiq Suite",
@@ -31,7 +38,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "DevLumiq Suite — Complete HR & Recruitment Suite",
     description:
-      "Hire smarter, manage better. Full-stack ATS + HRMS built with Next.js 15, React 19, Prisma & PostgreSQL.",
+      "Hire smarter, manage better. One signup for linked ATS + HRMS. Built with Next.js 15, React 19, Prisma & PostgreSQL.",
   },
 };
 
@@ -54,10 +61,10 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="font-sans noise-overlay relative">
+      <body className="font-sans noise-overlay relative overflow-x-clip">
         <LandingLocaleProvider>
           <CursorSpotlight>
-            <div className="relative">
+            <div className="relative overflow-x-clip w-full min-w-0">
               <AbstractBackground />
               {children}
             </div>

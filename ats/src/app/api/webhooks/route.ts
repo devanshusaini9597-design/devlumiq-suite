@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { withPermission } from '@/lib/with-permission';
+import { withOrgPermission } from '@/lib/with-permission';
+import type { SessionUser } from '@/lib/auth';
 
-// GET /api/webhooks - Get all webhooks
-export const GET = withPermission('MANAGE_INTEGRATIONS', async () => {
+export const GET = withOrgPermission('MANAGE_INTEGRATIONS', async (_req, _ctx, session: SessionUser) => {
   try {
     const webhooks = await prisma.webhook.findMany({
+      where: { organizationId: session.organizationId! },
       orderBy: { createdAt: 'desc' },
       include: {
         _count: {
@@ -21,8 +22,7 @@ export const GET = withPermission('MANAGE_INTEGRATIONS', async () => {
   }
 });
 
-// POST /api/webhooks - Create webhook
-export const POST = withPermission('MANAGE_INTEGRATIONS', async (request: NextRequest) => {
+export const POST = withOrgPermission('MANAGE_INTEGRATIONS', async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
     const { name, url, secret, events, headers, retryCount, timeout } = await request.json();
 
@@ -35,6 +35,7 @@ export const POST = withPermission('MANAGE_INTEGRATIONS', async (request: NextRe
         headers,
         retryCount: retryCount || 3,
         timeout: timeout || 30,
+        organizationId: session.organizationId!,
       },
     });
 
@@ -45,8 +46,7 @@ export const POST = withPermission('MANAGE_INTEGRATIONS', async (request: NextRe
   }
 });
 
-// DELETE /api/webhooks - Delete webhook
-export const DELETE = withPermission('MANAGE_INTEGRATIONS', async (request: NextRequest) => {
+export const DELETE = withOrgPermission('MANAGE_INTEGRATIONS', async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
@@ -55,7 +55,13 @@ export const DELETE = withPermission('MANAGE_INTEGRATIONS', async (request: Next
       return NextResponse.json({ error: 'Webhook ID required' }, { status: 400 });
     }
 
-    await prisma.webhook.delete({ where: { id } });
+    const result = await prisma.webhook.deleteMany({
+      where: { id, organizationId: session.organizationId! },
+    });
+
+    if (result.count === 0) {
+      return NextResponse.json({ error: 'Webhook not found' }, { status: 404 });
+    }
 
     return NextResponse.json({ success: true });
   } catch (error) {

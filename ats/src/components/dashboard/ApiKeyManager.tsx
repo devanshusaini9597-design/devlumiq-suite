@@ -14,6 +14,7 @@ interface KeyRecord {
 export default function ApiKeyManager() {
   const [keys, setKeys] = useState<KeyRecord[]>([]);
   const [providers, setProviders] = useState<string[]>([]);
+  const [hints, setHints] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [selectedProvider, setSelectedProvider] = useState('');
@@ -28,6 +29,7 @@ export default function ApiKeyManager() {
       const json = await res.json();
       setKeys(json.keys);
       setProviders(json.providers);
+      setHints(json.hints || {});
     }
     setLoading(false);
   };
@@ -140,7 +142,7 @@ export default function ApiKeyManager() {
                   type={showKey ? 'text' : 'password'}
                   value={apiKeyInput}
                   onChange={(e) => { setApiKeyInput(e.target.value); setError(''); }}
-                  placeholder="sk-... or your key"
+                  placeholder="sk-... or JSON blob for Twilio/SMTP"
                   className="w-full px-4 py-3 pr-12 rounded-xl border border-stone-200 bg-stone-50/50 focus:bg-white focus:ring-2 focus:ring-brand-500/15 outline-none font-medium text-stone-900 text-sm placeholder:text-stone-400"
                 />
                 <button
@@ -151,6 +153,9 @@ export default function ApiKeyManager() {
                   {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+              {selectedProvider && hints[selectedProvider] && (
+                <p className="mt-1.5 text-xs text-stone-500">{hints[selectedProvider]}</p>
+              )}
             </div>
 
             {error && (

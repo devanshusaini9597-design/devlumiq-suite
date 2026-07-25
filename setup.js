@@ -43,6 +43,7 @@ console.log('✓ .env.local found');
 run('node scripts/detect-db-provider.js', 'Select database schema');
 run('npx prisma generate', 'Generate Blog CMS Prisma Client');
 run('npx prisma db push',  'Create blog.db (SQLite)');
+run('node scripts/seed-blog-posts.js', 'Seed demo blog posts');
 
 console.log('\n╔══════════════════════════════════════════╗');
 console.log('║   Setup complete!                        ║');

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withPermission } from '@/lib/with-permission';
-import { isAIEnabled, generateJobDescriptionWithAI } from '@/lib/ai';
+import { isAIEnabledForOrg, generateJobDescriptionWithAI } from '@/lib/ai';
 import { hasFeature } from '@/lib/plan-limits';
 import { getPlanContext } from '@/lib/with-plan';
+import { requireMeterQuota, recordMeteredSuccess } from '@/lib/meter-gate';
 
 // POST /api/ai/generate-jd — Generate a job description using AI
 // Falls back to a structured template if AI is not configured
@@ -14,6 +15,8 @@ export const POST = withPermission('CREATE_JOB', async (request: NextRequest, _c
       if (!hasFeature(plan, 'ai')) {
         return NextResponse.json({ error: 'AI features require a STARTER or higher plan.', code: 'PLAN_UPGRADE_REQUIRED' }, { status: 403 });
       }
+      const quotaError = await requireMeterQuota(session.organizationId, 'ai_calls');
+      if (quotaError) return quotaError;
     }
 
     const { title, department, level, type, notes } = await request.json();
@@ -23,9 +26,17 @@ export const POST = withPermission('CREATE_JOB', async (request: NextRequest, _c
     }
 
     // ── AI Generation ─────────────────────────────────────────────────────
-    if (isAIEnabled()) {
-      const aiResult = await generateJobDescriptionWithAI({ title, department, level, type, notes });
+    if (await isAIEnabledForOrg(session?.organizationId)) {
+      const aiResult = await generateJobDescriptionWithAI({
+        title,
+        department,
+        level,
+        type,
+        notes,
+        organizationId: session?.organizationId,
+      });
       if (aiResult) {
+        await recordMeteredSuccess(session?.organizationId, 'ai_calls');
         return NextResponse.json({
           ...aiResult,
           method: 'ai',

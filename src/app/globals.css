@@ -17,12 +17,15 @@
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
   }
 
   body {
     background: #020a09;
     color: #f0eff5;
-    overflow-x: hidden;
+    overflow-x: clip;
+    width: 100%;
+    min-width: 0;
   }
 
   ::selection {
@@ -665,5 +668,21 @@
   .license-table td {
     padding: 0.625rem 0.75rem;
     font-size: 0.75rem;
+  }
+
+  main > section {
+    padding-top: 3.5rem !important;
+    padding-bottom: 3.5rem !important;
+  }
+
+  main > section [class*="pt-20"] {
+    padding-top: 1.5rem !important;
+  }
+}
+
+@media (min-width: 641px) and (max-width: 1023px) {
+  main > section {
+    padding-top: 5rem !important;
+    padding-bottom: 5rem !important;
   }
 }

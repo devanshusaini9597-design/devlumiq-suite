@@ -13,6 +13,8 @@ import {
   ArrowUpRight,
   Check,
 } from "lucide-react";
+import { useLandingLocale } from "@/components/providers/LandingLocaleProvider";
+import { tList } from "@/lib/landing-i18n-helpers";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -27,78 +29,44 @@ const stagger = {
   visible: { transition: { staggerChildren: 0.08 } },
 };
 
-const integrations = [
-  {
-    icon: Chrome,
-    name: "Chrome Extension",
-    desc: "Import LinkedIn profiles directly into your candidate database with one-click extraction.",
-    status: "Live",
-    statusColor: "text-accent-emerald",
-    tags: ["ATS", "LinkedIn", "Profile Import"],
-  },
-  {
-    icon: MessageCircle,
-    name: "WhatsApp Business",
-    desc: "Send interview reminders, offer updates, and bulk messages via WhatsApp Business API.",
-    status: "Live",
-    statusColor: "text-accent-emerald",
-    tags: ["ATS", "Messaging", "Notifications"],
-  },
-  {
-    icon: Zap,
-    name: "Zapier",
-    desc: "Trigger webhooks on candidate stage changes, new hires, and leave approvals to 5000+ apps.",
-    status: "Live",
-    statusColor: "text-accent-emerald",
-    tags: ["ATS", "HRMS", "Automation"],
-  },
-  {
-    icon: Calendar,
-    name: "Google & Outlook Calendar",
-    desc: "FullCalendar integration with scheduling architecture ready for Google & Outlook sync.",
-    status: "Ready",
-    statusColor: "text-accent-cyan",
-    tags: ["ATS", "Scheduling", "Calendar"],
-  },
-  {
-    icon: Mail,
-    name: "SMTP / Email Providers",
-    desc: "Works with any SMTP provider — SendGrid, Amazon SES, Mailgun, or your own mail server.",
-    status: "Live",
-    statusColor: "text-accent-emerald",
-    tags: ["ATS", "HRMS", "Email"],
-  },
-  {
-    icon: Webhook,
-    name: "Custom Webhooks",
-    desc: "HMAC-signed webhooks for secure event delivery to your internal systems and third-party tools.",
-    status: "Live",
-    statusColor: "text-accent-emerald",
-    tags: ["ATS", "HRMS", "API"],
-  },
-  {
-    icon: FileSignature,
-    name: "DocuSign",
-    desc: "Offer letter and contract e-signature workflow stub with SDK integration path documented.",
-    status: "SDK Ready",
-    statusColor: "text-accent-amber",
-    tags: ["ATS", "E-Sign", "Contracts"],
-  },
-  {
-    icon: Plug,
-    name: "REST API",
-    desc: "Documented endpoints for candidates, jobs, employees, payroll, leaves, and more.",
-    status: "Live",
-    statusColor: "text-accent-emerald",
-    tags: ["ATS", "HRMS", "Developers"],
-  },
+const integrationIcons = [
+  Chrome,
+  MessageCircle,
+  Zap,
+  Calendar,
+  Mail,
+  Webhook,
+  FileSignature,
+  Plug,
+];
+
+const statusColors = [
+  "text-accent-emerald",
+  "text-accent-emerald",
+  "text-accent-emerald",
+  "text-accent-emerald",
+  "text-accent-emerald",
+  "text-accent-emerald",
+  "text-accent-emerald",
+  "text-accent-emerald",
 ];
 
 export default function IntegrationsSection() {
+  const { t } = useLandingLocale();
+
+  const integrations = integrationIcons.map((icon, i) => ({
+    icon,
+    name: t(`integrations.items.${i}.name`),
+    desc: t(`integrations.items.${i}.desc`),
+    status: t(`integrations.items.${i}.status`),
+    statusColor: statusColors[i],
+    tags: tList(t, `integrations.items.${i}.tags`, 3),
+  }));
+
   return (
-    <section id="integrations" className="py-28 relative overflow-hidden">
+    <section id="integrations" className="py-16 sm:py-24 lg:py-28 relative overflow-x-clip">
       <div className="section-divider" />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20">
         <motion.div
           variants={fadeUp}
           initial="hidden"
@@ -109,16 +77,15 @@ export default function IntegrationsSection() {
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-strong mb-5">
             <Plug className="w-3.5 h-3.5 text-accent-teal" />
             <span className="text-[11px] font-semibold tracking-widest text-white/60 uppercase">
-              Integrations
+              {t("integrations.badge")}
             </span>
           </div>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white mb-5">
-            Connects With{" "}
-            <span className="gradient-text-cool">Your Stack</span>
+            {t("integrations.title")}{" "}
+            <span className="gradient-text-cool">{t("integrations.titleHighlight")}</span>
           </h2>
           <p className="max-w-2xl mx-auto text-base sm:text-lg text-white/60 px-2">
-            Built API-first with webhooks, extension points, and documented endpoints.
-            Integrate the tools your team already uses.
+            {t("integrations.sub")}
           </p>
         </motion.div>
 
@@ -180,12 +147,12 @@ export default function IntegrationsSection() {
           <div className="inline-flex items-center gap-3 glass rounded-full px-6 py-3">
             <Webhook className="w-5 h-5 text-accent-cyan" />
             <span className="text-sm text-white/60">
-              Need a custom integration?{" "}
+              {t("integrations.cta.prefix")}{" "}
               <a
                 href="/contact"
                 className="text-brand-300 hover:text-brand-200 font-semibold inline-flex items-center gap-1 transition-colors"
               >
-                Contact us <ArrowUpRight className="w-3.5 h-3.5" />
+                {t("integrations.cta.link")} <ArrowUpRight className="w-3.5 h-3.5" />
               </a>
             </span>
           </div>

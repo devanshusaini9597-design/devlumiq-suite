@@ -389,7 +389,7 @@ export class SecurityNotificationManager {
               <div class="value">${alert.ruleName}</div>
             </div>
             <p style="margin-top: 20px; font-size: 12px; color: #666;">
-              This is an automated security alert from DevLumiq. 
+              This is an automated security alert from DevLumiq Suite. 
               <a href="${process.env.NEXT_PUBLIC_LANDING_URL}/portal/settings/enterprise">Manage alert settings</a>
             </p>
           </div>
@@ -398,14 +398,11 @@ export class SecurityNotificationManager {
       </html>
     `;
 
-    // In production, use nodemailer or a similar library
-    console.log(`[SECURITY EMAIL] To: ${to.join(', ')}`);
-    console.log(`Subject: [Security Alert] ${alert.title}`);
-    console.log(`Body: ${alert.message}`);
-
-    // Placeholder for actual email sending
-    // const transporter = nodemailer.createTransport(this.smtpConfig);
-    // await transporter.sendMail({ from, to, subject, html });
+    // Placeholder until SMTP is wired — never dump alert bodies to production logs
+    if (process.env.NODE_ENV !== 'production') {
+      console.info(`[SECURITY EMAIL] To: ${to.join(', ')}`);
+      console.info(`Subject: [Security Alert] ${alert.title}`);
+    }
   }
 
   private async sendSlackAlert(alert: SecurityAlert, config: Record<string, string>): Promise<void> {

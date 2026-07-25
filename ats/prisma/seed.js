@@ -1,5 +1,5 @@
 /**
- * prisma/seed.js — Canonical database seed for DevLumiq ATS
+ * prisma/seed.js — Canonical database seed for DevLumiq Suite
  *
  * Creates all 5 demo role-users + comprehensive sample data.
  * Uses upsert for users/company. Stops immediately if real data
@@ -23,12 +23,12 @@ const prisma = new PrismaClient();
 const DEMO_PASSWORD = 'Demo@1234';
 
 const ROLE_USERS = [
-  { name: 'Alex Admin',       email: 'admin@workflow.mk',       password: DEMO_PASSWORD, role: 'ADMIN'          },
-  { name: 'Rachel Recruiter', email: 'recruiter@workflow.mk',   password: DEMO_PASSWORD, role: 'RECRUITER'      },
-  { name: 'Henry Hiring',     email: 'hiring@workflow.mk',      password: DEMO_PASSWORD, role: 'HIRING_MANAGER' },
-  { name: 'Iris Interviewer', email: 'interviewer@workflow.mk', password: DEMO_PASSWORD, role: 'INTERVIEWER'    },
-  { name: 'Victor Viewer',    email: 'viewer@workflow.mk',      password: DEMO_PASSWORD, role: 'VIEWER'         },
-  { name: 'Alex Johnson',     email: 'demo@workflow.mk',        password: DEMO_PASSWORD, role: 'RECRUITER'      },
+  { name: 'Alex Admin',       email: 'admin@demo.devlumiq.com',       password: DEMO_PASSWORD, role: 'ADMIN'          },
+  { name: 'Rachel Recruiter', email: 'recruiter@demo.devlumiq.com',   password: DEMO_PASSWORD, role: 'RECRUITER'      },
+  { name: 'Henry Hiring',     email: 'hiring@demo.devlumiq.com',      password: DEMO_PASSWORD, role: 'HIRING_MANAGER' },
+  { name: 'Iris Interviewer', email: 'interviewer@demo.devlumiq.com', password: DEMO_PASSWORD, role: 'INTERVIEWER'    },
+  { name: 'Victor Viewer',    email: 'viewer@demo.devlumiq.com',      password: DEMO_PASSWORD, role: 'VIEWER'         },
+  { name: 'Alex Johnson',     email: 'demo@demo.devlumiq.com',        password: DEMO_PASSWORD, role: 'RECRUITER'      },
 ];
 
 const ApplicationStage = {
@@ -113,8 +113,9 @@ const STAGES_ORDER = [
   ApplicationStage.JOINED,
 ];
 
-async function main() {
-  console.log('🌱 Starting seed...\n');
+async function main(options = {}) {
+  const demoOnly = options.demoOnly === true;
+  console.log(demoOnly ? '🔁 Demo-only refresh (devlumiq-demo)...\n' : '🌱 Starting seed...\n');
 
   // ── Safety guard: detect real (non-demo) data and refuse to destroy it ────
   const forceFlag = process.argv.includes('--force');
@@ -122,7 +123,7 @@ async function main() {
   const allExistingUsers = await prisma.user.findMany({ select: { email: true } }).catch(() => []);
   const nonDemoUsers = allExistingUsers.filter(u => !DEMO_EMAILS.has(u.email.toLowerCase()));
   const existingDemoCompany = await prisma.company.findUnique({
-    where: { slug: 'workflow' },
+    where: { slug: 'devlumiq-demo' },
     select: { id: true },
   }).catch(() => null);
   const candidateCount = await prisma.candidate.count({
@@ -137,33 +138,33 @@ async function main() {
   }).catch(() => 0);
   const hasRealData = nonDemoUsers.length > 0 || candidateCount > 0 || jobCount > 0;
 
-  if (forceFlag) {
-    console.error('\nERROR: --force is disabled for buyer safety.');
-    console.error('This seed is only allowed to refresh the isolated demo workspace.');
-    console.error('Use npm run upgrade:v1 for buyer upgrades; it never deletes data.\n');
-    process.exit(1);
-  }
+  if (!demoOnly) {
+    if (forceFlag) {
+      const err = new Error('--force is disabled for buyer safety. This seed only refreshes the isolated demo workspace.');
+      console.error('\nERROR:', err.message, '\n');
+      throw err;
+    }
 
-  if (hasRealData) {
-    console.error('\n❌ REFUSING TO SEED — Real data detected in database:');
-    if (nonDemoUsers.length > 0) console.error(`   • ${nonDemoUsers.length} non-demo user(s): ${nonDemoUsers.map(u => u.email).join(', ')}`);
-    if (candidateCount > CANDIDATES.length) console.error(`   • ${candidateCount} candidates (>${CANDIDATES.length} demo)`);
-    if (jobCount > JOB_TITLES.length) console.error(`   • ${jobCount} jobs (>${JOB_TITLES.length} demo)`);
-    console.error('\n   No customer data was changed.');
-    console.error('   Use the demo login button to create/refresh demo data safely.');
-    console.error('   For a safe upgrade from v1, see README.md "Upgrading from v1"\n');
-    process.exit(1);
+    if (hasRealData) {
+      const lines = ['REFUSING TO SEED — Real data detected in database:'];
+      if (nonDemoUsers.length > 0) lines.push(`• ${nonDemoUsers.length} non-demo user(s): ${nonDemoUsers.map(u => u.email).join(', ')}`);
+      if (candidateCount > CANDIDATES.length) lines.push(`• ${candidateCount} candidates (>${CANDIDATES.length} demo)`);
+      if (jobCount > JOB_TITLES.length) lines.push(`• ${jobCount} jobs (>${JOB_TITLES.length} demo)`);
+      lines.push('No customer data was changed.');
+      throw new Error(lines.join('\n'));
+    }
   }
 
   // ── Company ────────────────────────────────────────────────────────────────
   const company = await prisma.company.upsert({
-    where: { slug: 'workflow' },
-    update: {},
+    where: { slug: 'devlumiq-demo' },
+    update: { isDemo: true },
     create: {
       name: 'DevLumiq',
-      slug: 'workflow',
-      description: 'Enterprise-grade recruitment platform trusted by fast-growing teams worldwide.',
-      website: 'https://workflow.mk',
+      slug: 'devlumiq-demo',
+      isDemo: true,
+      description: 'Demo organization for evaluating DevLumiq Suite ATS features.',
+      website: 'https://devlumiq.com',
       metaTitle: 'DevLumiq — Careers',
       metaDescription: 'Join DevLumiq and help build the future of intelligent talent acquisition.',
       isPublished: true,
@@ -184,10 +185,10 @@ async function main() {
     console.log(`✅ User [${u.role.padEnd(15)}] ${u.email}`);
   }
   const adminUser    = createdUsers.find(u => u.role === 'ADMIN');
-  const recruiterUser = createdUsers.find(u => u.email === 'recruiter@workflow.mk');
+  const recruiterUser = createdUsers.find(u => u.email === 'recruiter@demo.devlumiq.com');
   const hiringManager = createdUsers.find(u => u.role === 'HIRING_MANAGER');
   const interviewerUser = createdUsers.find(u => u.role === 'INTERVIEWER');
-  const demoUser     = createdUsers.find(u => u.email === 'demo@workflow.mk');
+  const demoUser     = createdUsers.find(u => u.email === 'demo@demo.devlumiq.com');
   const primaryUser  = recruiterUser ?? demoUser ?? createdUsers[0];
 
   // ── Wipe volatile data ──────────────────────────────────────────────────────
@@ -239,7 +240,7 @@ async function main() {
       requirements: j.requirements,
     })),
   });
-  const jobRecords = await prisma.job.findMany();
+  const jobRecords = await prisma.job.findMany({ where: { companyId: company.id } });
   const jobIds = jobRecords.map((j) => j.id);
   console.log(`✅ Jobs: ${jobRecords.length}`);
 
@@ -683,6 +684,10 @@ async function main() {
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 }
 
-main()
-  .catch((e) => { console.error(e); process.exit(1); })
-  .finally(() => prisma.$disconnect());
+module.exports = { main };
+
+if (require.main === module) {
+  main()
+    .catch((e) => { console.error(e); process.exit(1); })
+    .finally(() => prisma.$disconnect());
+}

@@ -129,9 +129,11 @@ export async function checkOrgLimit(
   if (resource === 'seats') {
     current = await prisma.user.count({ where: { organizationId: orgId, isActive: true } });
   } else if (resource === 'candidates') {
-    current = await prisma.candidate.count({ where: { organizationId: orgId } });
+    current = await prisma.candidate.count({ where: { organizationId: orgId, deletedAt: null } });
   } else if (resource === 'jobs') {
-    current = await prisma.job.count({ where: { companyId: orgId, status: { not: 'Closed' } } });
+    current = await prisma.job.count({
+      where: { companyId: orgId, status: { not: 'Closed' }, deletedAt: null },
+    });
   }
 
   const allowed = limit === -1 || current < limit;

@@ -78,19 +78,28 @@ function numericValue(v: number | string | undefined): number {
  * @param profile            The company's country compliance profile (from getProfile()).
  * @param opts.regimeKey     Optional explicit tax regime key (e.g. 'old' for India).
  *                           Defaults to the regime named 'new' if present, else the first regime.
- *                           NOTE: there is no per-employee tax-regime-election field in the schema
- *                           yet, so every employee in a country currently gets the same default regime.
+ * @param opts.lopDays       Loss-of-pay days in the cycle (ABSENT attendance).
+ * @param opts.workingDays   Working days in the cycle (default 30). Used with lopDays to prorate earnings.
  */
 export function computeEmployeePayslip(
   employee: { id: string; annualCTC: number },
   structureComponentsRaw: string | null | undefined,
   profile: PayrollCountryProfile,
-  opts?: { regimeKey?: string },
+  opts?: { regimeKey?: string; lopDays?: number; workingDays?: number },
 ): ComputedPayslip {
   const warnings: string[] = [];
   const monthlyBase = round2((employee.annualCTC || 0) / 12);
   const components = parseStructureComponents(structureComponentsRaw);
   const earningComponents = components.filter((c) => c.type === 'EARNING');
+
+  const workingDays = Math.max(1, opts?.workingDays ?? 30);
+  const lopDays = Math.max(0, Math.min(workingDays, opts?.lopDays ?? 0));
+  const paidRatio = (workingDays - lopDays) / workingDays;
+  if (lopDays > 0) {
+    warnings.push(
+      `LOP proration applied: ${lopDays}/${workingDays} days unpaid (${round2(paidRatio * 100)}% of monthly earnings).`,
+    );
+  }
 
   // ── 1. Earnings ────────────────────────────────────────────────────────────
   const earnings: PaySlipItem[] = [];
@@ -99,17 +108,19 @@ export function computeEmployeePayslip(
   if (earningComponents.length > 0) {
     for (const c of earningComponents) {
       const value = numericValue(c.calculationValue);
-      const amount =
+      const fullAmount =
         c.calculationType === 'FIXED' || c.calculationType === 'FIXED_AMOUNT'
           ? round2(value)
           : round2(monthlyBase * (value / 100));
+      const amount = round2(fullAmount * paidRatio);
       earnings.push({ name: c.name ?? c.code ?? 'Earning', code: c.code ?? 'EARN', amount });
       if ((c.code ?? '').toUpperCase() === 'BASIC') basicPay = amount;
     }
-    if (!basicPay) basicPay = round2(earnings[0]?.amount ?? monthlyBase);
+    if (!basicPay) basicPay = round2(earnings[0]?.amount ?? monthlyBase * paidRatio);
   } else {
-    earnings.push({ name: 'Gross Salary', code: 'GROSS', amount: monthlyBase });
-    basicPay = monthlyBase;
+    const amount = round2(monthlyBase * paidRatio);
+    earnings.push({ name: 'Gross Salary', code: 'GROSS', amount });
+    basicPay = amount;
     warnings.push('No salary structure earning components found — used the full monthly CTC as a single gross-salary line. Assign a salary structure for an itemised payslip.');
   }
 

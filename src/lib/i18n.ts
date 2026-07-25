@@ -7,9 +7,9 @@ export const landingLocaleLabels: Record<LandingLocale, string> = {
   mk: 'Македонски',
 };
 
-export const defaultLandingLocale: LandingLocale = 'mk';
+export const defaultLandingLocale: LandingLocale = 'en';
 
-export const LANDING_STORAGE_KEY = 'workflow-landing-locale';
+export const LANDING_STORAGE_KEY = 'devlumiq-landing-locale';
 
 export function getStoredLandingLocale(): LandingLocale {
   if (typeof window === 'undefined') return defaultLandingLocale;

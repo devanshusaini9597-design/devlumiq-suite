@@ -3,19 +3,23 @@
 import { motion } from 'framer-motion';
 import { Package, Settings, Code2, Rocket } from 'lucide-react';
 import { fadeUp, stagger } from '@/lib/landing-animations';
+import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
+
+const stepIcons = [Package, Settings, Code2, Rocket];
 
 export default function HowItWorks() {
-  const steps = [
-    { step: '01', icon: Package, title: 'Purchase & Download', desc: 'Choose a license that fits your use case. Download the complete source code with both ATS and HRMS applications.' },
-    { step: '02', icon: Settings, title: 'Configure & Setup', desc: 'Run the automated setup script. Configure your database connection, set environment variables, and seed demo data — all in one command.' },
-    { step: '03', icon: Code2, title: 'Customize & Brand', desc: 'Modify the clean TypeScript codebase to match your brand. Adjust colors, logos, features, and workflows to your requirements.' },
-    { step: '04', icon: Rocket, title: 'Deploy & Launch', desc: 'Deploy to Vercel, Netlify, or your own server. The platform is production-ready with PostgreSQL and supports multi-tenant setups.' },
-  ];
+  const { t } = useLandingLocale();
+  const steps = stepIcons.map((icon, i) => ({
+    step: t(`howItWorks.steps.${i}.step`),
+    icon,
+    title: t(`howItWorks.steps.${i}.title`),
+    desc: t(`howItWorks.steps.${i}.desc`),
+  }));
 
   return (
-    <section className="py-28 relative overflow-hidden">
+    <section className="py-16 sm:py-24 lg:py-28 relative overflow-x-clip">
       <div className="section-divider" />
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-20">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20">
         <motion.div
           variants={fadeUp}
           initial="hidden"
@@ -26,15 +30,15 @@ export default function HowItWorks() {
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-strong mb-5">
             <Rocket className="w-3.5 h-3.5 text-accent-cyan" />
             <span className="text-[11px] font-semibold tracking-widest text-white/60 uppercase">
-              Get Started
+              {t('howItWorks.badge')}
             </span>
           </div>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white mb-5">
-            Up and Running{' '}
-            <span className="gradient-text">in Minutes</span>
+            {t('howItWorks.title')}{' '}
+            <span className="gradient-text">{t('howItWorks.titleHighlight')}</span>
           </h2>
           <p className="max-w-xl mx-auto text-base sm:text-lg text-white/60 px-2">
-            From download to deployment in four straightforward steps.
+            {t('howItWorks.sub')}
           </p>
         </motion.div>
 

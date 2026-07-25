@@ -3,6 +3,9 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Building2, Menu, X } from 'lucide-react';
+import { clientBundleRegisterUrl } from '@/lib/platform-urls';
+
+const REGISTER_URL = clientBundleRegisterUrl();
 
 const NAV_LINKS = [
   { label: 'Features', href: '#features' },
@@ -43,12 +46,12 @@ export default function Navbar() {
         </nav>
 
         <div className="hidden md:flex items-center gap-2 ml-auto">
-          <a href={process.env.NEXT_PUBLIC_LANDING_URL ? `${process.env.NEXT_PUBLIC_LANDING_URL}/login` : '/login'} className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${scrolled ? 'text-stone-700 hover:bg-stone-100' : 'text-white/90 hover:bg-white/10'}`}>
+          <Link href="/login" className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${scrolled ? 'text-stone-700 hover:bg-stone-100' : 'text-white/90 hover:bg-white/10'}`}>
             Sign in
-          </a>
-          <a href={process.env.NEXT_PUBLIC_LANDING_URL ? `${process.env.NEXT_PUBLIC_LANDING_URL}/register` : '/signup'} className="px-4 py-2 rounded-xl text-sm font-bold bg-brand-600 hover:bg-brand-700 text-white shadow-md shadow-brand-900/20 transition-colors">
+          </Link>
+          <Link href={REGISTER_URL} className="px-4 py-2 rounded-xl text-sm font-bold bg-brand-600 hover:bg-brand-700 text-white shadow-md shadow-brand-900/20 transition-colors">
             Get Started Free
-          </a>
+          </Link>
         </div>
 
         <button onClick={() => setMenuOpen(!menuOpen)} className={`ml-auto md:hidden p-2 rounded-lg ${scrolled ? 'text-stone-700' : 'text-white'}`}>
@@ -64,8 +67,8 @@ export default function Navbar() {
             </a>
           ))}
           <div className="pt-2 flex flex-col gap-2">
-            <a href={process.env.NEXT_PUBLIC_LANDING_URL ? `${process.env.NEXT_PUBLIC_LANDING_URL}/login` : '/login'} className="block text-center px-4 py-2.5 rounded-xl border border-stone-200 text-sm font-semibold text-stone-700">Sign in</a>
-            <a href={process.env.NEXT_PUBLIC_LANDING_URL ? `${process.env.NEXT_PUBLIC_LANDING_URL}/register` : '/signup'} className="block text-center px-4 py-2.5 rounded-xl bg-brand-600 text-sm font-bold text-white">Get Started Free</a>
+            <Link href="/login" className="block text-center px-4 py-2.5 rounded-xl border border-stone-200 text-sm font-semibold text-stone-700">Sign in</Link>
+            <Link href={REGISTER_URL} className="block text-center px-4 py-2.5 rounded-xl bg-brand-600 text-sm font-bold text-white">Get Started Free</Link>
           </div>
         </div>
       )}

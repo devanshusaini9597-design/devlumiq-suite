@@ -42,14 +42,30 @@ const planColors: Record<string, string> = {
 
 export default function BillingSettings() {
   const [data, setData] = useState<SubscriptionData | null>(null);
+  const [usage, setUsage] = useState<{
+    periodKey: string;
+    quotas: Record<string, number>;
+    usage: Record<string, number>;
+    stripe?: {
+      hasSubscription?: boolean;
+      metersConfigured?: Record<string, boolean>;
+      reportAll?: boolean;
+    };
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   const fetchSub = async () => {
-    const res = await fetch('/api/billing/subscription', { credentials: 'include' });
+    const [res, usageRes] = await Promise.all([
+      fetch('/api/billing/subscription', { credentials: 'include' }),
+      fetch('/api/billing/usage', { credentials: 'include' }),
+    ]);
     if (res.ok) {
       const json = await res.json();
       setData(json);
+    }
+    if (usageRes.ok) {
+      setUsage(await usageRes.json());
     }
     setLoading(false);
   };
@@ -169,6 +185,35 @@ export default function BillingSettings() {
               </div>
             ))}
           </div>
+
+          {usage && (
+            <div className="rounded-xl border border-stone-100 bg-stone-50/80 p-4 space-y-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                Metered usage ({usage.periodKey})
+              </h3>
+              {(['ai_calls', 'sms_sends', 'api_calls'] as const).map((m) => {
+                const used = usage.usage[m] ?? 0;
+                const limit = usage.quotas[m] ?? 0;
+                const label = m.replace('_', ' ');
+                const meterOn = (usage as { stripe?: { metersConfigured?: Record<string, boolean> } })
+                  .stripe?.metersConfigured?.[m];
+                return (
+                  <div key={m} className="flex justify-between text-sm">
+                    <span className="text-stone-600 capitalize">
+                      {label}
+                      {meterOn ? (
+                        <span className="ml-1 text-[10px] uppercase text-teal-700">stripe meter</span>
+                      ) : null}
+                    </span>
+                    <span className="font-medium text-stone-900">
+                      {used}
+                      {limit === -1 ? ' / ∞' : ` / ${limit}`}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 

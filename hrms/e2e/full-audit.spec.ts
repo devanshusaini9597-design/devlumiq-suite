@@ -1,6 +1,6 @@
 // =============================================================================
 // WORKFLOW HRMS — Full Role E2E Audit
-// Runs against the live production demo: https://hr.workflow.mk
+// Runs against the live production demo: https://devlumiq-hrms-suite.vercel.app
 // Demo is READ-ONLY (DEMO_READONLY middleware blocks all mutations).
 // =============================================================================
 import { test, expect, type Page } from 'playwright/test';

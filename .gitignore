@@ -16,11 +16,17 @@ dist/
 
 # Environment files (contain secrets)
 .env
+.env.*
+!.env.example
+!**/.env.example
 .env.local
 .env.development.local
 .env.test.local
 .env.production.local
 *.env.local
+.env.vercel*
+*.env.vercel*
+.db-url.tmp
 suite.config.json
 .suite-secrets.json
 
@@ -58,6 +64,9 @@ hrms/prisma/*.db-journal
 
 # Prisma
 prisma/migrations/
+src/generated/
+**/query_engine*.node
+**/query_engine_bg.wasm
 
 # Uploads (user content)
 public/uploads/
@@ -71,6 +80,3 @@ logs/
 # Cache
 .cache/
 .turbo/
-
-.vercel
-.env*.local

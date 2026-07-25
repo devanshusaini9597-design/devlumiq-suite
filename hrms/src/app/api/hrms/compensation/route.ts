@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/server-auth';
+import { enforcePlanFeature } from '@/lib/plan-gate';
+import { recordUsage } from '@/lib/usage-meter';
 
 export async function GET(request: Request) {
   try {
@@ -17,6 +19,10 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     const { companyId } = auth;
+
+    const blocked = await enforcePlanFeature(companyId, 'compensation');
+    if (blocked) return blocked;
+    void recordUsage(companyId, 'api_calls');
 
     const where: Record<string, unknown> = {};
     if (employeeId) where.employee = { id: employeeId, companyId };
@@ -65,6 +71,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     const { companyId } = auth;
+
+    const blocked = await enforcePlanFeature(companyId, 'compensation');
+    if (blocked) return blocked;
+    void recordUsage(companyId, 'api_calls');
 
     // Verify employee belongs to company
     const emp = await prisma.employee.findFirst({

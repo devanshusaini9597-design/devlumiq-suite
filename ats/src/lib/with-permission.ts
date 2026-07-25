@@ -7,9 +7,10 @@ import { prisma } from '@/lib/prisma';
 async function checkNotSuspended(organizationId: string): Promise<NextResponse | null> {
   const company = await prisma.company.findUnique({
     where: { id: organizationId },
-    select: { isSuspended: true },
+    select: { isSuspended: true, isDemo: true },
   });
-  if (company?.isSuspended) {
+  if (!company || company.isDemo) return null;
+  if (company.isSuspended) {
     return NextResponse.json(
       { error: 'Your account has been suspended. Please contact support.' },
       { status: 403 },

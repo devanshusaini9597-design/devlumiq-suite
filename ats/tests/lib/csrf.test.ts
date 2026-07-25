@@ -11,7 +11,7 @@ function makeRequest(method: string, headers: Record<string, string> = {}) {
 describe('CSRF Protection', () => {
   beforeEach(() => {
     vi.stubEnv('NODE_ENV', 'production');
-    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://ats.workflow.mk');
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://ats.devlumiq.com');
   });
 
   afterEach(() => {
@@ -34,7 +34,7 @@ describe('CSRF Protection', () => {
   });
 
   it('allows POST with matching origin', () => {
-    const result = validateCsrf(makeRequest('POST', { origin: 'https://ats.workflow.mk' }));
+    const result = validateCsrf(makeRequest('POST', { origin: 'https://ats.devlumiq.com' }));
     expect(result).toBeNull();
   });
 

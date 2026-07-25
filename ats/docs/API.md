@@ -1,4 +1,4 @@
-# Workflow.mk ATS — API Reference
+# DevLumiq Suite ATS — API Reference
 
 All endpoints require authentication (JWT cookie `ats_session`) unless noted as **Public**.
 

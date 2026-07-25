@@ -729,7 +729,7 @@ function TeamCollaboration({ candidateId }: { candidateId: string }) {
         body: JSON.stringify({
           body: newComment,
           authorName: 'HR Manager',
-          authorEmail: 'hr@workflow.mk',
+          authorEmail: 'hr@demo.devlumiq.com',
           mentions
         })
       });
@@ -985,9 +985,9 @@ BS Computer Science | University | 2018`;
 // Job Board Integrations
 function JobBoardIntegrations() {
   const [boards] = useState([
-    { id: 'linkedin', name: 'LinkedIn', icon: '💼', status: 'connected', clicks: 245, apps: 12 },
-    { id: 'indeed', name: 'Indeed', icon: '🔍', status: 'connected', clicks: 189, apps: 8 },
-    { id: 'glassdoor', name: 'Glassdoor', icon: '🚪', status: 'available', clicks: 0, apps: 0 }
+    { id: 'linkedin', name: 'LinkedIn', icon: '💼', status: 'available', clicks: 0, apps: 0 },
+    { id: 'indeed', name: 'Indeed', icon: '🔍', status: 'available', clicks: 0, apps: 0 },
+    { id: 'naukri', name: 'Naukri', icon: '🇮🇳', status: 'available', clicks: 0, apps: 0 },
   ]);
   const [selectedJob, setSelectedJob] = useState('');
   const [jobs, setJobs] = useState<any[]>([]);
@@ -1015,19 +1015,34 @@ function JobBoardIntegrations() {
       showError('Please select a job first');
       return;
     }
+
+    const board = boards.find(b => b.id === boardId);
+    if (board?.status === 'planned') {
+      showError(`${board.name} auto-posting is coming soon. Use your careers page today.`);
+      return;
+    }
     
     try {
-      await fetch(`/api/jobs/${selectedJob}/integrations`, {
+      const res = await fetch('/api/jobboards/post', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          board: boardId,
-          postUrl: `https://${boardId}.com/jobs/${selectedJob}`
-        })
+          jobId: selectedJob,
+          boards: [boardId.toUpperCase()],
+        }),
       });
-      success(`Posted to ${boardId} successfully!`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showError(data.error || data.errors?.[0]?.error || `Failed to post to ${board?.name || boardId}`);
+        return;
+      }
+      if (data.postings?.[0]?.live) {
+        success(`Posted to ${board?.name || boardId}`);
+      } else {
+        success('Staged — add BYOK keys in Settings → Integrations for live posting');
+      }
     } catch {
-      success('Posted (simulated)');
+      showError(`Failed to post to ${boardId}`);
     }
   };
 
@@ -1060,6 +1075,8 @@ function JobBoardIntegrations() {
               className={`p-4 rounded-xl border-2 transition-all ${
                 board.status === 'connected'
                   ? 'border-green-500 bg-green-50'
+                  : board.status === 'planned'
+                  ? 'border-amber-200 bg-amber-50/50 opacity-90'
                   : 'border-stone-200 hover:border-brand-300'
               }`}
             >
@@ -1070,9 +1087,11 @@ function JobBoardIntegrations() {
                   <span className={`text-xs px-2 py-1 rounded-full ${
                     board.status === 'connected'
                       ? 'bg-green-100 text-green-700'
+                      : board.status === 'planned'
+                      ? 'bg-amber-100 text-amber-700'
                       : 'bg-stone-100 text-stone-600'
                   }`}>
-                    {board.status}
+                    {board.status === 'planned' ? 'planned' : board.status}
                   </span>
                 </div>
               </div>
@@ -1086,10 +1105,10 @@ function JobBoardIntegrations() {
               
               <button
                 onClick={() => postToBoard(board.id)}
-                disabled={!selectedJob}
+                disabled={!selectedJob || board.status === 'planned'}
                 className="w-full mt-3 px-4 py-2 bg-brand-600 text-white rounded-lg hover:bg-brand-700 transition-colors disabled:opacity-50 text-sm"
               >
-                {board.status === 'connected' ? 'Repost Job' : 'Connect & Post'}
+                {board.status === 'planned' ? 'Coming soon' : board.status === 'connected' ? 'Repost Job' : 'Connect & Post'}
               </button>
             </motion.div>
           ))}
