@@ -37,6 +37,7 @@ export function KanbanColumn({
   currentStage,
   onMoveToStage,
   canMove,
+  compact = false,
 }: {
   id: string;
   title: string;
@@ -48,6 +49,7 @@ export function KanbanColumn({
   currentStage?: string;
   onMoveToStage?: (cardId: string, targetStage: string) => void;
   canMove?: boolean;
+  compact?: boolean;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id });
   const itemIds = candidates.map((c) => c.id);
@@ -77,9 +79,9 @@ export function KanbanColumn({
           : `${columnConfig.borderColor} ${columnConfig.bgColor} hover:shadow-md`
       }`}
       style={{
-        width: 'clamp(240px, calc((100vw - 14rem) / 4), 300px)',
-        height: 'min(560px, calc(100vh - 300px))',
-        maxHeight: 'calc(100vh - 280px)',
+        width: 'clamp(220px, calc((100vw - 16rem) / 4), 280px)',
+        height: compact ? 'min(380px, calc(100vh - 420px))' : 'min(520px, calc(100vh - 340px))',
+        maxHeight: compact ? '380px' : 'calc(100vh - 280px)',
       }}
     >
       <div
@@ -108,7 +110,7 @@ export function KanbanColumn({
       <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
         <div
           ref={scrollRef}
-          className="p-3 space-y-3 overflow-y-auto overflow-x-hidden flex-1 min-h-0 scrollbar-thin scroll-smooth"
+          className="p-3 space-y-3 overflow-y-auto overflow-x-hidden flex-1 min-h-0 scrollbar-hide scroll-smooth"
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
           {candidates.length === 0 ? (

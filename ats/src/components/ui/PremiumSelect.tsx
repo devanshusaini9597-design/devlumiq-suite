@@ -1,10 +1,16 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search } from 'lucide-react';
 
-export type PremiumSelectOption = { value: string; label: string };
+export type PremiumSelectOption = {
+  value: string;
+  label: string;
+  /** Optional leading icon node */
+  icon?: ReactNode;
+  description?: string;
+};
 
 export type PremiumSelectProps = {
   value: string;
@@ -280,7 +286,19 @@ export function PremiumSelect({
                         : 'text-stone-800 hover:bg-stone-50'
                   }`}
                 >
-                  <span className="flex-1 min-w-0 truncate">{opt.label}</span>
+                  {opt.icon ? (
+                    <span className="w-8 h-8 rounded-lg bg-stone-100 border border-stone-200/80 flex items-center justify-center flex-shrink-0 text-stone-600">
+                      {opt.icon}
+                    </span>
+                  ) : null}
+                  <span className="flex-1 min-w-0">
+                    <span className="block truncate">{opt.label}</span>
+                    {opt.description ? (
+                      <span className="block text-[11px] font-normal text-stone-400 truncate mt-0.5">
+                        {opt.description}
+                      </span>
+                    ) : null}
+                  </span>
                   {active && <Check className="w-4 h-4 text-brand-600 flex-shrink-0" />}
                 </button>
               );
@@ -312,8 +330,17 @@ export function PremiumSelect({
             : 'border-stone-200 hover:border-stone-300 focus:ring-2 focus:ring-brand-500/15 focus:border-brand-500'
         }`}
       >
-        <span className={`flex-1 min-w-0 truncate ${isPlaceholder ? 'text-stone-400' : 'text-stone-900 font-medium'}`}>
-          {displayLabel}
+        <span
+          className={`flex-1 min-w-0 flex items-center gap-2.5 ${
+            isPlaceholder ? 'text-stone-400' : 'text-stone-900 font-medium'
+          }`}
+        >
+          {selected?.icon ? (
+            <span className="w-7 h-7 rounded-lg bg-brand-50 border border-brand-200/70 flex items-center justify-center flex-shrink-0 text-brand-600">
+              {selected.icon}
+            </span>
+          ) : null}
+          <span className="truncate">{displayLabel}</span>
         </span>
         <ChevronDown
           className={`w-4 h-4 text-stone-400 flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
