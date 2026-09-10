@@ -357,6 +357,11 @@
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
+  .pipeline-tour-target-live {
+    position: relative;
+    z-index: 85;
+    border-radius: 1rem;
+  }
   /* Sidebar nav — ultra-thin brand scrollbar (expanded mode only) */
   .sidebar-nav-scrollbar {
     scrollbar-width: thin;
