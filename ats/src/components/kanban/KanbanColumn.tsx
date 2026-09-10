@@ -4,9 +4,11 @@ import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { motion } from 'framer-motion';
 import { KanbanCard } from './KanbanCard';
+import { useDragScroll } from '@/hooks/useDragScroll';
 
 type Candidate = {
   id: string;
+  candidateId?: string;
   name: string;
   position: string;
   source: string;
@@ -15,12 +17,6 @@ type Candidate = {
   createdAt?: string;
   phone?: string;
 };
-
-interface PaginationProps {
-  page: number;
-  totalPages: number;
-  onPageChange: (page: number) => void;
-}
 
 type StageConfig = {
   color: string;
@@ -35,69 +31,92 @@ export function KanbanColumn({
   title,
   candidates,
   count,
-  pagination,
   footer,
   config,
   allStages,
   currentStage,
   onMoveToStage,
+  canMove,
 }: {
   id: string;
   title: string;
   candidates: Candidate[];
   count: number;
-  pagination?: PaginationProps;
   footer?: React.ReactNode;
   config?: StageConfig;
   allStages?: string[];
   currentStage?: string;
   onMoveToStage?: (cardId: string, targetStage: string) => void;
+  canMove?: boolean;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id });
   const itemIds = candidates.map((c) => c.id);
+  const scrollRef = useDragScroll<HTMLDivElement>('y');
 
-  const columnConfig = config || { 
-    color: 'text-stone-600', 
-    bgColor: 'bg-stone-50', 
+  const columnConfig = config || {
+    color: 'text-stone-600',
+    bgColor: 'bg-stone-50',
     borderColor: 'border-stone-200',
     icon: 'stone',
-    description: ''
+    description: '',
+  };
+
+  const setRefs = (node: HTMLDivElement | null) => {
+    setNodeRef(node);
   };
 
   return (
     <motion.div
-      id={`column-${title}`}
-      ref={setNodeRef}
+      id={`column-${id}`}
+      ref={setRefs}
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`flex-shrink-0 w-80 rounded-2xl border-2 transition-all duration-300 flex flex-col ${
+      className={`flex-shrink-0 rounded-2xl border-2 transition-all duration-300 flex flex-col overflow-hidden ${
         isOver
-          ? 'border-brand-500/60 bg-brand-50/30 shadow-lg shadow-brand-500/10 scale-[1.02]'
+          ? 'border-brand-500/60 bg-brand-50/30 shadow-lg shadow-brand-500/10 scale-[1.01]'
           : `${columnConfig.borderColor} ${columnConfig.bgColor} hover:shadow-md`
       }`}
-      style={{ maxHeight: 'calc(100vh - 280px)' }}
+      style={{
+        width: 'clamp(240px, calc((100vw - 14rem) / 4), 300px)',
+        height: 'min(560px, calc(100vh - 300px))',
+        maxHeight: 'calc(100vh - 280px)',
+      }}
     >
-      {/* Premium Column Header */}
-      <div className={`p-4 border-b ${columnConfig.borderColor} flex-shrink-0 bg-white/60 backdrop-blur-sm rounded-t-2xl`}>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className={`w-2.5 h-2.5 rounded-full ${columnConfig.bgColor.replace('bg-', 'bg-').replace('50', '500')}`} />
-            <h3 className={`font-bold text-sm ${columnConfig.color}`}>{title}</h3>
+      <div
+        className={`px-4 py-3 border-b ${columnConfig.borderColor} flex-shrink-0 bg-white/70 backdrop-blur-sm`}
+      >
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <div
+              className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${columnConfig.bgColor.replace('50', '500')}`}
+            />
+            <h3 className={`font-bold text-sm truncate ${columnConfig.color}`} title={title}>
+              {title}
+            </h3>
           </div>
-          <span className={`text-xs font-bold ${columnConfig.color} bg-white/80 px-2.5 py-1 rounded-full border ${columnConfig.borderColor}`}>
+          <span
+            className={`text-xs font-bold ${columnConfig.color} bg-white/90 px-2.5 py-1 rounded-full border ${columnConfig.borderColor} flex-shrink-0`}
+          >
             {count}
           </span>
         </div>
-        <p className="text-[10px] text-stone-500 mt-1 ml-4.5">{columnConfig.description}</p>
+        {columnConfig.description ? (
+          <p className="text-[10px] text-stone-500 mt-1 truncate">{columnConfig.description}</p>
+        ) : null}
       </div>
-      
-      {/* Scrollable Cards Area */}
+
       <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
-        <div className="p-3 space-y-3 overflow-y-auto flex-1 scrollbar-thin scroll-smooth">
+        <div
+          ref={scrollRef}
+          className="p-3 space-y-3 overflow-y-auto overflow-x-hidden flex-1 min-h-0 scrollbar-thin scroll-smooth"
+          style={{ WebkitOverflowScrolling: 'touch' }}
+        >
           {candidates.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-32 text-center">
-              <div className={`w-12 h-12 rounded-xl ${columnConfig.bgColor} flex items-center justify-center mb-2`}>
-                <span className="text-xl">📭</span>
+            <div className="flex flex-col items-center justify-center h-28 text-center pointer-events-none">
+              <div
+                className={`w-11 h-11 rounded-xl ${columnConfig.bgColor} flex items-center justify-center mb-2 border ${columnConfig.borderColor}`}
+              >
+                <span className="text-lg opacity-60">∅</span>
               </div>
               <p className="text-xs text-stone-400 font-medium">No candidates</p>
             </div>
@@ -109,16 +128,20 @@ export function KanbanColumn({
                 stageColor={columnConfig.color}
                 allStages={allStages}
                 currentStage={currentStage || id}
-                onMoveToStage={onMoveToStage ? (targetStage) => onMoveToStage(c.id, targetStage) : undefined}
+                onMoveToStage={
+                  onMoveToStage ? (targetStage) => onMoveToStage(c.id, targetStage) : undefined
+                }
+                canMove={canMove}
               />
             ))
           )}
         </div>
       </SortableContext>
-      
-      {/* Footer with Pagination */}
+
       {footer && (
-        <div className={`p-3 border-t ${columnConfig.borderColor} flex-shrink-0 bg-white/50 rounded-b-2xl`}>
+        <div
+          className={`p-3 border-t ${columnConfig.borderColor} flex-shrink-0 bg-white/60`}
+        >
           {footer}
         </div>
       )}

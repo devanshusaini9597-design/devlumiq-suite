@@ -1,5 +1,7 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getSession } from '@/lib/auth';
+import { safeInternalPath } from '@/lib/safe-redirect';
 
 // Google OAuth Configuration
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -10,11 +12,17 @@ const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
 const GOOGLE_REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI || '';
 
 // GET /api/auth/google - Initiate OAuth flow for Calendar integration
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   try {
+    const session = await getSession();
+    if (!session?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
-    const returnUrl = searchParams.get('returnUrl') || '/dashboard/calendar';
+    // Never trust client-supplied userId — bind to the authenticated session.
+    const userId = session.id;
+    const returnUrl = safeInternalPath(searchParams.get('returnUrl'), '/dashboard/calendar');
 
     if (!GOOGLE_CLIENT_ID) {
       return NextResponse.json(
@@ -23,7 +31,6 @@ export async function GET(request: Request) {
       );
     }
 
-    // Generate state parameter
     const state = Buffer.from(JSON.stringify({
       userId,
       returnUrl,
@@ -31,17 +38,15 @@ export async function GET(request: Request) {
       timestamp: Date.now()
     })).toString('base64');
 
-    // Store state
     await prisma.integrationAuth.create({
       data: {
-        userId: userId || 'system',
+        userId,
         provider: 'GOOGLE',
         state: state,
         expiresAt: new Date(Date.now() + 10 * 60 * 1000),
       },
     });
 
-    // Build Google OAuth URL with Calendar scope
     const authUrl = new URL(GOOGLE_AUTH_URL);
     authUrl.searchParams.append('client_id', GOOGLE_CLIENT_ID);
     authUrl.searchParams.append('redirect_uri', GOOGLE_REDIRECT_URI);
@@ -62,8 +67,13 @@ export async function GET(request: Request) {
 }
 
 // POST /api/auth/google/exchange - Exchange code for tokens
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
+    const session = await getSession();
+    if (!session?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const { code, state } = await request.json();
 
     if (!code || !state) {
@@ -73,11 +83,11 @@ export async function POST(request: Request) {
       );
     }
 
-    // Verify state
     const authState = await prisma.integrationAuth.findFirst({
       where: {
         provider: 'GOOGLE',
         state: state,
+        userId: session.id,
         expiresAt: { gt: new Date() },
       },
     });
@@ -89,7 +99,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Exchange code for tokens
     const tokenResponse = await fetch(GOOGLE_TOKEN_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -113,7 +122,6 @@ export async function POST(request: Request) {
 
     const tokenData = await tokenResponse.json();
 
-    // Get user info
     const userInfoResponse = await fetch(GOOGLE_USERINFO_URL, {
       headers: {
         'Authorization': `Bearer ${tokenData.access_token}`,
@@ -129,16 +137,15 @@ export async function POST(request: Request) {
 
     const userInfo = await userInfoResponse.json();
 
-    // Store integration
     await prisma.integration.upsert({
       where: {
         userId_provider: {
-          userId: authState.userId,
+          userId: session.id,
           provider: 'GOOGLE',
         },
       },
       create: {
-        userId: authState.userId,
+        userId: session.id,
         provider: 'GOOGLE',
         accessToken: tokenData.access_token,
         refreshToken: tokenData.refresh_token,
@@ -157,7 +164,6 @@ export async function POST(request: Request) {
       },
     });
 
-    // Clean up state
     await prisma.integrationAuth.delete({
       where: { id: authState.id },
     });
@@ -178,13 +184,16 @@ export async function POST(request: Request) {
 }
 
 // PATCH /api/auth/google/refresh - Refresh Google access token
-export async function PATCH(request: Request) {
+export async function PATCH(request: NextRequest) {
   try {
-    const { userId } = await request.json();
+    const session = await getSession();
+    if (!session?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
 
     const integration = await prisma.integration.findFirst({
       where: {
-        userId,
+        userId: session.id,
         provider: 'GOOGLE',
         isActive: true,
       },
@@ -197,7 +206,6 @@ export async function PATCH(request: Request) {
       );
     }
 
-    // Refresh token
     const tokenResponse = await fetch(GOOGLE_TOKEN_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

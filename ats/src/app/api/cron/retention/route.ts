@@ -3,10 +3,11 @@ import { prisma } from '@/lib/prisma';
 import { expireOverdueAssignments, sendAssessmentReminders } from '@/lib/assessments';
 import { purgeExpiredTranscripts } from '@/lib/transcript-retention';
 import { notifyInterviewReminder } from '@/lib/push';
+import { safeEqual } from '@/lib/webhook-auth';
 
 /**
  * GET/POST /api/cron/retention
- * Auth: Authorization: Bearer CRON_SECRET (or ?secret= / x-cron-secret)
+ * Auth: Authorization: Bearer CRON_SECRET or header x-cron-secret (never query string)
  *
  * Assessment expiry + reminders, transcript purge, interview push reminders.
  */
@@ -29,9 +30,8 @@ function assertCronAuth(req: NextRequest): NextResponse | null {
   const auth = req.headers.get('authorization') || '';
   const bearer = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : '';
   const headerSecret = (req.headers.get('x-cron-secret') || '').trim();
-  const querySecret = (req.nextUrl.searchParams.get('secret') || '').trim();
 
-  if (bearer === secret || headerSecret === secret || querySecret === secret) {
+  if ((bearer && safeEqual(bearer, secret)) || (headerSecret && safeEqual(headerSecret, secret))) {
     return null;
   }
   return unauthorized();

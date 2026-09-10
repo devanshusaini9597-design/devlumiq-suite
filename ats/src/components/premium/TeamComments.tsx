@@ -108,7 +108,7 @@ export function TeamComments({ candidateId, initialComments = [] }: TeamComments
   };
 
   const renderCommentBody = (body: string) => {
-    const parts = body.split(/(@\w+)/g);
+    const parts = String(body ?? '').split(/(@\w+)/g);
     return parts.map((part, i) => {
       if (part.startsWith('@')) {
         return (
@@ -147,13 +147,21 @@ export function TeamComments({ candidateId, initialComments = [] }: TeamComments
             >
               <div className="flex items-start gap-3">
                 <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-100 to-teal-100 flex items-center justify-center text-brand-700 font-bold text-sm flex-shrink-0">
-                  {comment.authorName[0].toUpperCase()}
+                  {(comment.authorName?.trim()?.[0] || '?').toUpperCase()}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-semibold text-stone-900">{comment.authorName}</span>
+                    <span className="font-semibold text-stone-900">{comment.authorName || 'Recruiter'}</span>
                     <span className="text-xs text-stone-400">
-                      {formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })}
+                      {(() => {
+                        try {
+                          const d = new Date(comment.createdAt);
+                          if (Number.isNaN(d.getTime())) return '—';
+                          return formatDistanceToNow(d, { addSuffix: true });
+                        } catch {
+                          return '—';
+                        }
+                      })()}
                     </span>
                   </div>
                   <p className="text-sm text-stone-700 leading-relaxed">

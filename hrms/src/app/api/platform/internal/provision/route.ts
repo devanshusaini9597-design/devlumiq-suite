@@ -5,11 +5,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
+import { isPlatformServiceRequest } from '@/lib/platform-internal';
 
 function authorized(request: NextRequest): boolean {
-  const secret = process.env.PLATFORM_SERVICE_SECRET || process.env.HRMS_SYNC_SECRET;
-  if (!secret) return false;
-  return request.headers.get('x-platform-service-secret') === secret;
+  return isPlatformServiceRequest(request);
 }
 
 function slugify(name: string) {
@@ -22,7 +21,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { companyName, email, password, name, atsOrgId } = await request.json();
+    const { companyName, email, password, name, atsOrgId, plan } = await request.json();
     if (!companyName?.trim() || !email?.trim() || !password || !name?.trim()) {
       return NextResponse.json({ error: 'companyName, email, password, and name are required' }, { status: 400 });
     }
@@ -30,29 +29,60 @@ export async function POST(request: NextRequest) {
     const normalizedEmail = email.toLowerCase().trim();
     const existing = await prisma.authUser.findFirst({ where: { email: normalizedEmail } });
     if (existing) {
-      return NextResponse.json({ error: 'Email already registered in HRMS' }, { status: 409 });
+      return NextResponse.json(
+        {
+          error:
+            'This work email is already registered in HRMS. Sign in with that account, or use a different work email to create a new workspace. Organization names may be reused; emails must be unique.',
+          code: 'EMAIL_EXISTS',
+        },
+        { status: 409 },
+      );
     }
 
     const companySlug = `${slugify(companyName.trim())}-${Date.now()}`;
     const passwordHash = await bcrypt.hash(password, 10);
 
-    const { defaultBillingModeForNewTenant, UNLIMITED_TENANT_LIMITS } = await import('@/lib/plans');
+    const {
+      defaultBillingModeForNewTenant,
+      UNLIMITED_TENANT_LIMITS,
+      normalizePlan,
+      planSeats,
+      planMaxHrAdmins,
+      planMaxStorageMb,
+    } = await import('@/lib/plans');
+
+    const selectedPlan = normalizePlan(plan);
     const billingMode = defaultBillingModeForNewTenant();
     const unlimited = billingMode === 'SELF_HOSTED';
 
+    // SELF_HOSTED → unlimited entitlements (single-buyer/grandfathered installs).
+    // SAAS → apply the plan chosen at signup and enforce its limits.
     const company = await prisma.company.create({
       data: {
         name: companyName.trim(),
         slug: companySlug,
         atsOrgId: atsOrgId || null,
         billingMode,
-        plan: unlimited ? UNLIMITED_TENANT_LIMITS.plan : 'FREE',
-        maxEmployees: unlimited ? UNLIMITED_TENANT_LIMITS.maxEmployees : 10,
-        maxHrAdmins: unlimited ? UNLIMITED_TENANT_LIMITS.maxHrAdmins : 1,
-        maxStorageMb: unlimited ? UNLIMITED_TENANT_LIMITS.maxStorageMb : 100,
+        plan: unlimited ? UNLIMITED_TENANT_LIMITS.plan : selectedPlan,
+        maxEmployees: unlimited ? UNLIMITED_TENANT_LIMITS.maxEmployees : planSeats(selectedPlan),
+        maxHrAdmins: unlimited ? UNLIMITED_TENANT_LIMITS.maxHrAdmins : planMaxHrAdmins(selectedPlan),
+        maxStorageMb: unlimited ? UNLIMITED_TENANT_LIMITS.maxStorageMb : planMaxStorageMb(selectedPlan),
         subscriptionStatus: 'ACTIVE',
       },
     });
+
+    // Mirror the selected plan into a Stripe-less HRMSSubscription record so the
+    // billing UI and plan gates report the correct tier from day one.
+    if (!unlimited) {
+      await prisma.hRMSSubscription.create({
+        data: {
+          companyId: company.id,
+          plan: selectedPlan as any,
+          status: 'ACTIVE',
+          seats: planSeats(selectedPlan),
+        },
+      }).catch(() => {});
+    }
 
     const companyId = company.id;
 
@@ -141,7 +171,7 @@ export async function POST(request: NextRequest) {
         email: normalizedEmail,
         passwordHash,
         name: name.trim(),
-        role: 'HR_ADMIN',
+        role: 'OWNER',
       },
     });
 
@@ -168,7 +198,7 @@ export async function POST(request: NextRequest) {
         emergencyContact: JSON.stringify({ name: '', relationship: '', phone: '', email: '' }),
         bankDetails: JSON.stringify({ accountNumber: '', bankName: '', ifscCode: '', branch: '' }),
         documents: JSON.stringify([]),
-        role: 'HR_ADMIN',
+        role: 'OWNER',
         userId: user.id,
         companyId,
       },
@@ -201,7 +231,43 @@ export async function POST(request: NextRequest) {
     });
   } catch (e) {
     console.error('[platform/provision HRMS]', e);
-    return NextResponse.json({ error: 'HRMS provision failed' }, { status: 500 });
+    const prismaCode = e && typeof e === 'object' && 'code' in e ? (e as { code?: string }).code : undefined;
+    if (prismaCode === 'P2002') {
+      return NextResponse.json(
+        {
+          error:
+            'This work email is already in use in HRMS. Use a different work email to create the workspace.',
+          code: 'EMAIL_EXISTS',
+        },
+        { status: 409 },
+      );
+    }
+    const detail =
+      e instanceof Error
+        ? e.message
+        : typeof e === 'object' && e && 'message' in e
+          ? String((e as { message?: string }).message || '')
+          : '';
+    if (/does not exist in the current database/i.test(detail)) {
+      return NextResponse.json(
+        {
+          error:
+            'HRMS database schema is out of date on this install. Ask your platform operator to update the HRMS database (run prisma db push against the HRMS production DATABASE_URL), then try creating the workspace again.',
+          code: 'HRMS_SCHEMA_DRIFT',
+        },
+        { status: 503 },
+      );
+    }
+    return NextResponse.json(
+      {
+        error: detail
+          ? `HRMS workspace setup failed: ${detail.slice(0, 240)}`
+          : 'We could not create the HRMS workspace right now. Please try again in a moment. If this continues, contact your platform operator.',
+        code: 'HRMS_PROVISION_FAILED',
+        ...(prismaCode ? { debugCode: String(prismaCode) } : {}),
+      },
+      { status: 500 },
+    );
   }
 }
 

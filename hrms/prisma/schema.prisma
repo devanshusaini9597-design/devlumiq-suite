@@ -28,6 +28,9 @@ model Company {
   /// to enable ATS→HRMS hired-candidate sync.
   atsOrgId                 String?                    @unique
   subscriptionStatus       String                     @default("ACTIVE")
+  /// Operator per-tenant module kill-switch (JSON array of disabled PlanFeature keys).
+  /// Set from the Platform Command Center; blocks a feature even if the plan allows it.
+  disabledModulesJson      String?
   maxEmployees             Int                        @default(50)
   /// Max active AuthUsers with role HR_ADMIN
   maxHrAdmins              Int                        @default(1)

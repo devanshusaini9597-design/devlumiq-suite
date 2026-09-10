@@ -11,8 +11,31 @@ export function isLocalhostUrl(url: string): boolean {
 
 export function sanitizeEnvValue(value: string | undefined): string | undefined {
   if (!value) return undefined;
-  const trimmed = value.trim().replace(/^["']|["']$/g, '').replace(/\r/g, '');
+  const trimmed = value
+    .replace(/^\uFEFF/, '')
+    // Real control chars (CR/LF often pasted into Vercel env values)
+    .replace(/[\r\n\u0000-\u001F\u007F]+/g, '')
+    // Literal escaped CRLF sometimes pasted into Vercel env UIs / PowerShell
+    .replace(/\\r\\n/gi, '')
+    .replace(/\\n/gi, '')
+    .replace(/\\r/gi, '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .trim();
   return trimmed || undefined;
+}
+
+/** Safe absolute http(s) URL — strips CR/LF and rejects invalid values. */
+export function cleanHttpUrl(value: string | undefined, fallback?: string): string {
+  const raw = sanitizeEnvValue(value) || sanitizeEnvValue(fallback) || '';
+  if (!raw) return '';
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    return u.toString().replace(/\/$/, '');
+  } catch {
+    return '';
+  }
 }
 
 export function resolvePublicUrl(
@@ -64,6 +87,13 @@ export function clientLandingUrl(): string {
     process.env.NEXT_PUBLIC_LANDING_URL || process.env.LANDING_URL,
     PRODUCTION_URLS.landing,
   );
+}
+
+/** Suite workspace portal on the landing app */
+export function clientPortalUrl(path = '/portal'): string {
+  const base = clientLandingUrl();
+  const p = path.startsWith('/') ? path : `/${path}`;
+  return `${base}${p}`;
 }
 
 /** Canonical suite signup — landing /register provisions ATS + HRMS together */

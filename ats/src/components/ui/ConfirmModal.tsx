@@ -16,6 +16,8 @@ interface ConfirmModalProps {
   cancelLabel: string;
   variant?: ConfirmVariant;
   loading?: boolean;
+  /** Overlay z-index class for nested dialogs (e.g. z-[120]). */
+  zClassName?: string;
 }
 
 const variantStyles: Record<ConfirmVariant, { icon: typeof AlertTriangle; btnClass: string; iconBg: string }> = {
@@ -46,6 +48,7 @@ export function ConfirmModal({
   cancelLabel,
   variant = 'danger',
   loading = false,
+  zClassName = 'z-[90]',
 }: ConfirmModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const style = variantStyles[variant];
@@ -65,13 +68,12 @@ export function ConfirmModal({
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
+        <div className={`fixed inset-0 ${zClassName} flex items-center justify-center p-4`}>
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="absolute inset-0 bg-stone-900/60 backdrop-blur-sm"
-            onClick={onClose}
             aria-hidden
           />
           <motion.div

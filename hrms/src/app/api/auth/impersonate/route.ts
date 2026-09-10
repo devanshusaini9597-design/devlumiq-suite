@@ -20,6 +20,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import crypto from 'crypto';
+import { requireImpersonationOperator } from '@/lib/impersonate-guard';
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -29,12 +30,30 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'missing_token' }, { status: 400 });
   }
 
+  const operator = await requireImpersonationOperator();
+  if (!operator.ok) {
+    return NextResponse.json({ error: 'operator_session_required' }, { status: 403 });
+  }
+
+  // Atomic single-use claim — only one concurrent request can win.
+  const claimed = await prisma.impersonationToken.updateMany({
+    where: {
+      token,
+      usedAt: null,
+      expiresAt: { gt: new Date() },
+    },
+    data: { usedAt: new Date() },
+  });
+  if (claimed.count !== 1) {
+    return NextResponse.json({ error: 'invalid_or_expired_token' }, { status: 400 });
+  }
+
   const impToken = await prisma.impersonationToken.findUnique({
     where: { token },
     include: { targetUser: { select: { id: true, email: true, name: true, role: true, companyId: true, isActive: true } } },
   });
 
-  if (!impToken || impToken.usedAt || impToken.expiresAt < new Date()) {
+  if (!impToken) {
     return NextResponse.json({ error: 'invalid_or_expired_token' }, { status: 400 });
   }
 
@@ -56,12 +75,6 @@ export async function GET(req: Request) {
   if (company.isSuspended) {
     return NextResponse.json({ error: 'tenant_suspended' }, { status: 403 });
   }
-
-  // Mark token as used — single-use enforcement
-  await prisma.impersonationToken.update({
-    where: { token },
-    data: { usedAt: new Date() },
-  });
 
   await prisma.platformAuditLog.create({
     data: {

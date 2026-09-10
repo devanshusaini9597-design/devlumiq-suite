@@ -101,6 +101,16 @@ const DEMO_WRITE_ALLOWLIST = [
 ];
 
 export function middleware(request: NextRequest) {
+  try {
+    return runMiddleware(request);
+  } catch (err) {
+    console.error('[hrms middleware]', err);
+    // Never surface MIDDLEWARE_INVOCATION_FAILED for recoverable failures.
+    return NextResponse.next();
+  }
+}
+
+function runMiddleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const nonce = createCspNonce();
 
@@ -152,6 +162,13 @@ export function middleware(request: NextRequest) {
     return applyCsp(NextResponse.redirect(new URL("/hrms/dashboard", request.url)), nonce);
   }
 
+  // Unified platform: operator bootstrap lives on the landing app (single
+  // platform identity). The legacy per-app /setup bootstrap API is retired.
+  if (pathname === "/setup") {
+    const landing = getLandingUrl(request.nextUrl.origin);
+    return applyCsp(NextResponse.redirect(`${landing}/setup`), nonce);
+  }
+
   // Canonicalise old `/hrms/login` and `/hrms/signup` to `/login` and landing `/register`
   if (pathname === "/hrms/login") {
     return applyCsp(NextResponse.redirect(new URL("/login", request.url)), nonce);
@@ -183,12 +200,27 @@ export function middleware(request: NextRequest) {
       return applyCsp(NextResponse.redirect(loginUrl), nonce);
     }
 
-    // Org MFA policy: until enrolled, only allow settings (MFA setup)
+    // Org MFA policy: until enrolled, only allow settings (MFA setup) — pages AND APIs
     if (request.cookies.get("mfa_enroll_required")?.value === "1") {
-      const allowed =
+      const allowedPage =
         pathname.startsWith("/hrms/settings") ||
         pathname.startsWith("/hrms/profile");
-      if (!allowed) {
+      const allowedApi =
+        pathname.startsWith("/api/auth/mfa") ||
+        pathname.startsWith("/api/auth/logout") ||
+        pathname.startsWith("/api/auth/session") ||
+        pathname.startsWith("/api/hrms/settings");
+      if (pathname.startsWith("/api/")) {
+        if (!allowedApi) {
+          return applyCsp(
+            NextResponse.json(
+              { error: "MFA enrollment required", code: "MFA_ENROLL_REQUIRED" },
+              { status: 403 },
+            ),
+            nonce,
+          );
+        }
+      } else if (!allowedPage) {
         return applyCsp(
           NextResponse.redirect(new URL("/hrms/settings?mfa=1", request.url)),
           nonce,
@@ -205,7 +237,15 @@ export function middleware(request: NextRequest) {
     if (sessionValue && sessionValue.trim() !== "") {
       const role = getRoleFromCookie(sessionValue);
       const defaultRoute = getDefaultRouteForRole(role ?? "", request);
-      return applyCsp(NextResponse.redirect(defaultRoute), nonce);
+      try {
+        const target =
+          defaultRoute.startsWith('http://') || defaultRoute.startsWith('https://')
+            ? defaultRoute
+            : new URL(defaultRoute, request.url);
+        return applyCsp(NextResponse.redirect(target), nonce);
+      } catch {
+        return applyCsp(NextResponse.redirect(new URL('/hrms/dashboard', request.url)), nonce);
+      }
     }
   }
 

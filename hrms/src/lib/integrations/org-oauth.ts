@@ -133,16 +133,21 @@ export async function completeOAuth(opts: {
     grant_type: 'authorization_code',
     code: opts.code,
     redirect_uri: redirectUri,
-    client_id: creds.clientId,
-    client_secret: creds.clientSecret,
   });
+  if (def.tokenAuth !== 'basic') {
+    tokenBody.set('client_id', creds.clientId);
+    tokenBody.set('client_secret', creds.clientSecret);
+  }
+  for (const [key, value] of Object.entries(def.extraTokenParams || {})) {
+    tokenBody.set(key, value);
+  }
 
   const tokenRes = await fetch(def.tokenUrl, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
       Accept: 'application/json',
-      ...(opts.provider === 'quickbooks'
+      ...(def.tokenAuth === 'basic'
         ? {
             Authorization: `Basic ${Buffer.from(`${creds.clientId}:${creds.clientSecret}`).toString('base64')}`,
           }
@@ -185,9 +190,11 @@ export async function completeOAuth(opts: {
       return { ok: false, error: authed.error || 'Slack OAuth failed', returnUrl: payload.returnUrl };
     }
     accessToken = authed.access_token;
-    externalId = authed.incoming_webhook?.channel_id || authed.team?.id || null;
+    // Prefer a real Slack channel/webhook. Never treat team id as a channel.
+    externalId = authed.incoming_webhook?.channel_id || null;
     webhookUrl = authed.incoming_webhook?.url || null;
     metadata.channel = authed.incoming_webhook?.channel;
+    if (authed.team?.id) metadata.teamId = authed.team.id;
   }
 
   if (opts.provider === 'xero' && accessToken) {
@@ -208,7 +215,10 @@ export async function completeOAuth(opts: {
     }
   }
 
-  metadata.expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
+  // Slack bot tokens usually do not expire; only persist expiry when the provider returns it.
+  if (typeof tokenData.expires_in === 'number') {
+    metadata.expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
+  }
 
   const { encryptSecret } = await import('@/lib/company-credentials');
   const storedAccess = encryptSecret(accessToken);

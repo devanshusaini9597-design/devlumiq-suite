@@ -50,40 +50,183 @@ model AdminSession {
 // ── Unified Suite Platform (single identity layer) ───────────────────────────
 
 model PlatformTenant {
-  id            String         @id @default(cuid())
+  id            String                          @id @default(cuid())
   name          String
-  slug          String         @unique
-  atsOrgId      String?        @unique
-  hrmsCompanyId String?        @unique
-  isSuspended   Boolean        @default(false)
+  slug          String                          @unique
+  atsOrgId      String?                         @unique
+  hrmsCompanyId String?                         @unique
+  ownerUserId   String?                         @unique
+  isSuspended   Boolean                         @default(false)
   suspendedAt   DateTime?
-  atsPlan       String         @default("FREE")
-  hrmsPlan      String         @default("FREE")
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  atsPlan       String                          @default("FREE")
+  hrmsPlan      String                          @default("FREE")
+  createdAt     DateTime                        @default(now())
+  updatedAt     DateTime                        @updatedAt
   users         PlatformUser[]
+  integrations  PlatformIntegrationConnection[]
+  ssoConfig     PlatformSsoConfig?
+  dataResidency PlatformDataResidency?
+  ipAllowlist   PlatformIpAllowlist[]
 
   @@index([atsOrgId])
   @@index([hrmsCompanyId])
   @@index([isSuspended])
+  @@index([ownerUserId])
+}
+
+model PlatformIntegrationConnection {
+  id               String         @id @default(cuid())
+  platformTenantId String
+  provider         String
+  app              String
+  status           String         @default("disconnected")
+  enabled          Boolean        @default(false)
+  hasToken         Boolean        @default(false)
+  externalId       String?
+  lastSyncedAt     DateTime?
+  lastError        String?
+  metadataJson     String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  platformTenant   PlatformTenant @relation(fields: [platformTenantId], references: [id], onDelete: Cascade)
+
+  @@unique([platformTenantId, provider, app])
+  @@index([platformTenantId])
+  @@index([provider])
+  @@index([status])
+}
+
+model PlatformSsoConfig {
+  id               String         @id @default(cuid())
+  platformTenantId String         @unique
+  provider         String         @default("saml")
+  enabled          Boolean        @default(false)
+  autoProvision    Boolean        @default(true)
+  domain           String?
+  enforceSso       Boolean        @default(false)
+  metadataJson     String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  platformTenant   PlatformTenant @relation(fields: [platformTenantId], references: [id], onDelete: Cascade)
+}
+
+model PlatformDataResidency {
+  id               String         @id @default(cuid())
+  platformTenantId String         @unique
+  primaryRegion    String         @default("us-east")
+  backupRegion     String?
+  complianceJson   String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  platformTenant   PlatformTenant @relation(fields: [platformTenantId], references: [id], onDelete: Cascade)
 }
 
 model PlatformUser {
-  id               String          @id @default(cuid())
-  email            String          @unique
-  passwordHash     String
-  name             String
-  platformTenantId String?
-  atsUserId        String?         @unique
-  hrmsAuthUserId   String?         @unique
-  role             String          @default("TENANT_ADMIN")
-  isActive         Boolean         @default(true)
-  tokenVersion     Int             @default(0)
-  lastLoginAt      DateTime?
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
-  platformTenant   PlatformTenant? @relation(fields: [platformTenantId], references: [id], onDelete: Cascade)
+  id                 String                @id @default(cuid())
+  email              String                @unique
+  passwordHash       String
+  name               String
+  platformTenantId   String?
+  atsUserId          String?               @unique
+  hrmsAuthUserId     String?               @unique
+  role               String                @default("TENANT_ADMIN")
+  isActive           Boolean               @default(true)
+  mustChangePassword Boolean               @default(false)
+  inviteToken        String?               @unique
+  inviteTokenExpiry  DateTime?
+  tokenVersion       Int                   @default(0)
+  lastLoginAt        DateTime?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+  platformTenant     PlatformTenant?       @relation(fields: [platformTenantId], references: [id], onDelete: Cascade)
+  sessions           PlatformUserSession[]
 
   @@index([platformTenantId])
   @@index([role])
+}
+
+// Unified, append-only operator audit trail for the Platform Command Center.
+// Every super-admin action (suspend, impersonate, plan override, module toggle,
+// registry sync) is recorded here regardless of which app it targets.
+
+/// Device / browser sessions for platform portal users (revoke + inventory).
+model PlatformUserSession {
+  id         String       @id @default(cuid())
+  userId     String
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime     @default(now())
+  lastSeenAt DateTime     @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  user       PlatformUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@index([revokedAt])
+}
+
+/// Optional IP / CIDR allowlist for a workspace. Empty = allow all.
+model PlatformIpAllowlist {
+  id               String         @id @default(cuid())
+  platformTenantId String
+  cidr             String
+  label            String?
+  createdBy        String?
+  createdAt        DateTime       @default(now())
+  platformTenant   PlatformTenant @relation(fields: [platformTenantId], references: [id], onDelete: Cascade)
+
+  @@unique([platformTenantId, cidr])
+  @@index([platformTenantId])
+}
+
+model PlatformAuditLog {
+  id               String   @id @default(cuid())
+  action           String
+  app              String   @default("PLATFORM") // PLATFORM | ATS | HRMS
+  performedBy      String // PlatformUser id
+  performedByEmail String?
+  targetTenantId   String?
+  targetTenantName String?
+  metadata         String? // JSON-encoded detail payload
+  createdAt        DateTime @default(now())
+
+  @@index([targetTenantId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+model VendorLicense {
+  id          String          @id @default(cuid())
+  keyHash     String          @unique
+  keyPrefix   String
+  label       String
+  clientName  String?
+  clientEmail String?
+  status      String          @default("ACTIVE")
+  maxInstalls Int             @default(1)
+  notes       String?
+  createdAt   DateTime        @default(now())
+  revokedAt   DateTime?
+  installs    VendorInstall[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model VendorInstall {
+  id            String        @id @default(cuid())
+  licenseId     String
+  installId     String
+  domain        String
+  operatorEmail String?
+  appVersion    String?
+  tenantCount   Int           @default(0)
+  lastSeenAt    DateTime
+  createdAt     DateTime      @default(now())
+  license       VendorLicense @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+
+  @@unique([licenseId, installId])
+  @@index([domain])
+  @@index([lastSeenAt])
 }

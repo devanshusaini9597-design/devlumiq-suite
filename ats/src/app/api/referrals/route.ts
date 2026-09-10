@@ -2,9 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { withOrg, withOrgPermission } from '@/lib/with-permission';
 import type { SessionUser } from '@/lib/auth';
+import { assertModuleEnabled } from '@/lib/tenant-modules';
 
 export const GET = withOrg(async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
+    const moduleGate = await assertModuleEnabled(session.organizationId!, 'REFERRALS');
+    if (moduleGate) return moduleGate;
     const { searchParams } = new URL(request.url);
     const referrerId = searchParams.get('referrerId');
 
@@ -34,6 +37,8 @@ export const GET = withOrg(async (request: NextRequest, _ctx, session: SessionUs
 export const POST = withOrg(async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
     const orgId = session.organizationId!;
+    const moduleGate = await assertModuleEnabled(orgId, 'REFERRALS');
+    if (moduleGate) return moduleGate;
     const { programId, referrerId, candidateName, candidateEmail, candidatePhone, relationship, notes } = await request.json();
 
     if (!programId) {
@@ -71,6 +76,8 @@ export const POST = withOrg(async (request: NextRequest, _ctx, session: SessionU
 export const PATCH = withOrgPermission('MANAGE_REFERRALS', async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
     const orgId = session.organizationId!;
+    const moduleGate = await assertModuleEnabled(orgId, 'REFERRALS');
+    if (moduleGate) return moduleGate;
     const { id, status, rewardStatus, rewardAmount } = await request.json();
 
     if (!id) {

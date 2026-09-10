@@ -9,7 +9,11 @@ import { GlobalPreloaderWrapper } from '@/components/GlobalPreloaderWrapper';
 import { GlobalRouteLoadingBar } from '@/components/GlobalRouteLoadingBar';
 import ScrollToTop from '@/components/ScrollToTop';
 import { PwaRegister } from '@/components/PwaRegister';
+import { cleanHttpUrl, PRODUCTION_URLS } from '@/lib/platform-urls';
 import './globals.css';
+
+const APP_ORIGIN =
+  cleanHttpUrl(process.env.NEXT_PUBLIC_APP_URL, PRODUCTION_URLS.ats) || PRODUCTION_URLS.ats;
 
 const plusJakarta = Plus_Jakarta_Sans({
   variable: '--font-sans',
@@ -29,12 +33,12 @@ export const metadata: Metadata = {
   authors: [{ name: 'DevLumiq Suite' }],
   creator: 'DevLumiq Suite',
   publisher: 'DevLumiq Suite',
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://devlumiq-ats-suite.vercel.app'),
+  metadataBase: new URL(APP_ORIGIN),
   manifest: '/manifest.webmanifest',
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: process.env.NEXT_PUBLIC_APP_URL || 'https://devlumiq-ats-suite.vercel.app',
+    url: APP_ORIGIN,
     siteName: 'DevLumiq Suite',
     title: 'DevLumiq Suite - Applicant Tracking System',
     description: 'Modern applicant tracking system for HR teams. Candidate management, pipeline workflows, Kanban boards, analytics, and more.',
@@ -81,6 +85,7 @@ export const viewport: Viewport = {
   maximumScale: 5,
   viewportFit: 'cover',
   userScalable: true,
+  themeColor: '#0d9488',
 };
 
 export default function RootLayout({

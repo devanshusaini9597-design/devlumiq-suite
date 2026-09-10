@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { refreshAtsDemoWorkspace } from '@/lib/refresh-demo-workspace';
+import { safeEqual } from '@/lib/webhook-auth';
 
 export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
@@ -14,15 +15,17 @@ function cleanSecret(value: string | undefined): string {
 }
 
 /**
- * POST /api/admin/seed-demo?secret=<SUPER_ADMIN_BOOTSTRAP_SECRET>
+ * POST /api/admin/seed-demo
+ * Header: x-bootstrap-secret: <SUPER_ADMIN_BOOTSTRAP_SECRET>
+ * Query-string secrets are rejected (they leak via access logs / Referer).
  * Refreshes demo workspace (jobs, candidates, etc.) on production Postgres.
  * Only touches devlumiq-demo — other tenants are preserved.
  */
 export async function POST(request: NextRequest) {
   const bootstrapSecret = cleanSecret(process.env.SUPER_ADMIN_BOOTSTRAP_SECRET);
-  const secret = cleanSecret(request.nextUrl.searchParams.get('secret') ?? undefined);
+  const headerSecret = cleanSecret(request.headers.get('x-bootstrap-secret') ?? undefined);
 
-  if (!bootstrapSecret || secret !== bootstrapSecret) {
+  if (!bootstrapSecret || !headerSecret || !safeEqual(headerSecret, bootstrapSecret)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
   if (!allowProdSeed()) {

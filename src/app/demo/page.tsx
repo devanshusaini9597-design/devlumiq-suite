@@ -148,7 +148,7 @@ export default function DemoPage() {
           </Link>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <Link
-              href="/login"
+              href="/login?redirect=/portal"
               className="px-2 py-2 text-sm text-white/60 transition-colors hover:text-white sm:px-3"
             >
               {t('demoPage.signIn')}

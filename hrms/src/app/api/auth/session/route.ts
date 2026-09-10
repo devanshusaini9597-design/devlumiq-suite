@@ -18,7 +18,15 @@ export async function GET(request: NextRequest) {
 
     const user = await prisma.authUser.findUnique({
       where: { id: auth.authUser.id },
-      select: { id: true, name: true, email: true, role: true, isActive: true, companyId: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        isActive: true,
+        companyId: true,
+        company: { select: { name: true, isDemo: true } },
+      },
     });
 
     if (!user || !user.isActive) return NextResponse.json({ user: null });
@@ -30,6 +38,8 @@ export async function GET(request: NextRequest) {
         email: user.email,
         role: user.role,
         companyId: user.companyId,
+        companyName: user.company?.name ?? null,
+        isDemo: user.company?.isDemo ?? false,
         initials: user.name.slice(0, 2).toUpperCase(),
       },
     });

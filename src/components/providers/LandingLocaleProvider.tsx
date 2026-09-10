@@ -12,13 +12,20 @@ type LandingLocaleContextValue = {
 
 const LandingLocaleContext = createContext<LandingLocaleContextValue | null>(null);
 
+const rtlLocales: LandingLocale[] = ['ar'];
+
 export function LandingLocaleProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<LandingLocale>(defaultLandingLocale);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setLocaleState(getStoredLandingLocale());
+    const stored = getStoredLandingLocale();
+    setLocaleState(stored);
     setMounted(true);
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = stored;
+      document.documentElement.dir = rtlLocales.includes(stored) ? 'rtl' : 'ltr';
+    }
   }, []);
 
   const setLocale = useCallback((l: LandingLocale) => {
@@ -26,6 +33,7 @@ export function LandingLocaleProvider({ children }: { children: React.ReactNode 
     try { localStorage.setItem(LANDING_STORAGE_KEY, l); } catch (_) {}
     if (typeof document !== 'undefined') {
       document.documentElement.lang = l;
+      document.documentElement.dir = rtlLocales.includes(l) ? 'rtl' : 'ltr';
     }
   }, []);
 
@@ -33,6 +41,7 @@ export function LandingLocaleProvider({ children }: { children: React.ReactNode 
     if (!mounted) return;
     if (typeof document !== 'undefined') {
       document.documentElement.lang = locale;
+      document.documentElement.dir = rtlLocales.includes(locale) ? 'rtl' : 'ltr';
     }
   }, [locale, mounted]);
 

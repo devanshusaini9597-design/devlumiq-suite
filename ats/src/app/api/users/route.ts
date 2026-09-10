@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { randomBytes } from 'crypto';
 import { withOrgPermission } from '@/lib/with-permission';
-import { ROLES } from '@/lib/roles';
+import { ROLES, INVITABLE_ROLES } from '@/lib/roles';
 import { checkOrgLimit } from '@/lib/plan-limits';
 import type { SessionUser } from '@/lib/auth';
 import { generateInviteEmail } from '@/lib/email';
@@ -53,8 +53,20 @@ export const POST = withOrgPermission('MANAGE_USERS', async (request: NextReques
     if (!email) return NextResponse.json({ error: 'Email is required' }, { status: 400 });
     const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRe.test(email)) return NextResponse.json({ error: 'Invalid email address' }, { status: 400 });
-    if (!Object.keys(ROLES).includes(role)) {
+    if (role === 'OWNER' || role === 'SUPER_ADMIN') {
+      return NextResponse.json(
+        { error: 'Cannot invite an Owner or Super Admin. Invite Administrators from Suite portal or assign Admin here.' },
+        { status: 403 },
+      );
+    }
+    if (!Object.keys(ROLES).includes(role) || !([...INVITABLE_ROLES, 'ADMIN'] as string[]).includes(role)) {
       return NextResponse.json({ error: 'Invalid role' }, { status: 400 });
+    }
+    if (role === 'ADMIN' && session.role !== 'OWNER' && session.role !== 'SUPER_ADMIN') {
+      return NextResponse.json(
+        { error: 'Only the Owner can invite Administrators.' },
+        { status: 403 },
+      );
     }
 
     const limitCheck = await checkOrgLimit(org.orgId, 'seats');

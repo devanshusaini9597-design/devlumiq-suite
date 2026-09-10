@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { stageToDisplay } from '@/lib/api-helpers';
+import { stageToDisplay, displayToStage } from '@/lib/api-helpers';
 import { withOrgPermission, withOrg } from '@/lib/with-permission';
 import { checkOrgLimit } from '@/lib/plan-limits';
 import {
@@ -35,6 +35,8 @@ export const GET = withOrg(async (req: NextRequest, _ctx, session) => {
           phone: true,
           source: true,
           experience: true,
+          currentTitle: true,
+          skills: true,
           createdAt: true,
           applications: {
             orderBy: { updatedAt: 'desc' },
@@ -51,7 +53,7 @@ export const GET = withOrg(async (req: NextRequest, _ctx, session) => {
 
     const list = candidates.map((c, i) => {
       const app = c.applications[0];
-      const position = app?.job?.title ?? '';
+      const position = app?.job?.title ?? c.currentTitle ?? '';
       const status = app ? stageToDisplay(app.stage) : 'Applied';
       return maskCandidateForList(
         {
@@ -64,6 +66,8 @@ export const GET = withOrg(async (req: NextRequest, _ctx, session) => {
           createdAt: c.createdAt.toISOString(),
           phone: c.phone ?? '',
           experience: c.experience ?? null,
+          currentTitle: c.currentTitle ?? '',
+          skills: Array.isArray(c.skills) ? c.skills : [],
         },
         skip + i,
         blindEnabled,
@@ -85,7 +89,7 @@ export const POST = withOrgPermission('CREATE_CANDIDATE', async (request: NextRe
   try {
     const body = await request.json();
     const {
-      name, email, phone, source, position, experience, jobId,
+      name, email, phone, source, position, experience, jobId, stage,
       skills, location, currentTitle, linkedInUrl, githubUrl, portfolioUrl, summary, tags,
     } = body as {
       name?: string;
@@ -95,6 +99,7 @@ export const POST = withOrgPermission('CREATE_CANDIDATE', async (request: NextRe
       position?: string;
       experience?: number;
       jobId?: string;
+      stage?: string;
       skills?: string[];
       location?: string;
       currentTitle?: string;
@@ -119,9 +124,12 @@ export const POST = withOrgPermission('CREATE_CANDIDATE', async (request: NextRe
     }
 
     const orgFilter = { companyId: session.organizationId! };
+    // Prefer explicit jobId; otherwise do not auto-attach a random open job
     const job = jobId
       ? await prisma.job.findUnique({ where: { id: jobId, ...orgFilter } })
-      : await prisma.job.findFirst({ where: orgFilter });
+      : null;
+
+    const initialStage = displayToStage(stage || 'Applied') || 'APPLIED';
 
     const candidateData: any = {
       name,
@@ -132,13 +140,13 @@ export const POST = withOrgPermission('CREATE_CANDIDATE', async (request: NextRe
       skills: skills ?? [],
       tags: tags ?? [],
       location: location ?? null,
-      currentTitle: currentTitle ?? null,
+      currentTitle: currentTitle ?? position ?? null,
       linkedInUrl: linkedInUrl ?? null,
       githubUrl: githubUrl ?? null,
       portfolioUrl: portfolioUrl ?? null,
       resumeText: summary ?? null,
       applications: job
-        ? { create: { jobId: job.id, stage: 'APPLIED' } }
+        ? { create: { jobId: job.id, stage: initialStage } }
         : undefined,
     };
     candidateData.organizationId = session.organizationId!;
@@ -154,7 +162,7 @@ export const POST = withOrgPermission('CREATE_CANDIDATE', async (request: NextRe
     });
 
     const app = candidate.applications[0];
-    const positionTitle = app?.job?.title ?? position ?? '';
+    const positionTitle = app?.job?.title ?? candidate.currentTitle ?? position ?? '';
     const status = app ? stageToDisplay(app.stage) : 'Applied';
 
     await prisma.userActivityLog.create({

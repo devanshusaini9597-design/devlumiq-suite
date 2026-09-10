@@ -18,7 +18,7 @@ import {
   BarChart3, FolderOpen, Sparkles, ChevronDown, Command, Inbox,
   CheckCircle2, AlertTriangle, Info, LayoutDashboard, Network, MessageCircle, RefreshCw,
   User, ClipboardList, Lock, Megaphone, Receipt, Headphones, BarChart2, TrendingUp, Star, KeyRound,
-  Crown, Loader2, ExternalLink, CreditCard,
+  Crown, Loader2, CreditCard, Layers,
 } from 'lucide-react';
 import Logo from '@/components/Logo';
 import LocaleSwitcher from '@/components/LocaleSwitcher';
@@ -28,7 +28,10 @@ import { CommandPalette, type PaletteItem } from '@/components/hrms/CommandPalet
 import { WelcomeModal } from '@/components/hrms/WelcomeModal';
 import { HrmsRole, HRMS_ROLES } from '@/lib/hrms-db';
 import { hasHrmsPermission, canAccessHrmsRoute, HRMS_PERMISSIONS, getRoleDefaultRoute } from '@/lib/hrms-permissions';
-import { SESSION_KEYS, clearHrmsSession, HRMS_SESSION_COOKIE } from '@/lib/authSession';
+import { clientPortalUrl } from '@/lib/platform-urls';
+
+const SUITE_PORTAL_URL = clientPortalUrl('/portal');
+import { SESSION_KEYS, clearHrmsSession, writeHrmsSession } from '@/lib/authSession';
 import { api, emitAudit, toastError } from '@/lib/hrms-api';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -323,65 +326,144 @@ export default function HRMSLayout({ children }: { children: React.ReactNode }) 
   // Session load tracker (ref so timeout reads current value without stale closure)
   const sessionReadyRef = useRef(false);
 
-  // ── Bootstrap session
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const raw = localStorage.getItem('hrms_session');
-    if (!raw) { router.push('/login'); return; }
-    try {
-      const s = JSON.parse(raw);
-      const role = s.role as HrmsRole;
-      setUserRole(role);
-      setUser({ name: s.name || 'User', email: s.email || '' });
-      // Seed companyName from session immediately (avoids flash of "HRMS")
-      if (s.companyName) setCompanyBranding(prev => ({ ...prev, name: s.companyName }));
-      // Demo accounts get seed notifications; real accounts start empty
-      if (s.isDemo) {
-        setNotifications(seedNotifs);
-        // Filter HR-sensitive seed notifications from EMPLOYEE view
-        if (role === 'EMPLOYEE') {
-          setNotifications((prev) => prev.filter((n) => !n.href?.startsWith('/hrms/payroll') && !n.href?.startsWith('/hrms/attendance') && !n.href?.startsWith('/hrms/leave')));
-        }
-      } else {
-        setNotifications([]);
+  const applyClientSession = useCallback((s: {
+    role: HrmsRole;
+    name?: string;
+    email?: string;
+    companyName?: string | null;
+    isDemo?: boolean;
+  }) => {
+    const role = s.role;
+    setUserRole(role);
+    setUser({ name: s.name || 'User', email: s.email || '' });
+    if (s.companyName) setCompanyBranding((prev) => ({ ...prev, name: s.companyName! }));
+    if (s.isDemo) {
+      setNotifications(seedNotifs);
+      if (role === 'EMPLOYEE') {
+        setNotifications((prev) =>
+          prev.filter(
+            (n) =>
+              !n.href?.startsWith('/hrms/payroll') &&
+              !n.href?.startsWith('/hrms/attendance') &&
+              !n.href?.startsWith('/hrms/leave'),
+          ),
+        );
       }
-      // Self-heal: ensure the canonical active-role key is in sync with the
-      // legacy hrms_session blob. Older sessions may only have the JSON blob,
-      // which leaves getActiveRole() returning null and breaks role-scoped APIs.
-      if (role && localStorage.getItem(SESSION_KEYS.role) !== role) {
-        localStorage.setItem(SESSION_KEYS.role, role);
-      }
-      sessionReadyRef.current = true;
-      // Fetch own employee record for self-service links (non-blocking)
-      api.get('/api/hrms/me', { email: s.email }).then((res) => {
-        const r = res as { data?: { id: string } };
-        if (r?.data?.id) setMyEmployeeId(r.data.id);
-      }).catch(() => {});
-      // Fetch company branding (non-blocking) — overrides session name if available
-      api.get('/api/hrms/settings/company').then((res) => {
-        const d = (res as { data?: { companyName?: string; logoUrl?: string | null; primaryColor?: string | null; faviconUrl?: string | null } }).data;
-        if (d) setCompanyBranding({
-          name: d.companyName || s.companyName || SUITE_NAME,
-          logoUrl: d.logoUrl ?? null,
-          primaryColor: d.primaryColor ?? null,
-          faviconUrl: d.faviconUrl ?? null,
-        });
-      }).catch(() => {});
-    } catch {
-      router.push('/login');
+    } else {
+      setNotifications([]);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (role && localStorage.getItem(SESSION_KEYS.role) !== role) {
+      localStorage.setItem(SESSION_KEYS.role, role);
+    }
+    sessionReadyRef.current = true;
+    if (s.email) {
+      api
+        .get('/api/hrms/me', { email: s.email })
+        .then((res) => {
+          const r = res as { data?: { id: string } };
+          if (r?.data?.id) setMyEmployeeId(r.data.id);
+        })
+        .catch(() => {});
+    }
+    api
+      .get('/api/hrms/settings/company')
+      .then((res) => {
+        const d = (
+          res as {
+            data?: {
+              companyName?: string;
+              logoUrl?: string | null;
+              primaryColor?: string | null;
+              faviconUrl?: string | null;
+            };
+          }
+        ).data;
+        if (d) {
+          setCompanyBranding({
+            name: d.companyName || s.companyName || SUITE_NAME,
+            logoUrl: d.logoUrl ?? null,
+            primaryColor: d.primaryColor ?? null,
+            faviconUrl: d.faviconUrl ?? null,
+          });
+        }
+      })
+      .catch(() => {});
   }, []);
 
-  // ── Timeout fallback: never stay stuck on loader
+  // ── Bootstrap session (localStorage OR cookie-only portal handoff)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let cancelled = false;
+
+    (async () => {
+      const raw = localStorage.getItem('hrms_session');
+      if (raw) {
+        try {
+          const s = JSON.parse(raw);
+          if (cancelled) return;
+          applyClientSession({
+            role: s.role as HrmsRole,
+            name: s.name,
+            email: s.email,
+            companyName: s.companyName,
+            isDemo: !!s.isDemo,
+          });
+          return;
+        } catch {
+          localStorage.removeItem('hrms_session');
+        }
+      }
+
+      // Portal / SSO handoff sets httpOnly cookie but not localStorage — hydrate it.
+      try {
+        const res = await fetch('/api/auth/session', { cache: 'no-store', credentials: 'same-origin' });
+        const data = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        const u = data?.user;
+        if (!u?.role || !u?.id) {
+          router.replace('/login');
+          return;
+        }
+        writeHrmsSession({
+          userId: u.id,
+          email: u.email,
+          name: u.name,
+          role: u.role as HrmsRole,
+          companyId: u.companyId,
+          companyName: u.companyName || undefined,
+          isDemo: !!u.isDemo,
+        });
+        applyClientSession({
+          role: u.role as HrmsRole,
+          name: u.name,
+          email: u.email,
+          companyName: u.companyName,
+          isDemo: !!u.isDemo,
+        });
+      } catch {
+        if (!cancelled) router.replace('/login');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [applyClientSession]);
+
+  // ── Timeout fallback: never stay stuck on loader (cookie↔login bounce)
   useEffect(() => {
     const t = setTimeout(() => {
       if (!sessionReadyRef.current) {
-        router.push('/login');
+        // Clear cookie so middleware cannot bounce /login → /dashboard forever.
+        fetch('/api/auth/logout', { method: 'POST', keepalive: true }).catch(() => {});
+        clearHrmsSession();
+        window.location.replace(
+          '/login?error=' + encodeURIComponent('Session could not be restored — sign in again'),
+        );
       }
-    }, 3000);
+    }, 10000);
     return () => clearTimeout(t);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ── Route access guard
@@ -763,22 +845,6 @@ export default function HRMSLayout({ children }: { children: React.ReactNode }) 
               );
             })()}
 
-            {/* ATS cross-app link — SSO launch */}
-            <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.055 }}>
-              <button
-                type="button"
-                onClick={handleOpenAts}
-                disabled={ssoLoading}
-                title={sidebarCollapsed ? 'Open ATS' : undefined}
-                className={`relative flex items-center gap-3 w-full ${sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2.5'} rounded-xl font-medium transition-all duration-200 text-stone-400 hover:bg-teal-500/10 hover:text-teal-300 disabled:opacity-60`}
-              >
-                <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-teal-500/10">
-                  {ssoLoading ? <Loader2 className="w-4 h-4 text-teal-400 animate-spin" /> : <ExternalLink className="w-4 h-4 text-teal-400" />}
-                </div>
-                {!sidebarCollapsed && <span className="text-sm">Open ATS</span>}
-              </button>
-            </motion.div>
-
             {/* Grouped dropdowns */}
             {navGroups.map((group, gi) => {
               const GroupIcon = group.icon;
@@ -1026,6 +1092,42 @@ export default function HRMSLayout({ children }: { children: React.ReactNode }) 
               );
             })()}
 
+            {/* Suite apps — single SSO door into ATS */}
+            <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.26 }} className="pt-2 mt-1 border-t border-stone-800/50">
+              {!sidebarCollapsed && (
+                <p className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-stone-600">
+                  Suite apps
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setSidebarOpen(false);
+                  void handleOpenAts();
+                }}
+                disabled={ssoLoading}
+                title={sidebarCollapsed ? 'Open ATS' : 'Open ATS in a new tab (SSO)'}
+                aria-label="Open ATS"
+                className={`relative flex items-center gap-3 w-full ${sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2.5'} rounded-xl font-medium transition-all duration-200 text-stone-400 hover:bg-teal-500/10 hover:text-teal-300 disabled:opacity-60`}
+              >
+                <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-teal-500/10">
+                  {ssoLoading ? (
+                    <Loader2 className="w-4 h-4 text-teal-400 animate-spin" />
+                  ) : (
+                    <Briefcase className="w-4 h-4 text-teal-400" />
+                  )}
+                </div>
+                {!sidebarCollapsed && (
+                  <span className="flex-1 text-left text-sm">ATS</span>
+                )}
+                {!sidebarCollapsed && !ssoLoading && (
+                  <span className="text-[10px] font-semibold uppercase tracking-wide text-stone-600">
+                    SSO
+                  </span>
+                )}
+              </button>
+            </motion.div>
+
             <div className="h-3" aria-hidden="true" />
           </nav>
           <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-10 bg-gradient-to-t from-stone-950/70 to-transparent" />
@@ -1033,6 +1135,14 @@ export default function HRMSLayout({ children }: { children: React.ReactNode }) 
 
         {/* User card */}
         <div className="relative border-t border-stone-800/40 p-3 flex-shrink-0 space-y-1">
+          <a
+            href={SUITE_PORTAL_URL}
+            className={`flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-teal-300/90 hover:bg-teal-500/10 hover:text-teal-200 transition-colors ${sidebarCollapsed ? 'justify-center' : ''}`}
+            title="Suite workspace portal"
+          >
+            <Layers className="w-4 h-4 flex-shrink-0" />
+            {!sidebarCollapsed && <span>Suite portal</span>}
+          </a>
           <div className={`flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-stone-800/40 transition-colors ${sidebarCollapsed ? 'justify-center' : ''}`}>
             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center text-white text-xs font-bold flex-shrink-0 shadow-lg shadow-brand-500/20 select-none">
               {initials}

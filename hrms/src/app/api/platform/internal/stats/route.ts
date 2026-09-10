@@ -1,14 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-
-function authorized(request: NextRequest): boolean {
-  const secret = process.env.PLATFORM_SERVICE_SECRET || process.env.HRMS_SYNC_SECRET;
-  if (!secret) return false;
-  return request.headers.get('x-platform-service-secret') === secret;
-}
+import { isPlatformServiceRequest } from '@/lib/platform-internal';
 
 export async function GET(request: NextRequest) {
-  if (!authorized(request)) {
+  if (!isPlatformServiceRequest(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

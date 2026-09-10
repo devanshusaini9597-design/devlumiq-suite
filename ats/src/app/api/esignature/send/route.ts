@@ -4,6 +4,8 @@ import { withAuth, withOrgPermission } from '@/lib/with-permission';
 import { assertCandidateInOrg } from '@/lib/tenant-guards';
 import { allowIntegrationStubs } from '@/lib/integration-stubs';
 import { resolveOrgCredential, revealSecret } from '@/lib/org-credentials';
+import { assertModuleEnabled } from '@/lib/tenant-modules';
+import { isSafeOutboundUrl } from '@/lib/safe-outbound-url';
 
 // DocuSign Integration API — host env OR per-org BYOK (Settings → Integrations → DocuSign)
 const DOCUSIGN_BASE_URL = process.env.DOCUSIGN_BASE_URL || 'https://demo.docusign.net/restapi/v2.1';
@@ -12,6 +14,8 @@ const DOCUSIGN_ACCOUNT_ID = process.env.DOCUSIGN_ACCOUNT_ID || '';
 // POST /api/esignature/send - Send document for signature
 export const POST = withOrgPermission('USE_ESIGNATURE', async (request: NextRequest, _ctx, session) => {
   try {
+    const moduleGate = await assertModuleEnabled(session.organizationId!, 'ESIGNATURE');
+    if (moduleGate) return moduleGate;
     const { 
       candidateId, 
       offerLetterId, 
@@ -342,9 +346,15 @@ async function sendToDocuSign(params: {
       (params.documents ?? []).map(async (doc, idx) => {
         let documentBase64 = doc.base64;
 
-        // If a URL is provided instead of base64, fetch the document
+        // If a URL is provided instead of base64, fetch the document (SSRF-safe).
         if (!documentBase64 && doc.url) {
-          const docRes = await fetch(doc.url);
+          const { assertSafeOutboundUrl } = await import('@/lib/safe-outbound-url');
+          const safe = await assertSafeOutboundUrl(String(doc.url));
+          if (!safe.ok) {
+            throw new Error(`Unsafe document URL blocked: ${safe.error}`);
+          }
+          const { fetchSafeOutbound } = await import('@/lib/safe-outbound-url');
+          const docRes = await fetchSafeOutbound(safe.url.toString());
           const buffer = await docRes.arrayBuffer();
           documentBase64 = Buffer.from(buffer).toString('base64');
         }

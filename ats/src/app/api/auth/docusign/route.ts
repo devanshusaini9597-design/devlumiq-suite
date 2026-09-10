@@ -1,19 +1,24 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getSession } from '@/lib/auth';
+import { safeInternalPath } from '@/lib/safe-redirect';
 
-// DocuSign OAuth Configuration
 const DOCUSIGN_AUTH_SERVER = process.env.DOCUSIGN_AUTH_SERVER || 'https://account-d.docusign.com';
 const DOCUSIGN_CLIENT_ID = process.env.DOCUSIGN_CLIENT_ID || '';
 const DOCUSIGN_CLIENT_SECRET = process.env.DOCUSIGN_CLIENT_SECRET || '';
 const DOCUSIGN_REDIRECT_URI = process.env.DOCUSIGN_REDIRECT_URI || '';
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || '';
 
 // GET /api/auth/docusign - Initiate OAuth flow
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   try {
+    const session = await getSession();
+    if (!session?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
-    const returnUrl = searchParams.get('returnUrl') || '/dashboard/esignature';
+    const userId = session.id;
+    const returnUrl = safeInternalPath(searchParams.get('returnUrl'), '/dashboard/esignature');
 
     if (!DOCUSIGN_CLIENT_ID) {
       return NextResponse.json(
@@ -22,7 +27,6 @@ export async function GET(request: Request) {
       );
     }
 
-    // Generate and store state parameter for security
     const state = Buffer.from(JSON.stringify({
       userId,
       returnUrl,
@@ -30,17 +34,15 @@ export async function GET(request: Request) {
       timestamp: Date.now()
     })).toString('base64');
 
-    // Store state in database temporarily
     await prisma.integrationAuth.create({
       data: {
-        userId: userId || 'system',
+        userId,
         provider: 'DOCUSIGN',
         state: state,
-        expiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
       },
     });
 
-    // Build authorization URL
     const authUrl = new URL(`${DOCUSIGN_AUTH_SERVER}/oauth/auth`);
     authUrl.searchParams.append('response_type', 'code');
     authUrl.searchParams.append('scope', 'signature extended');
@@ -59,8 +61,13 @@ export async function GET(request: Request) {
 }
 
 // POST /api/auth/docusign/callback - Handle OAuth callback
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
+    const session = await getSession();
+    if (!session?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const { code, state } = await request.json();
 
     if (!code || !state) {
@@ -70,11 +77,11 @@ export async function POST(request: Request) {
       );
     }
 
-    // Verify state parameter
     const authState = await prisma.integrationAuth.findFirst({
       where: {
         provider: 'DOCUSIGN',
         state: state,
+        userId: session.id,
         expiresAt: { gt: new Date() },
       },
     });
@@ -86,7 +93,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Exchange code for access token
     const tokenResponse = await fetch(`${DOCUSIGN_AUTH_SERVER}/oauth/token`, {
       method: 'POST',
       headers: {
@@ -111,7 +117,6 @@ export async function POST(request: Request) {
 
     const tokenData = await tokenResponse.json();
 
-    // Get account info
     const userInfoResponse = await fetch(`${DOCUSIGN_AUTH_SERVER}/oauth/userinfo`, {
       headers: {
         'Authorization': `Bearer ${tokenData.access_token}`,
@@ -126,18 +131,17 @@ export async function POST(request: Request) {
     }
 
     const userInfo = await userInfoResponse.json();
-    const defaultAccount = userInfo.accounts?.find((acc: any) => acc.is_default) || userInfo.accounts?.[0];
+    const defaultAccount = userInfo.accounts?.find((acc: { is_default?: boolean }) => acc.is_default) || userInfo.accounts?.[0];
 
-    // Store integration credentials
     await prisma.integration.upsert({
       where: {
         userId_provider: {
-          userId: authState.userId,
+          userId: session.id,
           provider: 'DOCUSIGN',
         },
       },
       create: {
-        userId: authState.userId,
+        userId: session.id,
         provider: 'DOCUSIGN',
         accessToken: tokenData.access_token,
         refreshToken: tokenData.refresh_token,
@@ -160,17 +164,15 @@ export async function POST(request: Request) {
       },
     });
 
-    // Clean up auth state
     await prisma.integrationAuth.delete({
       where: { id: authState.id },
     });
 
-    // Parse return URL from state
     let returnUrl = '/dashboard/esignature';
     try {
       const stateData = JSON.parse(Buffer.from(state, 'base64').toString());
-      returnUrl = stateData.returnUrl || returnUrl;
-    } catch (e) {
+      returnUrl = safeInternalPath(stateData.returnUrl, returnUrl);
+    } catch {
       // Ignore parse errors
     }
 
@@ -194,13 +196,16 @@ export async function POST(request: Request) {
 }
 
 // PATCH /api/auth/docusign/refresh - Refresh access token
-export async function PATCH(request: Request) {
+export async function PATCH(request: NextRequest) {
   try {
-    const { userId } = await request.json();
+    const session = await getSession();
+    if (!session?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
 
     const integration = await prisma.integration.findFirst({
       where: {
-        userId,
+        userId: session.id,
         provider: 'DOCUSIGN',
         isActive: true,
       },
@@ -213,7 +218,6 @@ export async function PATCH(request: Request) {
       );
     }
 
-    // Refresh token
     const tokenResponse = await fetch(`${DOCUSIGN_AUTH_SERVER}/oauth/token`, {
       method: 'POST',
       headers: {
@@ -227,7 +231,6 @@ export async function PATCH(request: Request) {
     });
 
     if (!tokenResponse.ok) {
-      // Mark integration as inactive if refresh fails
       await prisma.integration.update({
         where: { id: integration.id },
         data: { isActive: false },
@@ -240,7 +243,6 @@ export async function PATCH(request: Request) {
 
     const tokenData = await tokenResponse.json();
 
-    // Update integration with new tokens
     await prisma.integration.update({
       where: { id: integration.id },
       data: {

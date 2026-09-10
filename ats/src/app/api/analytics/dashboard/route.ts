@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { withOrgPermission } from '@/lib/with-permission';
+import { assertModuleEnabled } from '@/lib/tenant-modules';
 
 // GET /api/analytics/dashboard - Get analytics dashboard data
 export const GET = withOrgPermission('VIEW_ANALYTICS', async (request: NextRequest, _ctx, session) => {
   try {
+    const moduleGate = await assertModuleEnabled(session.organizationId!, 'ANALYTICS');
+    if (moduleGate) return moduleGate;
     const { searchParams } = new URL(request.url);
     const period = searchParams.get('period') || '30d';
     const jobId = searchParams.get('jobId');

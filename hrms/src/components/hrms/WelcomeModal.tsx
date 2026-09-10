@@ -38,6 +38,20 @@ const CONTENT: Record<HrmsRole, RoleContent> = {
       { label: 'Settings',       href: '/hrms/settings/company', icon: Users, description: 'Configure the org' },
     ],
   },
+  OWNER: {
+    title: 'Welcome, Owner',
+    subtitle: 'You are the founding owner of this company workspace.',
+    highlights: [
+      'Full HR access plus billing authority for this company',
+      'Invite HR Admins from Suite portal \u2014 ownership stays with you',
+      'Transfer ownership only from Suite portal \u2192 Team',
+    ],
+    actions: [
+      { label: 'Open dashboard', href: '/hrms/dashboard', icon: Sparkles, description: 'Live workforce snapshot' },
+      { label: 'All employees',  href: '/hrms/employees', icon: Users, description: 'Directory + CRUD' },
+      { label: 'Company settings', href: '/hrms/settings/company', icon: Briefcase, description: 'Org configuration' },
+    ],
+  },
   HR_ADMIN: {
     title: 'Welcome to HR command centre',
     subtitle: 'Run people operations end-to-end \u2014 from hire to retire.',

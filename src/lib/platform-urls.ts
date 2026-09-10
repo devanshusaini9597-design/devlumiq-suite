@@ -12,8 +12,31 @@ export function isLocalhostUrl(url: string): boolean {
 /** Strip quotes, CRLF, and whitespace from Vercel/Windows env values */
 export function sanitizeEnvValue(value: string | undefined): string | undefined {
   if (!value) return undefined;
-  const trimmed = value.trim().replace(/^["']|["']$/g, '').replace(/\r/g, '');
+  const trimmed = value
+    .replace(/^\uFEFF/, '')
+    // Real control chars
+    .replace(/[\r\n\u0000-\u001F\u007F]+/g, '')
+    // Literal escaped CRLF sometimes pasted into Vercel env UIs / PowerShell
+    .replace(/\\r\\n/gi, '')
+    .replace(/\\n/gi, '')
+    .replace(/\\r/gi, '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .trim();
   return trimmed || undefined;
+}
+
+/** Safe absolute http(s) URL — strips CR/LF and rejects invalid values. */
+export function cleanHttpUrl(value: string | undefined, fallback?: string): string {
+  const raw = sanitizeEnvValue(value) || sanitizeEnvValue(fallback) || '';
+  if (!raw) return '';
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    return u.toString().replace(/\/$/, '');
+  } catch {
+    return '';
+  }
 }
 
 /** Resolve a public app URL — never returns localhost in production/Vercel */

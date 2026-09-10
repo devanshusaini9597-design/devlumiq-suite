@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withPermission } from '@/lib/with-permission';
 import { sendWhatsAppTemplate } from '@/lib/integrations/whatsapp';
 import { resolveWhatsAppCreds } from '@/lib/org-credentials';
+import { assertModuleEnabled } from '@/lib/tenant-modules';
 
 /**
  * POST /api/whatsapp/send
@@ -10,6 +11,10 @@ import { resolveWhatsAppCreds } from '@/lib/org-credentials';
  * Falls back to WHATSAPP_TOKEN / WHATSAPP_PHONE_NUMBER_ID env vars.
  */
 export const POST = withPermission('USE_EMAIL_TEMPLATES', async (request: NextRequest, _ctx, session) => {
+  if (session.organizationId) {
+    const moduleGate = await assertModuleEnabled(session.organizationId, 'WHATSAPP');
+    if (moduleGate) return moduleGate;
+  }
   const { phone, message, candidateId, templateName, languageCode, bodyParams } = await request.json();
 
   if (!phone || (!message && !templateName)) {

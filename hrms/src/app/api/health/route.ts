@@ -1,53 +1,72 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { cleanHttpUrl, PRODUCTION_URLS } from "@/lib/platform-urls";
 
-export async function GET() {
+function allowedOrigins(): string[] {
+  const landing =
+    cleanHttpUrl(process.env.NEXT_PUBLIC_LANDING_URL, PRODUCTION_URLS.landing) ||
+    PRODUCTION_URLS.landing;
+  return [landing, "http://localhost:3000", "http://127.0.0.1:3000"];
+}
+
+function withCors(request: NextRequest, response: NextResponse): NextResponse {
+  const origin = request.headers.get("origin") || "";
+  if (origin && allowedOrigins().includes(origin.replace(/\/$/, ""))) {
+    response.headers.set("Access-Control-Allow-Origin", origin);
+    response.headers.set("Access-Control-Allow-Methods", "GET, OPTIONS");
+    response.headers.set("Access-Control-Allow-Headers", "Content-Type");
+    response.headers.set("Vary", "Origin");
+  }
+  return response;
+}
+
+export async function OPTIONS(request: NextRequest) {
+  return withCors(request, new NextResponse(null, { status: 204 }));
+}
+
+export async function GET(request: NextRequest) {
   const startTime = Date.now();
-  const health: any = {
+  const health: Record<string, unknown> = {
     status: "ok",
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV || "unknown",
-    checks: {},
+    checks: {} as Record<string, unknown>,
   };
+  const checks = health.checks as Record<string, unknown>;
 
   try {
-    // Check 1: API is responding
-    health.checks.api = {
+    checks.api = {
       status: "ok",
       message: "API is responding",
     };
 
-    // Check 2: Database connection
     try {
       await prisma.$connect();
-      // Provider-agnostic: works whether DATABASE_URL points at Postgres or
-      // MySQL (see MYSQL_MIGRATION_GUIDE.md). Both support SELECT version().
       const dbUrl = process.env.DATABASE_URL || "";
       const provider = dbUrl.startsWith("mysql") ? "mysql" : "postgresql";
       const dbVersion = await prisma.$queryRaw<Array<{ version: string }>>`
         SELECT version()
       `;
-      health.checks.database = {
+      checks.database = {
         status: "ok",
         message: "Database connected",
         provider,
         version: dbVersion[0]?.version?.split(",")[0] || "unknown",
       };
-    } catch (dbError: any) {
+    } catch (dbError: unknown) {
       health.status = "degraded";
-      health.checks.database = {
+      checks.database = {
         status: "error",
         message: "Database connection failed",
-        error: dbError.message,
+        error: dbError instanceof Error ? dbError.message : "unknown",
       };
     }
 
-    // Check 3: Tables exist
     try {
       const employeeCount = await prisma.employee.count();
       const deptCount = await prisma.department.count();
 
-      health.checks.tables = {
+      checks.tables = {
         status: "ok",
         message: "Database tables accessible",
         data: {
@@ -57,20 +76,19 @@ export async function GET() {
       };
 
       if (employeeCount === 0 || deptCount === 0) {
-        health.checks.tables.warning = "Database may need seeding";
+        (checks.tables as Record<string, unknown>).warning = "Database may need seeding";
       }
-    } catch (tableError: any) {
+    } catch (tableError: unknown) {
       health.status = "degraded";
-      health.checks.tables = {
+      checks.tables = {
         status: "error",
         message: "Tables not accessible - may need to run: npx prisma db push",
-        error: tableError.message,
+        error: tableError instanceof Error ? tableError.message : "unknown",
       };
     }
 
-    // Check 4: Environment variables
     const hasDbUrl = !!process.env.DATABASE_URL;
-    health.checks.environment = {
+    checks.environment = {
       status: hasDbUrl ? "ok" : "error",
       message: hasDbUrl
         ? "Environment variables configured"
@@ -84,19 +102,17 @@ export async function GET() {
     if (!hasDbUrl) {
       health.status = "error";
     }
-
-  } catch (error: any) {
+  } catch (error: unknown) {
     health.status = "error";
-    health.error = error.message;
+    health.error = error instanceof Error ? error.message : "unknown";
   } finally {
-    await prisma.$disconnect();
+    await prisma.$disconnect().catch(() => {});
   }
 
-  // Calculate response time
   health.responseTime = `${Date.now() - startTime}ms`;
 
-  // Determine HTTP status code
-  const statusCode = health.status === "ok" ? 200 : health.status === "degraded" ? 207 : 500;
+  const statusCode =
+    health.status === "ok" ? 200 : health.status === "degraded" ? 207 : 500;
 
-  return NextResponse.json(health, { status: statusCode });
+  return withCors(request, NextResponse.json(health, { status: statusCode }));
 }

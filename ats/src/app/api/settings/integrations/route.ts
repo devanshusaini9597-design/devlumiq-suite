@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { encryptSecret } from '@/lib/org-credentials';
 import { OAUTH_PROVIDERS, getOAuthCredentials } from '@/lib/integrations/oauth-providers';
+import { getPlanContext } from '@/lib/with-plan';
+import { hasFeature } from '@/lib/plan-limits';
 
 const PROVIDERS = [
   'slack',
@@ -132,6 +134,15 @@ export async function GET() {
 
 /** Upsert integration credentials — tokens encrypted at rest when ENCRYPTION_KEY is set. */
 export async function PUT(request: NextRequest) {
+  try {
+    return await handlePut(request);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : 'Failed to save integration';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+async function handlePut(request: NextRequest) {
   const auth = await requireAdmin();
   if ('error' in auth && auth.error) return auth.error;
   const session = auth.session!;
@@ -140,6 +151,30 @@ export async function PUT(request: NextRequest) {
   const provider = String(body.provider || '').toLowerCase();
   if (!PROVIDERS.includes(provider as (typeof PROVIDERS)[number])) {
     return NextResponse.json({ error: `Unsupported provider. Use one of: ${PROVIDERS.join(', ')}` }, { status: 400 });
+  }
+
+  // Writing API secrets is a BYOK capability — must match api-keys POST gate.
+  const writesSecret =
+    (body.accessToken !== undefined && body.accessToken !== null && body.accessToken !== '') ||
+    (body.refreshToken !== undefined && body.refreshToken !== null && body.refreshToken !== '') ||
+    (body.metadata &&
+      typeof body.metadata === 'object' &&
+      Object.entries(body.metadata as Record<string, unknown>).some(
+        ([k, v]) =>
+          v !== undefined &&
+          v !== null &&
+          v !== '' &&
+          v !== '[configured]' &&
+          (SECRET_META_KEYS.has(k) || /secret|password|token/i.test(k)),
+      ));
+  if (writesSecret) {
+    const { plan } = await getPlanContext(session.organizationId!);
+    if (!hasFeature(plan, 'byok')) {
+      return NextResponse.json(
+        { error: 'Bring-your-own-key credentials require a STARTER or higher plan.', code: 'PLAN_UPGRADE_REQUIRED' },
+        { status: 403 },
+      );
+    }
   }
 
   const existing = await prisma.integrationConfig.findUnique({
@@ -170,9 +205,18 @@ export async function PUT(request: NextRequest) {
 
   const data: Record<string, unknown> = {
     enabled: body.enabled !== false,
-    webhookUrl: body.webhookUrl ?? undefined,
     externalId: body.externalId ?? undefined,
   };
+  if (body.webhookUrl !== undefined && body.webhookUrl !== null && body.webhookUrl !== '') {
+    const { assertSafeOutboundUrl } = await import('@/lib/safe-outbound-url');
+    const safe = await assertSafeOutboundUrl(String(body.webhookUrl));
+    if (!safe.ok) {
+      return NextResponse.json({ error: `Unsafe webhook URL: ${safe.error}` }, { status: 400 });
+    }
+    data.webhookUrl = safe.url.toString();
+  } else if (body.webhookUrl === null || body.webhookUrl === '') {
+    data.webhookUrl = null;
+  }
   if (nextMeta) data.metadata = nextMeta;
   if (body.accessToken !== undefined && body.accessToken !== null && body.accessToken !== '') {
     data.accessToken = encryptSecret(String(body.accessToken));
@@ -194,7 +238,7 @@ export async function PUT(request: NextRequest) {
       enabled: body.enabled !== false,
       accessToken: body.accessToken ? encryptSecret(String(body.accessToken)) : null,
       refreshToken: body.refreshToken ? encryptSecret(String(body.refreshToken)) : null,
-      webhookUrl: body.webhookUrl || null,
+      webhookUrl: (typeof data.webhookUrl === 'string' ? data.webhookUrl : null),
       externalId: body.externalId || null,
       metadata: (nextMeta as import('@prisma/client').Prisma.InputJsonValue) || undefined,
     },
@@ -244,6 +288,20 @@ export async function PUT(request: NextRequest) {
     } catch (e) {
       console.warn('[integrations] vault mirror skipped:', e);
     }
+  }
+
+  try {
+    const { notifyPlatformIntegrationSync } = await import('@/lib/platform-integration-sync');
+    notifyPlatformIntegrationSync({
+      app: 'ATS',
+      orgId: session.organizationId!,
+      provider: saved.provider,
+      enabled: saved.enabled,
+      hasToken: !!saved.accessToken,
+      externalId: saved.externalId,
+    });
+  } catch {
+    /* non-blocking */
   }
 
   return NextResponse.json({

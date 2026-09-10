@@ -192,6 +192,34 @@ export function minimumPlanForFeature(feature: PlanFeature): PlanKey {
   return 'ENTERPRISE';
 }
 
+/** Features an operator can enable/disable per tenant from the Command Center. */
+export const TOGGLEABLE_MODULES: PlanFeature[] = [
+  'payroll',
+  'training',
+  'assets',
+  'onboarding',
+  'performance',
+  'compensation',
+  'recruitment',
+  'surveys',
+  'analytics',
+  'audit_logs',
+  'doc_templates',
+  'sso',
+];
+
+/** Parse the Company.disabledModulesJson kill-switch into a feature set. */
+export function parseDisabledModules(json: string | null | undefined): PlanFeature[] {
+  if (!json) return [];
+  try {
+    const arr = JSON.parse(json);
+    if (!Array.isArray(arr)) return [];
+    return arr.filter((f): f is PlanFeature => TOGGLEABLE_MODULES.includes(f as PlanFeature));
+  } catch {
+    return [];
+  }
+}
+
 /** Tenant commercial mode */
 export type BillingMode = 'SELF_HOSTED' | 'SAAS';
 

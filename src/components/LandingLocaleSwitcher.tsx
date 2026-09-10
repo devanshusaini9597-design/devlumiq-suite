@@ -5,6 +5,24 @@ import { Globe } from 'lucide-react';
 import { useLandingLocale } from './providers/LandingLocaleProvider';
 import { landingLocales, landingLocaleLabels, type LandingLocale } from '@/lib/i18n';
 
+const localeFlags: Record<string, string> = {
+  en: '🇬🇧',
+  mk: '🇲🇰',
+  ar: '🇸🇦',
+  es: '🇪🇸',
+  fr: '🇫🇷',
+  de: '🇩🇪',
+  pt: '🇵🇹',
+  hi: '🇮🇳',
+  zh: '🇨🇳',
+  ja: '🇯🇵',
+  ru: '🇷🇺',
+};
+
+function getLocaleFlag(locale: string): string {
+  return localeFlags[locale] || '🌐';
+}
+
 export default function LandingLocaleSwitcher() {
   const { locale, setLocale } = useLandingLocale();
   const [open, setOpen] = useState(false);
@@ -30,7 +48,7 @@ export default function LandingLocaleSwitcher() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-1.5 w-40 rounded-xl border border-white/10 bg-[#0a1a19]/95 backdrop-blur-xl shadow-2xl overflow-hidden z-50">
+        <div className="absolute right-0 top-full mt-1.5 w-44 rounded-xl border border-white/10 bg-[#0a1a19]/95 backdrop-blur-xl shadow-2xl overflow-hidden z-50">
           {landingLocales.map((l) => (
             <button
               key={l}
@@ -41,7 +59,7 @@ export default function LandingLocaleSwitcher() {
                   : 'text-white/60 hover:text-white hover:bg-white/5'
               }`}
             >
-              <span className="text-base leading-none">{l === 'en' ? '🇬🇧' : '🇲🇰'}</span>
+              <span className="text-base leading-none">{getLocaleFlag(l)}</span>
               {landingLocaleLabels[l as LandingLocale]}
             </button>
           ))}

@@ -1,5 +1,6 @@
 /**
- * GET /api/hrms/seed-demo?secret=<SEED_SECRET>
+ * POST /api/hrms/seed-demo
+ * Header: x-seed-secret: <SEED_SECRET>
  *
  * One-shot endpoint that guarantees all 7 demo employees have:
  *  - documents (5 per user)
@@ -20,6 +21,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/server-auth';
 import { DEMO_USERS_BY_ROLE } from '@/lib/demo-users';
+import { timingSafeEqual } from 'crypto';
 
 const SEED_SECRET = process.env.SEED_SECRET ?? '';
 
@@ -48,13 +50,23 @@ function addDays(d: Date, days: number) {
   const r = new Date(d); r.setDate(r.getDate() + days); return r;
 }
 
-export async function GET(request: Request) {
+export async function GET() {
+  return NextResponse.json({ error: 'Use POST with x-seed-secret header' }, { status: 405 });
+}
+
+export async function POST(request: Request) {
   if (!SEED_SECRET) return NextResponse.json({ error: 'Seed endpoint disabled' }, { status: 404 });
   if (process.env.NODE_ENV === 'production' && process.env.ALLOW_PROD_SEED !== 'true') {
     return NextResponse.json({ error: 'Seed endpoint disabled' }, { status: 404 });
   }
-  const { searchParams } = new URL(request.url);
-  if (searchParams.get('secret') !== SEED_SECRET) {
+  const provided = (request.headers.get('x-seed-secret') || '').trim();
+  try {
+    const a = Buffer.from(provided);
+    const b = Buffer.from(SEED_SECRET);
+    if (!provided || a.length !== b.length || !timingSafeEqual(a, b)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+  } catch {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
   const auth = await requireAuth(request, ['SUPER_ADMIN']);

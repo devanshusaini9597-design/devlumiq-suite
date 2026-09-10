@@ -9,10 +9,13 @@ import {
   sendAssessmentInvite,
   sanitizeAssignmentForRecruiter,
 } from '@/lib/assessments';
+import { assertModuleEnabled } from '@/lib/tenant-modules';
 
 export const POST = withOrgPermission('VIEW_ASSESSMENTS', async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
     const orgId = session.organizationId!;
+    const moduleGate = await assertModuleEnabled(orgId, 'ASSESSMENTS');
+    if (moduleGate) return moduleGate;
     const { templateId, candidateId, applicationId, assignedById, expiresInDays = 7 } = await request.json();
 
     if (!templateId || !candidateId) {

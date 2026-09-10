@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/server-auth";
+import { enforceModuleForRequest } from "@/lib/module-guard";
 import { Prisma } from "@prisma/client";
 
 const HR_ROLES = ["SUPER_ADMIN", "HR_ADMIN", "HR_MANAGER"];
@@ -11,6 +12,8 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const moduleGate = await enforceModuleForRequest(request);
+    if (moduleGate) return moduleGate;
     const auth = await requireAuth(request);
     if (!auth) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -169,6 +172,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const moduleGate = await enforceModuleForRequest(request);
+    if (moduleGate) return moduleGate;
     const auth = await requireAuth(request);
     if (!auth) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

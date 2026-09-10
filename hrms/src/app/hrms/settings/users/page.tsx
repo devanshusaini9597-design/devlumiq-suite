@@ -22,6 +22,7 @@ import { useLocale } from '@/components/providers/LocaleProvider';
 
 type UserRole =
   | 'SUPER_ADMIN'
+  | 'OWNER'
   | 'HR_ADMIN'
   | 'HR_MANAGER'
   | 'PAYROLL_ADMIN'
@@ -65,6 +66,7 @@ interface UsersStats {
 
 const ROLE_META: Record<UserRole, { label: string; icon: typeof Crown; bg: string; text: string; ringColor: string }> = {
   SUPER_ADMIN: { label: 'Super Admin',   icon: Crown,    bg: 'bg-violet-100', text: 'text-violet-700', ringColor: 'ring-violet-300' },
+  OWNER:       { label: 'Owner',         icon: Crown,    bg: 'bg-amber-100',  text: 'text-amber-800',  ringColor: 'ring-amber-300'  },
   HR_ADMIN:    { label: 'HR Admin',      icon: Shield,   bg: 'bg-brand-100',  text: 'text-brand-700',  ringColor: 'ring-brand-300'  },
   HR_MANAGER:  { label: 'HR Manager',    icon: UserCheck,bg: 'bg-sky-100',    text: 'text-sky-700',    ringColor: 'ring-sky-300'    },
   PAYROLL_ADMIN:{ label:'Payroll Admin', icon: Wallet,   bg: 'bg-emerald-100',text: 'text-emerald-700',ringColor: 'ring-emerald-300'},
@@ -82,7 +84,7 @@ const STATUS_META: Record<EmploymentStatus, { label: string; tone: PillTone }> =
   TERMINATED: { label: 'Terminated',   tone: 'rose'    },
 };
 
-const ROLE_FILTERS: Array<'All' | UserRole> = ['All', 'SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'PAYROLL_ADMIN', 'MANAGER', 'RECRUITER', 'EMPLOYEE'];
+const ROLE_FILTERS: Array<'All' | UserRole> = ['All', 'SUPER_ADMIN', 'OWNER', 'HR_ADMIN', 'HR_MANAGER', 'PAYROLL_ADMIN', 'MANAGER', 'RECRUITER', 'EMPLOYEE'];
 const STATUS_FILTERS: Array<'All' | EmploymentStatus> = ['All', 'ACTIVE', 'PROBATION', 'ON_LEAVE', 'INACTIVE', 'SUSPENDED', 'TERMINATED'];
 const PER_PAGE_OPTIONS = [10, 25, 50, 100];
 
@@ -106,7 +108,7 @@ export default function UsersSettingsPage() {
 
   const tableRef = useDragScroll<HTMLDivElement>();
 
-  const canEdit   = useMemo(() => activeRole === 'SUPER_ADMIN' || activeRole === 'HR_ADMIN', [activeRole]);
+  const canEdit   = useMemo(() => activeRole === 'SUPER_ADMIN' || activeRole === 'OWNER' || activeRole === 'HR_ADMIN', [activeRole]);
   const canDelete = activeRole === 'SUPER_ADMIN';
 
   useEffect(() => { setActiveRole(getActiveRole()); }, []);
@@ -625,7 +627,7 @@ export default function UsersSettingsPage() {
 }
 
 /* ─── Edit User Modal ──────────────────────────────────────────────────────── */
-const ROLES_ORDERED: UserRole[] = ['EMPLOYEE', 'MANAGER', 'PAYROLL_ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMIN', 'SUPER_ADMIN'];
+const ROLES_ORDERED: UserRole[] = ['EMPLOYEE', 'MANAGER', 'PAYROLL_ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMIN', 'OWNER', 'SUPER_ADMIN'];
 const STATUSES_ORDERED: EmploymentStatus[] = ['ACTIVE', 'PROBATION', 'ON_LEAVE', 'INACTIVE', 'SUSPENDED', 'TERMINATED'];
 
 function StyledSelect<T extends string>({

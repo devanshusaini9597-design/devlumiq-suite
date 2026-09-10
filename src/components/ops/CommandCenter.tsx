@@ -1,0 +1,1872 @@
+'use client';
+
+import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  Building2, Users, Briefcase, UserCheck, TrendingUp, Ban, ShieldCheck,
+  Search, RefreshCw, Loader2, LogOut, Layers,
+  X, LogIn, ScrollText, RotateCcw, CreditCard, ToggleLeft, ToggleRight,
+  Database, AlertTriangle, WifiOff, Link2, KeyRound, Trash2, Sparkles,
+  LayoutDashboard, Activity, ChevronRight, Menu, PanelLeftClose,
+  CheckCircle2, CircleDot, Download, Columns3, Rows3, Filter, CheckSquare,
+} from 'lucide-react';
+import { OpsThemeProvider, OpsThemeToggle } from '@/components/ops/OpsTheme';
+import LicensesPanel from '@/components/ops/LicensesPanel';
+import OpsHelpTour from '@/components/ops/OpsHelpTour';
+import { maybeSendLicenseHeartbeat } from '@/lib/license-heartbeat';
+import {
+  downloadCsv,
+  EntConfirmModal,
+  EntEmpty,
+  EntEnvBadge,
+  EntSkeleton,
+  EntToastStack,
+  extractRequestId,
+  ImpersonationBanner,
+  useEntToasts,
+  writeImpersonationSession,
+} from '@/components/enterprise/EntKit';
+
+interface Connections {
+  ats: { ok: boolean; error: string | null; url: string | null };
+  hrms: { ok: boolean; error: string | null; url: string | null };
+}
+
+interface Stats {
+  overview: {
+    platformTenants: number;
+    platformUsers: number;
+    newTenantsLast30d: number;
+    atsJobs: number | null;
+    atsCandidates: number | null;
+    hrmsEmployees: number | null;
+    suspendedTenants: number;
+  };
+  connections?: Connections;
+}
+
+interface Tenant {
+  id: string;
+  name: string;
+  slug: string;
+  isSuspended: boolean;
+  platformUsers?: number;
+  users?: number;
+  atsUsers: number | null;
+  hrmsUsers: number | null;
+  hrmsEmployees: number | null;
+  atsJobs: number | null;
+  atsCandidates: number | null;
+  atsPlan: string;
+  hrmsPlan: string;
+  hrmsBillingMode?: string | null;
+  isDemo?: boolean;
+  linked?: { ats: boolean; hrms: boolean };
+  primaryContact: { email: string; name: string; source?: string } | null;
+  createdAt: string;
+}
+
+interface ModuleState { module: string; enabled: boolean; inPlan?: boolean }
+interface AppDetail {
+  plan: string;
+  billingMode?: string;
+  subscriptionStatus?: string;
+  subscription?: {
+    plan: string; status: string; seats: number;
+    stripeCustomerId?: string | null; stripeSubId?: string | null;
+    currentPeriodEnd?: string | null; cancelAtPeriodEnd?: boolean;
+  } | null;
+  usage?: Record<string, number>;
+  limits?: Record<string, number> | null;
+  modules?: ModuleState[];
+}
+interface TenantDetail {
+  tenant: Tenant & { atsOrgId: string | null; hrmsCompanyId: string | null };
+  ats: AppDetail | null;
+  atsError: string | null;
+  hrms: AppDetail | null;
+  hrmsError: string | null;
+}
+
+interface AuditEntry {
+  id: string;
+  action: string;
+  app: string;
+  performedByEmail: string | null;
+  targetTenantName: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+interface Operator {
+  email: string;
+  name: string;
+}
+
+type OpsTab = 'overview' | 'tenants' | 'audit' | 'licenses';
+type TableDensity = 'comfortable' | 'compact';
+type TenantFilter = 'all' | 'active' | 'suspended' | 'demo' | 'ats' | 'hrms';
+type ColumnKey = 'contact' | 'usage' | 'plans' | 'status' | 'created';
+
+const PLANS = ['FREE', 'STARTER', 'PRO', 'ENTERPRISE'];
+
+const DENSITY_KEY = 'dlq_ops_table_density';
+const COLUMNS_KEY = 'dlq_ops_table_columns';
+const FILTER_KEY = 'dlq_ops_tenant_filter';
+
+const DEFAULT_COLUMNS: Record<ColumnKey, boolean> = {
+  contact: true,
+  usage: true,
+  plans: true,
+  status: true,
+  created: true,
+};
+
+const COLUMN_LABELS: Record<ColumnKey, string> = {
+  contact: 'Primary contact',
+  usage: 'Usage',
+  plans: 'Plans',
+  status: 'Status',
+  created: 'Created',
+};
+
+const FILTER_OPTIONS: Array<{ id: TenantFilter; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'active', label: 'Active' },
+  { id: 'suspended', label: 'Suspended' },
+  { id: 'demo', label: 'Demo' },
+  { id: 'ats', label: 'ATS linked' },
+  { id: 'hrms', label: 'HRMS linked' },
+];
+
+function readDensity(): TableDensity {
+  if (typeof window === 'undefined') return 'comfortable';
+  try {
+    const v = localStorage.getItem(DENSITY_KEY);
+    return v === 'compact' ? 'compact' : 'comfortable';
+  } catch {
+    return 'comfortable';
+  }
+}
+
+function readColumns(): Record<ColumnKey, boolean> {
+  if (typeof window === 'undefined') return { ...DEFAULT_COLUMNS };
+  try {
+    const raw = localStorage.getItem(COLUMNS_KEY);
+    if (!raw) return { ...DEFAULT_COLUMNS };
+    const parsed = JSON.parse(raw) as Partial<Record<ColumnKey, boolean>>;
+    return {
+      contact: parsed.contact !== false,
+      usage: parsed.usage !== false,
+      plans: parsed.plans !== false,
+      status: parsed.status !== false,
+      created: parsed.created !== false,
+    };
+  } catch {
+    return { ...DEFAULT_COLUMNS };
+  }
+}
+
+function readFilter(): TenantFilter {
+  if (typeof window === 'undefined') return 'all';
+  try {
+    const v = localStorage.getItem(FILTER_KEY);
+    if (v === 'active' || v === 'suspended' || v === 'demo' || v === 'ats' || v === 'hrms') return v;
+    return 'all';
+  } catch {
+    return 'all';
+  }
+}
+
+const MODULE_META: Record<string, { label: string; desc: string }> = {
+  PREMIUM_AI: { label: 'AI Features', desc: 'Resume parsing, scoring, and smart search' },
+  BACKGROUND_CHECKS: { label: 'Background Checks', desc: 'Third-party screening integrations' },
+  ESIGNATURE: { label: 'E-Signature', desc: 'Offer letters and document signing' },
+  ASSESSMENTS: { label: 'Assessments', desc: 'Skills tests and candidate evaluations' },
+  REFERRALS: { label: 'Referrals', desc: 'Employee referral programme' },
+  ANALYTICS: { label: 'Analytics', desc: 'Pipeline reports and insights' },
+  JOB_BOARDS: { label: 'Job Boards', desc: 'Premium job board posting' },
+  WHATSAPP: { label: 'WhatsApp', desc: 'Candidate messaging via WhatsApp' },
+  payroll: { label: 'Payroll', desc: 'Payroll runs, payslips, and tax records' },
+  training: { label: 'Training', desc: 'Learning paths and course tracking' },
+  assets: { label: 'Assets', desc: 'Company asset inventory and assignment' },
+  onboarding: { label: 'Onboarding', desc: 'New-hire checklists and workflows' },
+  performance: { label: 'Performance', desc: 'Reviews, goals, and appraisals' },
+  compensation: { label: 'Compensation', desc: 'Salary bands and compensation planning' },
+  recruitment: { label: 'Recruitment', desc: 'Internal recruiting workflows' },
+  surveys: { label: 'Surveys', desc: 'Engagement and pulse surveys' },
+  analytics: { label: 'Analytics', desc: 'HR analytics dashboards' },
+  audit_logs: { label: 'Audit Logs', desc: 'Compliance and activity history' },
+  doc_templates: { label: 'Doc Templates', desc: 'HR document templates' },
+  sso: { label: 'SSO', desc: 'Enterprise single sign-on' },
+};
+
+const NAV_ITEMS: Array<{
+  id: OpsTab;
+  label: string;
+  icon: typeof LayoutDashboard;
+  tour?: string;
+  description: string;
+}> = [
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard, description: 'Health, KPIs, and system status' },
+  { id: 'tenants', label: 'Organizations', icon: Building2, tour: 'tenants', description: 'Directory, plans, and lifecycle' },
+  { id: 'licenses', label: 'Licenses', icon: KeyRound, tour: 'tab-licenses', description: 'Vendor keys and install heartbeats' },
+  { id: 'audit', label: 'Audit log', icon: ScrollText, tour: 'audit', description: 'Operator actions and changes' },
+];
+
+function moduleMeta(key: string) {
+  return MODULE_META[key] || {
+    label: key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+    desc: 'Add-on module for this application',
+  };
+}
+
+function fmt(v: number | null | undefined) {
+  if (v === null || v === undefined) return '—';
+  return v.toLocaleString();
+}
+
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .join('') || 'OP';
+}
+
+function CommandCenterInner() {
+  const router = useRouter();
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [tenantPage, setTenantPage] = useState(1);
+  const [tenantTotalPages, setTenantTotalPages] = useState(1);
+  const [tenantTotal, setTenantTotal] = useState(0);
+  const [operator, setOperator] = useState<Operator | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [actionId, setActionId] = useState('');
+  const [tab, setTab] = useState<OpsTab>('overview');
+  const [syncing, setSyncing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [licenseStatus, setLicenseStatus] = useState<{
+    mode?: string;
+    vendorMode?: boolean;
+    status?: string;
+    summary?: { activeLicenses?: number; installs?: number };
+    message?: string;
+    keyPrefix?: string;
+    label?: string;
+  } | null>(null);
+
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<TenantDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [busy, setBusy] = useState('');
+
+  const [audit, setAudit] = useState<AuditEntry[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    body: string;
+    confirmLabel: string;
+    tone?: 'danger' | 'default';
+    requireText?: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const { toasts, pushToast, dismissToast } = useEntToasts();
+
+  const [host, setHost] = useState('');
+  const [tableDensity, setTableDensity] = useState<TableDensity>('comfortable');
+  const [columnPrefs, setColumnPrefs] = useState<Record<ColumnKey, boolean>>({ ...DEFAULT_COLUMNS });
+  const [tenantFilter, setTenantFilter] = useState<TenantFilter>('all');
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [prefsReady, setPrefsReady] = useState(false);
+
+  useEffect(() => {
+    setHost(window.location.host);
+    setTableDensity(readDensity());
+    setColumnPrefs(readColumns());
+    setTenantFilter(readFilter());
+    setPrefsReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!prefsReady) return;
+    try { localStorage.setItem(DENSITY_KEY, tableDensity); } catch { /* ignore */ }
+  }, [tableDensity, prefsReady]);
+
+  useEffect(() => {
+    if (!prefsReady) return;
+    try { localStorage.setItem(COLUMNS_KEY, JSON.stringify(columnPrefs)); } catch { /* ignore */ }
+  }, [columnPrefs, prefsReady]);
+
+  useEffect(() => {
+    if (!prefsReady) return;
+    try { localStorage.setItem(FILTER_KEY, tenantFilter); } catch { /* ignore */ }
+  }, [tenantFilter, prefsReady]);
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [tenantPage, debouncedSearch, tenantFilter]);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedSearch(search.trim()), 280);
+    return () => window.clearTimeout(t);
+  }, [search]);
+
+  useEffect(() => {
+    setTenantPage(1);
+  }, [debouncedSearch]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const sessionRes = await fetch('/api/platform/session');
+      const session = await sessionRes.json();
+      if (!session.authenticated || session.user.role !== 'SUPER_ADMIN') {
+        router.replace('/login?redirect=/super-admin&role=operator');
+        return;
+      }
+      setOperator({ email: session.user.email, name: session.user.name });
+      const [statsRes, tenantsRes, licRes] = await Promise.all([
+        fetch('/api/platform/super-admin/stats'),
+        fetch(`/api/platform/super-admin/tenants?search=${encodeURIComponent(debouncedSearch)}&page=${tenantPage}&limit=25`),
+        fetch('/api/platform/license/status'),
+      ]);
+      if (statsRes.ok) setStats(await statsRes.json());
+      if (tenantsRes.ok) {
+        const data = await tenantsRes.json();
+        setTenants(data.tenants);
+        if (data.pagination) {
+          setTenantPage(data.pagination.page || tenantPage);
+          setTenantTotalPages(data.pagination.totalPages || 1);
+          setTenantTotal(data.pagination.total || 0);
+        }
+      }
+      if (licRes.ok) setLicenseStatus(await licRes.json());
+      void maybeSendLicenseHeartbeat({
+        operatorEmail: session.user.email,
+        force: false,
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [router, debouncedSearch, tenantPage]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const loadAudit = useCallback(async () => {
+    setAuditLoading(true);
+    try {
+      const res = await fetch('/api/platform/super-admin/audit?limit=100');
+      if (res.ok) setAudit((await res.json()).entries);
+    } finally {
+      setAuditLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { if (tab === 'audit') loadAudit(); }, [tab, loadAudit]);
+
+  // Prefetch a short audit preview for the overview
+  useEffect(() => {
+    if (tab !== 'overview' || audit.length > 0) return;
+    void (async () => {
+      try {
+        const res = await fetch('/api/platform/super-admin/audit?limit=5');
+        if (res.ok) setAudit((await res.json()).entries);
+      } catch {
+        /* ignore */
+      }
+    })();
+  }, [tab, audit.length]);
+
+  const flash = (msg: string) => {
+    setNotice(msg);
+    window.setTimeout(() => setNotice(null), 5000);
+  };
+
+  const navigateTab = (next: OpsTab) => {
+    setTab(next);
+    setSidebarOpen(false);
+  };
+
+  const runSuspend = async (tenant: Tenant, suspend: boolean) => {
+    setActionId(tenant.id);
+    try {
+      const res = await fetch('/api/platform/super-admin/tenants', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenantId: tenant.id, suspend }),
+      });
+      const reqId = extractRequestId(res);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        pushToast(data.error || 'Action failed', { tone: 'danger', requestId: reqId || data.requestId });
+        return;
+      }
+      pushToast(data.message || (suspend ? `Suspended ${tenant.name}` : `Reinstated ${tenant.name}`), {
+        tone: 'ok',
+        requestId: reqId || data.requestId,
+      });
+      await load();
+      if (openId === tenant.id) await openTenant(tenant.id);
+    } finally {
+      setActionId('');
+    }
+  };
+
+  const requestSuspend = (tenant: Tenant) => {
+    const suspend = !tenant.isSuspended;
+    setConfirmAction({
+      title: suspend ? 'Suspend organization' : 'Reinstate organization',
+      body: `${suspend ? 'Suspend' : 'Reinstate'} "${tenant.name}" across ATS and HRMS on this installation? Suspended organizations cannot sign in. Codester buyers on separate installs are not affected.`,
+      confirmLabel: suspend ? 'Suspend' : 'Reinstate',
+      tone: suspend ? 'danger' : 'default',
+      requireText: suspend ? (tenant.slug || tenant.name) : undefined,
+      onConfirm: async () => { await runSuspend(tenant, suspend); },
+    });
+  };
+
+  const runDelete = async (tenant: Tenant) => {
+    setActionId(tenant.id);
+    try {
+      const res = await fetch(`/api/platform/super-admin/tenants/${tenant.id}`, { method: 'DELETE' });
+      const reqId = extractRequestId(res);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        pushToast(data.error || 'Delete failed', { tone: 'danger', requestId: reqId || data.requestId });
+        return;
+      }
+      pushToast(data.message || `Deleted ${tenant.name}`, {
+        tone: 'ok',
+        requestId: reqId || data.requestId,
+      });
+      if (data.warnings?.length) {
+        pushToast(data.warnings.join(' · '), { tone: 'warn', title: 'Partial warnings', requestId: reqId });
+      }
+      if (openId === tenant.id) {
+        setOpenId(null);
+        setDetail(null);
+      }
+      await load();
+    } finally {
+      setActionId('');
+    }
+  };
+
+  const requestDelete = (tenant: Tenant) => {
+    setConfirmAction({
+      title: 'Delete organization',
+      body: `Permanently remove "${tenant.name}" from this installation? The organization will be archived in ATS/HRMS and removed from the Command Center. This does not affect Codester customers on their own installs.`,
+      confirmLabel: 'Delete permanently',
+      tone: 'danger',
+      requireText: tenant.slug || tenant.name,
+      onConfirm: async () => { await runDelete(tenant); },
+    });
+  };
+
+  const filteredTenants = useMemo(() => {
+    return tenants.filter((t) => {
+      switch (tenantFilter) {
+        case 'active': return !t.isSuspended;
+        case 'suspended': return t.isSuspended;
+        case 'demo': return !!t.isDemo;
+        case 'ats': return !!t.linked?.ats;
+        case 'hrms': return !!t.linked?.hrms;
+        default: return true;
+      }
+    });
+  }, [tenants, tenantFilter]);
+
+  const allPageSelected = filteredTenants.length > 0 && filteredTenants.every((t) => selectedIds.has(t.id));
+  const somePageSelected = filteredTenants.some((t) => selectedIds.has(t.id));
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAllPage = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allPageSelected) {
+        filteredTenants.forEach((t) => next.delete(t.id));
+      } else {
+        filteredTenants.forEach((t) => next.add(t.id));
+      }
+      return next;
+    });
+  };
+
+  const clearSelection = () => setSelectedIds(new Set());
+
+  const runBulkLifecycle = async (suspend: boolean) => {
+    const targets = tenants.filter((t) => selectedIds.has(t.id));
+    if (!targets.length) return;
+    setBulkBusy(true);
+    let ok = 0;
+    let failed = 0;
+    try {
+      for (const tenant of targets) {
+        try {
+          const res = await fetch('/api/platform/super-admin/tenants', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tenantId: tenant.id, suspend }),
+          });
+          if (res.ok) ok += 1;
+          else failed += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+      const verb = suspend ? 'Suspended' : 'Reinstated';
+      if (failed === 0) {
+        pushToast(`${verb} ${ok} organization${ok === 1 ? '' : 's'}`, { tone: 'ok', title: 'Bulk action complete' });
+      } else {
+        pushToast(`${verb} ${ok}, failed ${failed}`, {
+          tone: ok > 0 ? 'warn' : 'danger',
+          title: 'Bulk action finished',
+        });
+      }
+      clearSelection();
+      await load();
+      if (openId && targets.some((t) => t.id === openId)) await openTenant(openId);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const requestBulkSuspend = () => {
+    const count = selectedIds.size;
+    if (!count) return;
+    setConfirmAction({
+      title: 'Bulk suspend organizations',
+      body: `Suspend ${count} selected organization${count === 1 ? '' : 's'} across ATS and HRMS on this installation? Suspended organizations cannot sign in.`,
+      confirmLabel: 'Suspend selected',
+      tone: 'danger',
+      requireText: 'SUSPEND',
+      onConfirm: async () => { await runBulkLifecycle(true); },
+    });
+  };
+
+  const requestBulkReinstate = () => {
+    const count = selectedIds.size;
+    if (!count) return;
+    setConfirmAction({
+      title: 'Bulk reinstate organizations',
+      body: `Reinstate ${count} selected organization${count === 1 ? '' : 's'} across ATS and HRMS on this installation?`,
+      confirmLabel: 'Reinstate selected',
+      tone: 'default',
+      onConfirm: async () => { await runBulkLifecycle(false); },
+    });
+  };
+
+  const toggleColumn = (key: ColumnKey) => {
+    setColumnPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const exportAuditCsv = () => {
+    if (!audit.length) {
+      flash('No audit entries to export');
+      return;
+    }
+    downloadCsv(
+      `operator-audit-${new Date().toISOString().slice(0, 10)}.csv`,
+      [
+        ['id', 'action', 'app', 'tenant', 'performed_by', 'created_at'],
+        ...audit.map((e) => [
+          e.id,
+          e.action,
+          e.app,
+          e.targetTenantName || '',
+          e.performedByEmail || 'system',
+          e.createdAt,
+        ]),
+      ],
+    );
+    pushToast(`Exported ${audit.length} audit rows`, { tone: 'ok', title: 'Audit export' });
+  };
+
+  const syncRegistry = async () => {
+    setSyncing(true);
+    try {
+      const res = await fetch('/api/platform/super-admin/sync-registry', { method: 'POST' });
+      const data = await res.json();
+      if (res.ok) {
+        flash(`Registry synced — ${data.created} added, ${data.updated} updated${data.atsError ? ` · ATS: ${data.atsError}` : ''}${data.hrmsError ? ` · HRMS: ${data.hrmsError}` : ''}`);
+        await load();
+      } else {
+        flash(data.error || 'Sync failed');
+      }
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const openTenant = async (id: string) => {
+    setOpenId(id);
+    setDetailLoading(true);
+    try {
+      const res = await fetch(`/api/platform/super-admin/tenants/${id}`);
+      if (res.ok) setDetail(await res.json());
+      else flash('Could not load organization details');
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const impersonate = async (app: 'ATS' | 'HRMS') => {
+    if (!openId) return;
+    setBusy(`imp-${app}`);
+    try {
+      const res = await fetch(`/api/platform/super-admin/tenants/${openId}/impersonate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ app }),
+      });
+      const reqId = extractRequestId(res);
+      const data = await res.json();
+      if (res.ok && data.redirectUrl) {
+        const tenantName = detail?.tenant.name || tenants.find((t) => t.id === openId)?.name || 'Organization';
+        writeImpersonationSession({
+          tenantId: openId,
+          tenantName,
+          app,
+          asUser: data.asUser || null,
+          startedAt: new Date().toISOString(),
+          redirectUrl: data.redirectUrl,
+        });
+        window.open(data.redirectUrl, '_blank', 'noopener');
+        pushToast(`You are viewing as ${tenantName} (${app}) — use Exit banner when done`, {
+          title: 'Impersonation started',
+          tone: 'warn',
+          requestId: reqId,
+        });
+      } else {
+        pushToast(data.error || 'Impersonation failed', { tone: 'danger', requestId: reqId });
+      }
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const setPlan = async (app: 'ATS' | 'HRMS', plan: string) => {
+    if (!openId) return;
+    setBusy(`plan-${app}`);
+    try {
+      const res = await fetch(`/api/platform/super-admin/tenants/${openId}/plan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ app, plan }),
+      });
+      const data = await res.json();
+      if (res.ok) { flash(`${app} plan set to ${plan}`); await openTenant(openId); await load(); }
+      else flash(data.error || 'Plan change failed');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const toggleModule = async (app: 'ATS' | 'HRMS', module: string, enabled: boolean) => {
+    if (!openId) return;
+    setBusy(`mod-${app}-${module}`);
+    try {
+      const res = await fetch(`/api/platform/super-admin/tenants/${openId}/modules`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ app, module, enabled }),
+      });
+      const data = await res.json();
+      if (res.ok) await openTenant(openId);
+      else flash(data.error || 'Module toggle failed');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const logout = async () => {
+    await fetch('/api/platform/logout', { method: 'POST' });
+    router.replace('/login?redirect=/super-admin&role=operator');
+  };
+
+  const ov = stats?.overview;
+  const conn = stats?.connections;
+  const envLabel = process.env.NODE_ENV === 'production' ? 'Production' : 'Development';
+  const activeNav = NAV_ITEMS.find((n) => n.id === tab) || NAV_ITEMS[0];
+
+  const connectionSummary = useMemo(() => {
+    const atsOk = conn?.ats?.ok;
+    const hrmsOk = conn?.hrms?.ok;
+    if (atsOk === undefined && hrmsOk === undefined) return { label: 'Checking…', tone: 'muted' as const };
+    if (atsOk && hrmsOk) return { label: 'All systems linked', tone: 'ok' as const };
+    if (atsOk || hrmsOk) return { label: 'Partial connectivity', tone: 'warn' as const };
+    return { label: 'Apps unreachable', tone: 'danger' as const };
+  }, [conn]);
+
+  const recentAuditPreview = audit.slice(0, 5);
+
+  const renderKpiGrid = () => (
+    <div className="grid grid-cols-2 xl:grid-cols-4 gap-3" data-tour="metrics">
+      {[
+        { label: 'Organizations', source: 'Registry', value: fmt(ov?.platformTenants), icon: Building2 },
+        { label: 'Platform users', source: 'Registry', value: fmt(ov?.platformUsers), icon: Users },
+        { label: 'Open positions', source: 'Live ATS', value: fmt(ov?.atsJobs), icon: Briefcase, offline: !!(conn?.ats && !conn.ats.ok) },
+        { label: 'Workforce', source: 'Live HRMS', value: fmt(ov?.hrmsEmployees), icon: UserCheck, offline: !!(conn?.hrms && !conn.hrms.ok) },
+      ].map((s) => (
+        <div key={s.label} className="ops-card ops-kpi">
+          <div className="flex items-center justify-between mb-3">
+            <div className="ops-icon-tile">
+              <s.icon className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+            </div>
+            <span className={`ops-badge ${s.offline ? 'ops-badge-warn' : 'ops-badge-accent'}`}>
+              {s.offline ? 'Offline' : s.source}
+            </span>
+          </div>
+          <p className="ops-kpi-value">{loading && !stats ? '…' : s.value}</p>
+          <p className="text-xs mt-1.5 font-medium" style={{ color: 'var(--ops-fg-subtle)' }}>{s.label}</p>
+        </div>
+      ))}
+    </div>
+  );
+
+  const renderSecondaryStats = () => (
+    <div className="grid sm:grid-cols-3 gap-3">
+      {[
+        { icon: TrendingUp, value: fmt(ov?.newTenantsLast30d), label: 'New organizations · 30 days' },
+        { icon: Ban, value: fmt(ov?.suspendedTenants), label: 'Suspended organizations' },
+        { icon: Layers, value: fmt(ov?.atsCandidates), label: 'Candidates · Live ATS' },
+      ].map((s) => (
+        <div key={s.label} className="ops-card ops-stat-row">
+          <div className="ops-icon-tile ops-icon-tile-muted">
+            <s.icon className="w-4 h-4" style={{ color: 'var(--ops-fg-subtle)' }} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xl font-semibold tabular-nums tracking-tight" style={{ color: 'var(--ops-fg)' }}>
+              {loading && !stats ? '…' : s.value}
+            </p>
+            <p className="text-[11px] mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>{s.label}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
+  const renderTenantsPanel = () => (
+    <div className="ops-card overflow-hidden" data-tour="tenants">
+      <div className="ops-panel-head">
+        <div className="min-w-0">
+          <h3 className="ops-panel-title">Organization directory</h3>
+          <p className="ops-panel-sub">
+            SaaS customers on this installation only. Suspend and delete never touch Codester buyers on separate servers.
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--ops-fg-subtle)' }} />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search organizations…"
+              className="ops-input w-44 sm:w-56"
+              aria-label="Search organizations"
+            />
+          </div>
+          <div className="flex items-center rounded-md border overflow-hidden" style={{ borderColor: 'var(--ops-border)' }}>
+            <button
+              type="button"
+              className="ops-btn border-0 rounded-none"
+              style={tableDensity === 'comfortable' ? { background: 'var(--ops-accent-soft)' } : undefined}
+              onClick={() => setTableDensity('comfortable')}
+              aria-pressed={tableDensity === 'comfortable'}
+              title="Comfortable density"
+            >
+              <Rows3 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Comfortable</span>
+            </button>
+            <button
+              type="button"
+              className="ops-btn border-0 rounded-none"
+              style={tableDensity === 'compact' ? { background: 'var(--ops-accent-soft)' } : undefined}
+              onClick={() => setTableDensity('compact')}
+              aria-pressed={tableDensity === 'compact'}
+              title="Compact density"
+            >
+              <Rows3 className="w-3 h-3" />
+              <span className="hidden sm:inline">Compact</span>
+            </button>
+          </div>
+          <div className="relative">
+            <button
+              type="button"
+              className="ops-btn"
+              onClick={() => setColumnsOpen((v) => !v)}
+              aria-expanded={columnsOpen}
+              aria-haspopup="true"
+            >
+              <Columns3 className="w-3.5 h-3.5" />
+              Columns
+            </button>
+            {columnsOpen && (
+              <>
+                <button type="button" className="fixed inset-0 z-10 cursor-default" aria-label="Close columns menu" onClick={() => setColumnsOpen(false)} />
+                <div
+                  className="absolute right-0 top-full mt-1 z-20 min-w-[11rem] rounded-lg border p-2 shadow-lg"
+                  style={{ background: 'var(--ops-bg-elevated)', borderColor: 'var(--ops-border)' }}
+                  role="menu"
+                >
+                  {(Object.keys(COLUMN_LABELS) as ColumnKey[]).map((key) => (
+                    <label
+                      key={key}
+                      className="flex items-center gap-2 px-2 py-1.5 text-xs rounded cursor-pointer"
+                      style={{ color: 'var(--ops-fg)' }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={columnPrefs[key]}
+                        onChange={() => toggleColumn(key)}
+                      />
+                      {COLUMN_LABELS[key]}
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="px-4 sm:px-5 pb-3 flex items-center gap-1.5 flex-wrap" role="toolbar" aria-label="Tenant filters">
+        <Filter className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--ops-fg-subtle)' }} />
+        {FILTER_OPTIONS.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            className={`ops-badge ${tenantFilter === f.id ? 'ops-badge-accent' : ''}`}
+            style={{ cursor: 'pointer', border: tenantFilter === f.id ? undefined : '1px solid var(--ops-border)' }}
+            onClick={() => setTenantFilter(f.id)}
+            aria-pressed={tenantFilter === f.id}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {selectedIds.size > 0 && (
+        <div
+          className="mx-4 sm:mx-5 mb-3 flex items-center gap-2 flex-wrap rounded-lg border px-3 py-2"
+          style={{ borderColor: 'var(--ops-border)', background: 'var(--ops-accent-soft)' }}
+        >
+          <CheckSquare className="w-4 h-4 shrink-0" style={{ color: 'var(--ops-accent-strong)' }} />
+          <span className="text-xs font-medium" style={{ color: 'var(--ops-fg)' }}>
+            {selectedIds.size} selected
+          </span>
+          <div className="flex items-center gap-1.5 ml-auto flex-wrap">
+            <button type="button" className="ops-btn ops-btn-danger" disabled={bulkBusy} onClick={requestBulkSuspend}>
+              {bulkBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Ban className="w-3.5 h-3.5" />}
+              Bulk Suspend
+            </button>
+            <button type="button" className="ops-btn" disabled={bulkBusy} onClick={requestBulkReinstate}>
+              {bulkBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+              Bulk Reinstate
+            </button>
+            <button type="button" className="ops-btn" disabled={bulkBusy} onClick={clearSelection}>
+              Clear selection
+            </button>
+          </div>
+        </div>
+      )}
+
+      {loading && tenants.length === 0 ? (
+        <EntSkeleton rows={8} className="p-6" />
+      ) : tenants.length === 0 ? (
+        <div className="px-6 py-16 text-center max-w-lg mx-auto">
+          <div className="ops-empty-icon mx-auto mb-4">
+            <Building2 className="w-6 h-6" style={{ color: 'var(--ops-accent-strong)' }} />
+          </div>
+          <h4 className="text-sm font-semibold mb-2" style={{ color: 'var(--ops-fg)' }}>No organizations registered yet</h4>
+          <p className="text-xs mb-6 leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>
+            Live ATS/HRMS activity may still appear from connected applications. Organizations appear after self-serve registration, or after you synchronize the registry.
+          </p>
+          <div className="flex items-center justify-center gap-2 flex-wrap">
+            <button type="button" onClick={syncRegistry} disabled={syncing} className="ops-btn ops-btn-primary">
+              {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Database className="w-3.5 h-3.5" />}
+              Sync registry
+            </button>
+            <a href="/register" className="ops-btn">
+              <Link2 className="w-3.5 h-3.5" /> Open /register
+            </a>
+          </div>
+        </div>
+      ) : filteredTenants.length === 0 ? (
+        <div className="px-6 py-12 text-center">
+          <p className="text-sm" style={{ color: 'var(--ops-fg-subtle)' }}>
+            No organizations match this filter on the current page.
+          </p>
+          <button type="button" className="ops-btn mt-3" onClick={() => setTenantFilter('all')}>
+            Show all
+          </button>
+        </div>
+      ) : (
+        <div className={`overflow-x-auto ${tableDensity === 'compact' ? 'ops-table-density-compact' : ''}`}>
+          <table className="ops-table w-full text-sm">
+            <thead>
+              <tr>
+                <th className="w-10" onClick={(e) => e.stopPropagation()}>
+                  <input
+                    type="checkbox"
+                    checked={allPageSelected}
+                    ref={(el) => {
+                      if (el) el.indeterminate = somePageSelected && !allPageSelected;
+                    }}
+                    onChange={toggleSelectAllPage}
+                    aria-label="Select all on page"
+                  />
+                </th>
+                <th>Organization</th>
+                {columnPrefs.contact && <th>Primary contact</th>}
+                {columnPrefs.usage && <th>Usage</th>}
+                {columnPrefs.plans && <th>Plans</th>}
+                {columnPrefs.status && <th>Status</th>}
+                {columnPrefs.created && <th>Created</th>}
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredTenants.map((t) => {
+                const atsUsers = t.atsUsers ?? 0;
+                const hrmsUsers = t.hrmsUsers ?? 0;
+                const employees = t.hrmsEmployees;
+                const jobs = t.atsJobs;
+                const candidates = t.atsCandidates;
+                const selected = selectedIds.has(t.id);
+                return (
+                  <tr
+                    key={t.id}
+                    className={`ops-table-row ${openId === t.id ? 'is-selected' : ''}`}
+                    onClick={() => openTenant(t.id)}
+                  >
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        onChange={() => toggleSelect(t.id)}
+                        aria-label={`Select ${t.name}`}
+                      />
+                    </td>
+                    <td>
+                      <div className="flex items-start gap-3">
+                        <div className="ops-avatar shrink-0">{initials(t.name)}</div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="font-semibold" style={{ color: 'var(--ops-fg)' }}>{t.name}</p>
+                            {t.isDemo && <span className="ops-badge ops-badge-warn">Demo</span>}
+                          </div>
+                          <p className="text-xs mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>{t.slug}</p>
+                          <div className="flex items-center gap-1 mt-1.5 flex-wrap">
+                            <span className={`ops-badge ${t.linked?.ats ? 'ops-badge-accent' : ''}`}>
+                              {t.linked?.ats ? 'ATS linked' : 'No ATS'}
+                            </span>
+                            <span className={`ops-badge ${t.linked?.hrms ? 'ops-badge-accent' : ''}`}>
+                              {t.linked?.hrms ? 'HRMS linked' : 'No HRMS'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    {columnPrefs.contact && (
+                      <td>
+                        {t.primaryContact ? (
+                          <div>
+                            <p className="text-sm font-medium" style={{ color: 'var(--ops-fg)' }}>
+                              {t.primaryContact.name || 'Admin'}
+                            </p>
+                            <p className="text-xs break-all" style={{ color: 'var(--ops-fg-muted)' }}>
+                              {t.primaryContact.email}
+                            </p>
+                            {t.primaryContact.source && t.primaryContact.source !== 'platform' && (
+                              <p className="text-[10px] mt-0.5 uppercase tracking-wide" style={{ color: 'var(--ops-fg-subtle)' }}>
+                                via {t.primaryContact.source}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-xs" style={{ color: 'var(--ops-fg-subtle)' }}>No admin on file</span>
+                        )}
+                      </td>
+                    )}
+                    {columnPrefs.usage && (
+                      <td className="text-xs" style={{ color: 'var(--ops-fg-muted)' }}>
+                        <div className="space-y-0.5">
+                          <p>
+                            <span className="font-semibold tabular-nums" style={{ color: 'var(--ops-fg)' }}>{atsUsers}</span> ATS users
+                            {jobs != null && <> · <span className="font-semibold tabular-nums" style={{ color: 'var(--ops-fg)' }}>{jobs}</span> jobs</>}
+                          </p>
+                          <p>
+                            <span className="font-semibold tabular-nums" style={{ color: 'var(--ops-fg)' }}>{hrmsUsers}</span> HRMS users
+                            {employees != null && <> · <span className="font-semibold tabular-nums" style={{ color: 'var(--ops-fg)' }}>{employees}</span> employees</>}
+                          </p>
+                          {candidates != null && (
+                            <p><span className="font-semibold tabular-nums" style={{ color: 'var(--ops-fg)' }}>{candidates}</span> candidates</p>
+                          )}
+                        </div>
+                      </td>
+                    )}
+                    {columnPrefs.plans && (
+                      <td>
+                        <div className="flex flex-col items-start gap-1">
+                          <span className="ops-badge">ATS {t.atsPlan}</span>
+                          <span className="ops-badge">HRMS {t.hrmsPlan}</span>
+                          {t.hrmsBillingMode && <span className="ops-badge">{t.hrmsBillingMode}</span>}
+                        </div>
+                      </td>
+                    )}
+                    {columnPrefs.status && (
+                      <td>
+                        {t.isSuspended
+                          ? <span className="ops-badge ops-badge-danger">Suspended</span>
+                          : <span className="ops-badge ops-badge-ok">Active</span>}
+                      </td>
+                    )}
+                    {columnPrefs.created && (
+                      <td className="text-xs whitespace-nowrap" style={{ color: 'var(--ops-fg-subtle)' }}>
+                        {new Date(t.createdAt).toLocaleDateString()}
+                      </td>
+                    )}
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center gap-1.5">
+                        <button type="button" onClick={() => openTenant(t.id)} className="ops-btn" title="Manage">
+                          Manage
+                        </button>
+                        <button type="button" onClick={() => requestSuspend(t)} disabled={actionId === t.id} className="ops-btn">
+                          {actionId === t.id ? <Loader2 className="w-3 h-3 animate-spin" /> : t.isSuspended ? 'Reinstate' : 'Suspend'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => requestDelete(t)}
+                          disabled={actionId === t.id}
+                          className="ops-btn ops-btn-danger"
+                          title="Delete organization"
+                          aria-label={`Delete ${t.name}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {tenants.length > 0 && (
+        <div className="ops-panel-head" style={{ borderTop: '1px solid var(--ops-border)' }}>
+          <p className="text-xs" style={{ color: 'var(--ops-fg-subtle)' }}>
+            {tenantTotal.toLocaleString()} organizations · page {tenantPage} of {tenantTotalPages}
+            {tenantFilter !== 'all' && ` · ${filteredTenants.length} shown`}
+          </p>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              className="ops-btn"
+              disabled={tenantPage <= 1 || loading}
+              onClick={() => setTenantPage((p) => Math.max(1, p - 1))}
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              className="ops-btn"
+              disabled={tenantPage >= tenantTotalPages || loading}
+              onClick={() => setTenantPage((p) => Math.min(tenantTotalPages, p + 1))}
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const renderAuditPanel = () => (
+    <div className="ops-card overflow-hidden" data-tour="audit">
+      <div className="ops-panel-head">
+        <div>
+          <h3 className="ops-panel-title">Operator audit trail</h3>
+          <p className="ops-panel-sub">
+            Plan changes, suspensions, impersonation, and registry sync · retained for compliance review on this install
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={exportAuditCsv}
+            className="ops-btn"
+            disabled={!audit.length}
+            aria-label="Export audit CSV"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Export CSV</span>
+          </button>
+          <button type="button" onClick={loadAudit} className="ops-icon-btn" aria-label="Refresh audit log">
+            <RefreshCw className={`w-3.5 h-3.5 ${auditLoading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
+      </div>
+      {auditLoading && audit.length === 0 ? (
+        <EntSkeleton rows={6} />
+      ) : audit.length === 0 ? (
+        <EntEmpty
+          icon={<ScrollText className="w-5 h-5" />}
+          title="No audit entries yet"
+          body="Operator actions such as plan changes, suspensions, impersonation, and registry sync will appear here automatically."
+          action={
+            <button type="button" className="ops-btn" onClick={loadAudit}>
+              Refresh audit log
+            </button>
+          }
+        />
+      ) : (
+        <div className="divide-y" style={{ borderColor: 'var(--ops-border)' }}>
+          {audit.map((e) => (
+            <div key={e.id} className="ops-audit-row">
+              <span className="ops-badge ops-badge-accent font-mono">{e.app}</span>
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-sm" style={{ color: 'var(--ops-fg)' }}>{e.action}</p>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--ops-fg-muted)' }}>{e.targetTenantName ?? '—'}</p>
+              </div>
+              <span className="text-xs text-right whitespace-nowrap" style={{ color: 'var(--ops-fg-subtle)' }}>
+                {e.performedByEmail ?? 'system'}
+                <br />
+                {new Date(e.createdAt).toLocaleString()}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  const renderOverview = () => (
+    <div className="space-y-5">
+      <div className="ops-hero">
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
+          <div className="min-w-0">
+            <p className="ops-kicker">Operations control plane</p>
+            <h2 className="ops-hero-title">
+              {operator ? `Welcome back, ${operator.name.split(' ')[0]}` : 'Platform Command Center'}
+            </h2>
+            <p className="ops-hero-sub">
+              Monitor installation health, manage SaaS organizations, assign plans and modules, and review operator activity — all from one enterprise console.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <span className={`ops-status-pill ops-status-${connectionSummary.tone}`}>
+              <CircleDot className="w-3.5 h-3.5" />
+              {connectionSummary.label}
+            </span>
+            <button type="button" onClick={syncRegistry} disabled={syncing} className="ops-btn ops-btn-primary" data-tour="sync">
+              {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Database className="w-3.5 h-3.5" />}
+              Sync registry
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {renderKpiGrid()}
+      {renderSecondaryStats()}
+
+      <div className="grid lg:grid-cols-3 gap-4">
+        <div className="ops-card p-5 lg:col-span-2">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 className="ops-panel-title">Application connectivity</h3>
+              <p className="ops-panel-sub">Live reachability of ATS and HRMS service endpoints</p>
+            </div>
+            <Activity className="w-4 h-4" style={{ color: 'var(--ops-accent)' }} />
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {([
+              { key: 'ats' as const, label: 'ATS', detail: 'Hiring & talent stack' },
+              { key: 'hrms' as const, label: 'HRMS', detail: 'People operations stack' },
+            ]).map((app) => {
+              const c = conn?.[app.key];
+              const ok = c?.ok;
+              return (
+                <div key={app.key} className="ops-conn-card">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>{app.label}</p>
+                      <p className="text-[11px] mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>{app.detail}</p>
+                    </div>
+                    {ok === undefined ? (
+                      <span className="ops-badge">…</span>
+                    ) : ok ? (
+                      <span className="ops-badge ops-badge-ok">Connected</span>
+                    ) : (
+                      <span className="ops-badge ops-badge-warn">Offline</span>
+                    )}
+                  </div>
+                  <p className="text-xs mt-3 break-all" style={{ color: 'var(--ops-fg-muted)' }}>
+                    {c?.url || 'URL not configured'}
+                  </p>
+                  {c && !c.ok && c.error && (
+                    <p className="text-xs mt-2 flex items-start gap-1.5" style={{ color: 'var(--ops-warn)' }}>
+                      <WifiOff className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                      <span>{c.error}</span>
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="ops-card p-5">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 className="ops-panel-title">License posture</h3>
+              <p className="ops-panel-sub">Vendor or client license state</p>
+            </div>
+            <KeyRound className="w-4 h-4" style={{ color: 'var(--ops-accent)' }} />
+          </div>
+          {licenseStatus?.vendorMode ? (
+            <div className="space-y-3">
+              <span className="ops-badge ops-badge-accent">Vendor hub</span>
+              <p className="text-2xl font-semibold tabular-nums tracking-tight" style={{ color: 'var(--ops-fg)' }}>
+                {licenseStatus.summary?.activeLicenses ?? 0}
+              </p>
+              <p className="text-xs" style={{ color: 'var(--ops-fg-muted)' }}>
+                Active licenses · {licenseStatus.summary?.installs ?? 0} client installs reporting
+              </p>
+              <button type="button" className="ops-btn w-full justify-center mt-2" onClick={() => navigateTab('licenses')}>
+                Manage licenses <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : licenseStatus?.status && licenseStatus.status !== 'NONE' ? (
+            <div className="space-y-3">
+              <span className={`ops-badge ${
+                licenseStatus.status === 'ACTIVE' ? 'ops-badge-ok'
+                  : licenseStatus.status === 'REVOKED' || licenseStatus.status === 'INVALID' ? 'ops-badge-danger'
+                    : 'ops-badge-warn'
+              }`}>
+                {licenseStatus.status}
+              </span>
+              <p className="text-sm font-medium" style={{ color: 'var(--ops-fg)' }}>
+                {licenseStatus.label || 'Client license'}
+              </p>
+              {licenseStatus.keyPrefix && (
+                <p className="text-xs font-mono" style={{ color: 'var(--ops-fg-subtle)' }}>{licenseStatus.keyPrefix}…</p>
+              )}
+              {licenseStatus.message && (
+                <p className="text-xs" style={{ color: 'var(--ops-fg-muted)' }}>{licenseStatus.message}</p>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <span className="ops-badge">Unlicensed / SaaS mode</span>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>
+                Multi-tenant control plane for this installation. Enable vendor mode to issue keys, or set a client license key on licensed installs.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="grid lg:grid-cols-2 gap-4">
+        <div className="ops-card p-5">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="ops-panel-title">Quick actions</h3>
+              <p className="ops-panel-sub">Common operator workflows</p>
+            </div>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-2">
+            {[
+              { label: 'Browse organizations', desc: 'Search, suspend, manage plans', tab: 'tenants' as const, icon: Building2 },
+              { label: 'Issue licenses', desc: 'Vendor keys and install tracking', tab: 'licenses' as const, icon: KeyRound },
+              { label: 'Review audit log', desc: 'Operator change history', tab: 'audit' as const, icon: ScrollText },
+              { label: 'Sync registry', desc: 'Import ATS/HRMS orgs', action: 'sync' as const, icon: Database },
+            ].map((a) => (
+              <button
+                key={a.label}
+                type="button"
+                className="ops-quick-action"
+                onClick={() => {
+                  if ('action' in a && a.action === 'sync') void syncRegistry();
+                  else if ('tab' in a) navigateTab(a.tab);
+                }}
+              >
+                <div className="ops-icon-tile">
+                  <a.icon className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+                </div>
+                <div className="min-w-0 text-left">
+                  <p className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>{a.label}</p>
+                  <p className="text-[11px]" style={{ color: 'var(--ops-fg-subtle)' }}>{a.desc}</p>
+                </div>
+                <ChevronRight className="w-4 h-4 shrink-0 ml-auto" style={{ color: 'var(--ops-fg-subtle)' }} />
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="ops-card p-5">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="ops-panel-title">Recent operator activity</h3>
+              <p className="ops-panel-sub">Latest audit events on this install</p>
+            </div>
+            <button type="button" className="ops-btn" onClick={() => { navigateTab('audit'); void loadAudit(); }}>
+              View all
+            </button>
+          </div>
+          {recentAuditPreview.length === 0 ? (
+            <div className="py-8 text-center">
+              <CheckCircle2 className="w-8 h-8 mx-auto mb-2" style={{ color: 'var(--ops-fg-subtle)' }} />
+              <p className="text-sm" style={{ color: 'var(--ops-fg-subtle)' }}>No recent entries yet</p>
+              <button
+                type="button"
+                className="ops-btn mt-3"
+                onClick={() => { navigateTab('audit'); void loadAudit(); }}
+              >
+                Load audit trail
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {recentAuditPreview.map((e) => (
+                <div key={e.id} className="ops-mini-audit">
+                  <span className="ops-badge font-mono">{e.app}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium truncate" style={{ color: 'var(--ops-fg)' }}>{e.action}</p>
+                    <p className="text-[11px] truncate" style={{ color: 'var(--ops-fg-subtle)' }}>
+                      {e.targetTenantName ?? '—'} · {new Date(e.createdAt).toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="ops-card overflow-hidden">
+        <div className="ops-panel-head">
+          <div>
+            <h3 className="ops-panel-title">Organizations snapshot</h3>
+            <p className="ops-panel-sub">Most recent tenants in the platform registry</p>
+          </div>
+          <button type="button" className="ops-btn" onClick={() => navigateTab('tenants')}>
+            Full directory <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+        {tenants.length === 0 ? (
+          <p className="text-center py-10 text-sm" style={{ color: 'var(--ops-fg-subtle)' }}>
+            No organizations yet. Use Sync registry or open /register.
+          </p>
+        ) : (
+          <div className="divide-y" style={{ borderColor: 'var(--ops-border)' }}>
+            {tenants.slice(0, 6).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className="ops-snapshot-row"
+                onClick={() => { navigateTab('tenants'); void openTenant(t.id); }}
+              >
+                <div className="ops-avatar">{initials(t.name)}</div>
+                <div className="min-w-0 flex-1 text-left">
+                  <p className="text-sm font-semibold truncate" style={{ color: 'var(--ops-fg)' }}>{t.name}</p>
+                  <p className="text-xs truncate" style={{ color: 'var(--ops-fg-subtle)' }}>
+                    {t.primaryContact?.email || t.slug} · ATS {t.atsPlan} · HRMS {t.hrmsPlan}
+                  </p>
+                </div>
+                {t.isSuspended
+                  ? <span className="ops-badge ops-badge-danger">Suspended</span>
+                  : <span className="ops-badge ops-badge-ok">Active</span>}
+                <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--ops-fg-subtle)' }} />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className={`ops-layout ${sidebarCollapsed ? 'is-collapsed' : ''}`}>
+      <ImpersonationBanner variant="ops" />
+      <EntToastStack toasts={toasts} onDismiss={dismissToast} variant="ops" />
+      {sidebarOpen && (
+        <button
+          type="button"
+          className="ops-sidebar-backdrop lg:hidden"
+          aria-label="Close navigation"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      <aside className={`ops-sidebar ${sidebarOpen ? 'is-open' : ''}`} aria-label="Command Center navigation">
+        <div className="ops-sidebar-brand">
+          <div className="ops-brand-mark shrink-0">
+            <ShieldCheck className="w-4 h-4" style={{ color: 'var(--ops-accent)' }} />
+          </div>
+          {!sidebarCollapsed && (
+            <div className="min-w-0">
+              <p className="text-sm font-semibold tracking-tight truncate" style={{ color: 'var(--ops-fg)' }}>
+                Command Center
+              </p>
+              <p className="text-[11px] truncate" style={{ color: 'var(--ops-fg-subtle)' }}>
+                Platform operator
+              </p>
+              <div className="mt-1">
+                <EntEnvBadge host={host} variant="ops" />
+              </div>
+            </div>
+          )}
+          <button
+            type="button"
+            className="ops-icon-btn hidden lg:inline-flex ml-auto"
+            onClick={() => setSidebarCollapsed((v) => !v)}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            <PanelLeftClose className={`w-3.5 h-3.5 transition-transform ${sidebarCollapsed ? 'rotate-180' : ''}`} />
+          </button>
+        </div>
+
+        <nav className="ops-sidebar-nav" role="tablist" aria-orientation="vertical">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                data-tour={item.tour}
+                title={sidebarCollapsed ? item.label : undefined}
+                className={`ops-nav-item ${active ? 'is-active' : ''}`}
+                onClick={() => navigateTab(item.id)}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                {!sidebarCollapsed && (
+                  <span className="min-w-0 text-left">
+                    <span className="block text-sm font-semibold leading-tight">{item.label}</span>
+                    <span className="block text-[10px] font-medium opacity-70 truncate">{item.description}</span>
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="ops-sidebar-footer">
+          {!sidebarCollapsed && (
+            <div className="ops-operator-card">
+              <div className="ops-avatar">{operator ? initials(operator.name) : 'OP'}</div>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold truncate" style={{ color: 'var(--ops-fg)' }}>
+                  {operator?.name || 'Operator'}
+                </p>
+                <p className="text-[10px] truncate" style={{ color: 'var(--ops-fg-subtle)' }}>
+                  {operator?.email || '—'}
+                </p>
+              </div>
+            </div>
+          )}
+          <div className={`flex items-center gap-1.5 ${sidebarCollapsed ? 'flex-col' : ''}`}>
+            <OpsThemeToggle />
+            <button type="button" onClick={load} className="ops-icon-btn" aria-label="Refresh data">
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+            <button type="button" onClick={logout} className="ops-icon-btn" aria-label="Sign out">
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <div className="ops-main">
+        <header className="ops-topbar">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              className="ops-icon-btn lg:hidden"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-sm sm:text-base font-semibold tracking-tight" style={{ color: 'var(--ops-fg)' }}>
+                  {activeNav.label}
+                </h1>
+                <span className="ops-badge ops-badge-ok">{envLabel}</span>
+                {host && <span className="ops-badge hidden sm:inline-flex">{host}</span>}
+              </div>
+              <p className="text-xs truncate mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>
+                {activeNav.description}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {licenseStatus?.vendorMode && (
+              <span className="ops-badge ops-badge-accent hidden md:inline-flex">
+                Vendor · {licenseStatus.summary?.activeLicenses ?? 0} licenses
+              </span>
+            )}
+            <button type="button" onClick={syncRegistry} disabled={syncing} className="ops-btn" data-tour="sync">
+              {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Database className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">Sync</span>
+            </button>
+            <button type="button" onClick={load} className="ops-icon-btn" aria-label="Refresh">
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+            <button type="button" onClick={logout} className="ops-btn hidden sm:inline-flex">
+              <LogOut className="w-3.5 h-3.5" /> Sign out
+            </button>
+          </div>
+        </header>
+
+        {notice && (
+          <div className="ops-content-pad pt-4 pb-0">
+            <div className="ops-toast" role="status">
+              <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'var(--ops-ok)' }} />
+              <p className="text-sm min-w-0" style={{ color: 'var(--ops-fg)' }}>{notice}</p>
+              <button type="button" className="ops-icon-btn ml-auto" onClick={() => setNotice(null)} aria-label="Dismiss">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {(conn?.ats && !conn.ats.ok) || (conn?.hrms && !conn.hrms.ok) ? (
+          <div className="ops-content-pad pt-4 pb-0 space-y-2">
+            {conn?.ats && !conn.ats.ok && (
+              <div className="ops-alert ops-alert-warn">
+                <WifiOff className="w-4 h-4 mt-0.5 shrink-0" />
+                <span><strong>ATS connection unavailable</strong> — {conn.ats.error}</span>
+              </div>
+            )}
+            {conn?.hrms && !conn.hrms.ok && (
+              <div className="ops-alert ops-alert-warn">
+                <WifiOff className="w-4 h-4 mt-0.5 shrink-0" />
+                <span><strong>HRMS connection unavailable</strong> — {conn.hrms.error}</span>
+              </div>
+            )}
+          </div>
+        ) : null}
+
+        <main className="ops-content">
+          {tab === 'overview' && renderOverview()}
+          {tab === 'tenants' && (
+            <div className="space-y-4">
+              <div className="flex items-end justify-between gap-3 flex-wrap">
+                <div>
+                  <p className="ops-kicker">Tenant lifecycle</p>
+                  <h2 className="text-xl font-semibold tracking-tight" style={{ color: 'var(--ops-fg)' }}>
+                    Organization management
+                  </h2>
+                </div>
+                <button type="button" onClick={syncRegistry} disabled={syncing} className="ops-btn ops-btn-primary" data-tour="sync">
+                  {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Database className="w-3.5 h-3.5" />}
+                  Sync registry
+                </button>
+              </div>
+              {renderTenantsPanel()}
+            </div>
+          )}
+          {tab === 'licenses' && (
+            <div className="space-y-4">
+              <div>
+                <p className="ops-kicker">Vendor licensing</p>
+                <h2 className="text-xl font-semibold tracking-tight" style={{ color: 'var(--ops-fg)' }}>
+                  License authority
+                </h2>
+                <p className="text-sm mt-1" style={{ color: 'var(--ops-fg-muted)' }}>
+                  Issue keys, track client installs, and revoke access without touching end-customer data.
+                </p>
+              </div>
+              <LicensesPanel onFlash={flash} />
+            </div>
+          )}
+          {tab === 'audit' && (
+            <div className="space-y-4">
+              <div>
+                <p className="ops-kicker">Compliance</p>
+                <h2 className="text-xl font-semibold tracking-tight" style={{ color: 'var(--ops-fg)' }}>
+                  Audit log
+                </h2>
+              </div>
+              {renderAuditPanel()}
+            </div>
+          )}
+
+          <p className="mt-8 text-[11px] text-center pb-2" style={{ color: 'var(--ops-fg-subtle)' }}>
+            Installation scope: {host || 'this domain'}
+            {licenseStatus?.vendorMode
+              ? ' · Vendor license authority'
+              : licenseStatus?.status && licenseStatus.status !== 'NONE'
+                ? ` · Client license ${licenseStatus.status}`
+                : ' · Multi-tenant SaaS control plane'}
+          </p>
+        </main>
+      </div>
+
+      <OpsHelpTour onNavigateTab={navigateTab} />
+
+      {openId && (
+        <div className="fixed inset-0 z-[60] flex justify-end">
+          <div
+            className="absolute inset-0"
+            style={{ background: 'var(--ops-overlay)' }}
+            onClick={() => { setOpenId(null); setDetail(null); }}
+          />
+          <div className="ops-drawer relative w-full max-w-2xl h-full overflow-y-auto border-l" style={{ borderColor: 'var(--ops-border)' }}>
+            <div className="ops-drawer-top">
+              <div className="min-w-0 flex items-center gap-3">
+                <div className="ops-avatar">{detail ? initials(detail.tenant.name) : '…'}</div>
+                <div className="min-w-0">
+                  <h3 className="font-semibold truncate" style={{ color: 'var(--ops-fg)' }}>
+                    {detail?.tenant.name ?? 'Organization'}
+                  </h3>
+                  <p className="text-xs truncate" style={{ color: 'var(--ops-fg-subtle)' }}>
+                    {detail?.tenant.slug ?? 'Loading details…'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {detail && (
+                  <>
+                    <button type="button" onClick={() => requestSuspend(detail.tenant)} className="ops-btn">
+                      {detail.tenant.isSuspended
+                        ? <><RotateCcw className="w-3.5 h-3.5" /> Reinstate</>
+                        : <><Ban className="w-3.5 h-3.5" /> Suspend</>}
+                    </button>
+                    <button type="button" onClick={() => requestDelete(detail.tenant)} className="ops-btn ops-btn-danger">
+                      <Trash2 className="w-3.5 h-3.5" /> Delete
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => { setOpenId(null); setDetail(null); }}
+                  className="ops-icon-btn"
+                  aria-label="Close"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {detailLoading || !detail ? (
+              <div className="p-6">
+                <EntSkeleton rows={10} />
+              </div>
+            ) : (
+              <div className="p-6 space-y-6">
+                {detail.tenant.isSuspended && (
+                  <div className="ops-alert ops-alert-danger">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span className="flex-1">Suspended across ATS + HRMS.</span>
+                    <button type="button" onClick={() => requestSuspend(detail.tenant)} className="ops-btn">
+                      <RotateCcw className="w-3 h-3" /> Reinstate
+                    </button>
+                  </div>
+                )}
+
+                <div className="ops-card p-4">
+                  <div className="grid sm:grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <p className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: 'var(--ops-fg-subtle)' }}>Primary contact</p>
+                      <p className="font-medium mt-1" style={{ color: 'var(--ops-fg)' }}>
+                        {detail.tenant.primaryContact?.name || '—'}
+                      </p>
+                      <p className="text-xs break-all" style={{ color: 'var(--ops-fg-muted)' }}>
+                        {detail.tenant.primaryContact?.email || 'No email on file'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: 'var(--ops-fg-subtle)' }}>Status</p>
+                      <div className="mt-1 flex items-center gap-2 flex-wrap">
+                        {detail.tenant.isSuspended
+                          ? <span className="ops-badge ops-badge-danger">Suspended</span>
+                          : <span className="ops-badge ops-badge-ok">Active</span>}
+                        {detail.tenant.isDemo && <span className="ops-badge ops-badge-warn">Demo</span>}
+                      </div>
+                      <p className="text-xs mt-1" style={{ color: 'var(--ops-fg-subtle)' }}>
+                        Created {new Date(detail.tenant.createdAt).toLocaleString()}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {(['ATS', 'HRMS'] as const).map((app) => {
+                  const d = app === 'ATS' ? detail.ats : detail.hrms;
+                  const err = app === 'ATS' ? detail.atsError : detail.hrmsError;
+                  const linked = app === 'ATS' ? detail.tenant.atsOrgId : detail.tenant.hrmsCompanyId;
+                  return (
+                    <section key={app} className="ops-drawer-section">
+                      <div className="ops-drawer-section-head">
+                        <div className="flex items-center gap-2">
+                          <div className="ops-icon-tile">
+                            {app === 'ATS'
+                              ? <Briefcase className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+                              : <Users className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />}
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-sm" style={{ color: 'var(--ops-fg)' }}>{app}</h4>
+                            <p className="text-[11px]" style={{ color: 'var(--ops-fg-subtle)' }}>
+                              {app === 'ATS' ? 'Hiring & talent' : 'People operations'}
+                            </p>
+                          </div>
+                        </div>
+                        {linked ? (
+                          <button
+                            type="button"
+                            onClick={() => impersonate(app)}
+                            disabled={busy === `imp-${app}` || detail.tenant.isSuspended}
+                            className="ops-btn ops-btn-primary"
+                          >
+                            {busy === `imp-${app}` ? <Loader2 className="w-3 h-3 animate-spin" /> : <LogIn className="w-3 h-3" />}
+                            Impersonate
+                          </button>
+                        ) : (
+                          <span className="text-xs" style={{ color: 'var(--ops-fg-subtle)' }}>Not linked</span>
+                        )}
+                      </div>
+
+                      {!linked ? (
+                        <p className="px-5 py-4 text-sm" style={{ color: 'var(--ops-fg-muted)' }}>No {app} organization linked.</p>
+                      ) : err ? (
+                        <p className="px-5 py-4 text-sm" style={{ color: 'var(--ops-warn)' }}>{app} unreachable: {err}</p>
+                      ) : d ? (
+                        <div className="p-5 space-y-5">
+                          <div className="flex items-center gap-3 flex-wrap">
+                            <CreditCard className="w-4 h-4" style={{ color: 'var(--ops-fg-subtle)' }} />
+                            <span className="text-sm font-medium" style={{ color: 'var(--ops-fg-muted)' }}>Plan</span>
+                            <select
+                              value={d.plan}
+                              onChange={(e) => setPlan(app, e.target.value)}
+                              disabled={busy === `plan-${app}`}
+                              className="ops-select"
+                            >
+                              {PLANS.map((p) => <option key={p} value={p}>{p}</option>)}
+                            </select>
+                            {d.billingMode && <span className="ops-badge">{d.billingMode}</span>}
+                            {d.subscription?.status && <span className="ops-badge ops-badge-ok">{d.subscription.status}</span>}
+                          </div>
+
+                          {d.usage && (
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                              {Object.entries(d.usage).map(([k, v]) => (
+                                <div key={k} className="ops-usage-tile">
+                                  <p className="text-lg font-semibold tabular-nums tracking-tight" style={{ color: 'var(--ops-fg)' }}>{v}</p>
+                                  <p className="text-[11px] capitalize mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>
+                                    {k.replace(/([A-Z])/g, ' $1')}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {d.modules && d.modules.length > 0 && (
+                            <div>
+                              <div className="flex items-center gap-2 mb-3">
+                                <Sparkles className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+                                <div>
+                                  <p className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>Add-ons & modules</p>
+                                  <p className="text-[11px]" style={{ color: 'var(--ops-fg-subtle)' }}>
+                                    Toggle features for this organization. Disabled add-ons stay hidden; data is kept.
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="grid sm:grid-cols-2 gap-2">
+                                {d.modules.map((m) => {
+                                  const meta = moduleMeta(m.module);
+                                  const on = m.enabled;
+                                  return (
+                                    <button
+                                      key={m.module}
+                                      type="button"
+                                      onClick={() => toggleModule(app, m.module, !m.enabled)}
+                                      disabled={busy === `mod-${app}-${m.module}`}
+                                      className={`ops-module-card ${on ? 'is-on' : 'is-off'}`}
+                                    >
+                                      <div className="min-w-0">
+                                        <p className="text-sm font-semibold truncate" style={{ color: 'var(--ops-fg)' }}>
+                                          {meta.label}
+                                        </p>
+                                        <p className="text-[11px] mt-0.5 leading-snug" style={{ color: 'var(--ops-fg-subtle)' }}>
+                                          {meta.desc}
+                                          {m.inPlan === false ? ' · Not included in current plan' : ''}
+                                        </p>
+                                      </div>
+                                      {busy === `mod-${app}-${m.module}`
+                                        ? <Loader2 className="w-5 h-5 animate-spin shrink-0" style={{ color: 'var(--ops-fg-subtle)' }} />
+                                        : on
+                                          ? <ToggleRight className="w-7 h-7 shrink-0" style={{ color: 'var(--ops-ok)' }} />
+                                          : <ToggleLeft className="w-7 h-7 shrink-0" style={{ color: 'var(--ops-fg-subtle)' }} />}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ) : null}
+                    </section>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      <EntConfirmModal
+        open={!!confirmAction}
+        title={confirmAction?.title || ''}
+        body={confirmAction?.body || ''}
+        confirmLabel={confirmAction?.confirmLabel || 'Confirm'}
+        tone={confirmAction?.tone || 'default'}
+        requireText={confirmAction?.requireText}
+        busy={confirmBusy}
+        variant="ops"
+        onCancel={() => !confirmBusy && setConfirmAction(null)}
+        onConfirm={async () => {
+          if (!confirmAction) return;
+          setConfirmBusy(true);
+          try {
+            await confirmAction.onConfirm();
+            setConfirmAction(null);
+          } finally {
+            setConfirmBusy(false);
+          }
+        }}
+      />
+    </div>
+  );
+}
+
+export default function CommandCenter() {
+  return (
+    <OpsThemeProvider>
+      <CommandCenterInner />
+    </OpsThemeProvider>
+  );
+}

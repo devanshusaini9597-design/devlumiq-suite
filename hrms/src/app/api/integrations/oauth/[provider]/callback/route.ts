@@ -5,6 +5,7 @@ import {
   decodeOAuthState,
 } from '@/lib/integrations/org-oauth';
 import { OAUTH_PROVIDERS, type OrgOAuthProvider } from '@/lib/integrations/oauth-providers';
+import { safeInternalPath } from '@/lib/safe-redirect';
 
 export async function GET(
   request: NextRequest,
@@ -32,22 +33,44 @@ export async function GET(
     return NextResponse.redirect(`${fallback}?error=missing_code&provider=${provider}`);
   }
 
-  const result = await completeOAuth({ provider, code, state });
+  let result: Awaited<ReturnType<typeof completeOAuth>>;
+  try {
+    result = await completeOAuth({ provider, code, state });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : 'OAuth completion failed';
+    return NextResponse.redirect(
+      `${fallback}?error=${encodeURIComponent(message)}&provider=${provider}`,
+    );
+  }
 
   if (result.ok && provider === 'quickbooks') {
     const realmId = searchParams.get('realmId');
     if (realmId) await attachQuickBooksRealm(result.companyId, realmId);
   }
 
-  const returnPath = result.ok
+  const rawReturn = result.ok
     ? result.returnUrl
     : decodeOAuthState(state)?.returnUrl || '/hrms/settings/integrations';
-  const returnBase = `${appUrl}${returnPath.startsWith('/') ? returnPath : `/${returnPath}`}`;
+  const returnPath = safeInternalPath(rawReturn, '/hrms/settings/integrations');
+  const returnBase = `${appUrl}${returnPath}`;
 
   if (!result.ok) {
     return NextResponse.redirect(
       `${returnBase}?error=${encodeURIComponent(result.error)}&provider=${provider}`,
     );
+  }
+
+  try {
+    const { notifyPlatformIntegrationSync } = await import('@/lib/platform-integration-sync');
+    notifyPlatformIntegrationSync({
+      app: 'HRMS',
+      companyId: result.companyId,
+      provider,
+      enabled: true,
+      hasToken: true,
+    });
+  } catch {
+    /* non-blocking */
   }
 
   return NextResponse.redirect(`${returnBase}?connected=${provider}&success=1`);

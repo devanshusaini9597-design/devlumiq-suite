@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/server-auth";
+import { enforceModuleForRequest } from "@/lib/module-guard";
 import { prisma } from "@/lib/prisma";
 import {
   listCandidates, createCandidate,
@@ -8,6 +9,8 @@ import {
 
 export async function GET(request: Request) {
   try {
+    const moduleGate = await enforceModuleForRequest(request);
+    if (moduleGate) return moduleGate;
     const auth = await requireAuth(request);
     if (!auth) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -66,6 +69,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const moduleGate = await enforceModuleForRequest(request);
+    if (moduleGate) return moduleGate;
     const auth = await requireAuth(request);
     if (!auth) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

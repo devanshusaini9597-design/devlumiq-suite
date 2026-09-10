@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import CursorSpotlight from "./components/CursorSpotlight";
-import AbstractBackground from "./components/AbstractBackground";
+import ConditionalMarketingChrome from "@/components/ConditionalMarketingChrome";
 import { LandingLocaleProvider } from "@/components/providers/LandingLocaleProvider";
 
 export const viewport = {
@@ -63,12 +62,7 @@ export default function RootLayout({
       </head>
       <body className="font-sans noise-overlay relative overflow-x-clip">
         <LandingLocaleProvider>
-          <CursorSpotlight>
-            <div className="relative overflow-x-clip w-full min-w-0">
-              <AbstractBackground />
-              {children}
-            </div>
-          </CursorSpotlight>
+          <ConditionalMarketingChrome>{children}</ConditionalMarketingChrome>
         </LandingLocaleProvider>
       </body>
     </html>

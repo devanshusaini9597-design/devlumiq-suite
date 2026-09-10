@@ -124,10 +124,50 @@ exports.Prisma.PlatformTenantScalarFieldEnum = {
   slug: 'slug',
   atsOrgId: 'atsOrgId',
   hrmsCompanyId: 'hrmsCompanyId',
+  ownerUserId: 'ownerUserId',
   isSuspended: 'isSuspended',
   suspendedAt: 'suspendedAt',
   atsPlan: 'atsPlan',
   hrmsPlan: 'hrmsPlan',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.PlatformIntegrationConnectionScalarFieldEnum = {
+  id: 'id',
+  platformTenantId: 'platformTenantId',
+  provider: 'provider',
+  app: 'app',
+  status: 'status',
+  enabled: 'enabled',
+  hasToken: 'hasToken',
+  externalId: 'externalId',
+  lastSyncedAt: 'lastSyncedAt',
+  lastError: 'lastError',
+  metadataJson: 'metadataJson',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.PlatformSsoConfigScalarFieldEnum = {
+  id: 'id',
+  platformTenantId: 'platformTenantId',
+  provider: 'provider',
+  enabled: 'enabled',
+  autoProvision: 'autoProvision',
+  domain: 'domain',
+  enforceSso: 'enforceSso',
+  metadataJson: 'metadataJson',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.PlatformDataResidencyScalarFieldEnum = {
+  id: 'id',
+  platformTenantId: 'platformTenantId',
+  primaryRegion: 'primaryRegion',
+  backupRegion: 'backupRegion',
+  complianceJson: 'complianceJson',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -142,10 +182,71 @@ exports.Prisma.PlatformUserScalarFieldEnum = {
   hrmsAuthUserId: 'hrmsAuthUserId',
   role: 'role',
   isActive: 'isActive',
+  mustChangePassword: 'mustChangePassword',
+  inviteToken: 'inviteToken',
+  inviteTokenExpiry: 'inviteTokenExpiry',
   tokenVersion: 'tokenVersion',
   lastLoginAt: 'lastLoginAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
+};
+
+exports.Prisma.PlatformUserSessionScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  ipAddress: 'ipAddress',
+  userAgent: 'userAgent',
+  createdAt: 'createdAt',
+  lastSeenAt: 'lastSeenAt',
+  expiresAt: 'expiresAt',
+  revokedAt: 'revokedAt'
+};
+
+exports.Prisma.PlatformIpAllowlistScalarFieldEnum = {
+  id: 'id',
+  platformTenantId: 'platformTenantId',
+  cidr: 'cidr',
+  label: 'label',
+  createdBy: 'createdBy',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.PlatformAuditLogScalarFieldEnum = {
+  id: 'id',
+  action: 'action',
+  app: 'app',
+  performedBy: 'performedBy',
+  performedByEmail: 'performedByEmail',
+  targetTenantId: 'targetTenantId',
+  targetTenantName: 'targetTenantName',
+  metadata: 'metadata',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.VendorLicenseScalarFieldEnum = {
+  id: 'id',
+  keyHash: 'keyHash',
+  keyPrefix: 'keyPrefix',
+  label: 'label',
+  clientName: 'clientName',
+  clientEmail: 'clientEmail',
+  status: 'status',
+  maxInstalls: 'maxInstalls',
+  notes: 'notes',
+  createdAt: 'createdAt',
+  revokedAt: 'revokedAt'
+};
+
+exports.Prisma.VendorInstallScalarFieldEnum = {
+  id: 'id',
+  licenseId: 'licenseId',
+  installId: 'installId',
+  domain: 'domain',
+  operatorEmail: 'operatorEmail',
+  appVersion: 'appVersion',
+  tenantCount: 'tenantCount',
+  lastSeenAt: 'lastSeenAt',
+  createdAt: 'createdAt'
 };
 
 exports.Prisma.SortOrder = {
@@ -163,7 +264,15 @@ exports.Prisma.ModelName = {
   BlogPost: 'BlogPost',
   AdminSession: 'AdminSession',
   PlatformTenant: 'PlatformTenant',
-  PlatformUser: 'PlatformUser'
+  PlatformIntegrationConnection: 'PlatformIntegrationConnection',
+  PlatformSsoConfig: 'PlatformSsoConfig',
+  PlatformDataResidency: 'PlatformDataResidency',
+  PlatformUser: 'PlatformUser',
+  PlatformUserSession: 'PlatformUserSession',
+  PlatformIpAllowlist: 'PlatformIpAllowlist',
+  PlatformAuditLog: 'PlatformAuditLog',
+  VendorLicense: 'VendorLicense',
+  VendorInstall: 'VendorInstall'
 };
 /**
  * Create the Client
@@ -213,13 +322,13 @@ const config = {
       }
     }
   },
-  "inlineSchema": "// Landing site — Blog CMS database schema\n// Uses PostgreSQL by default. For local dev with SQLite, change provider to \"sqlite\".\n// To use MySQL, change provider to \"mysql\".\n\ngenerator client {\n  provider = \"prisma-client-js\"\n  output   = \"../src/generated/prisma\"\n}\n\ndatasource db {\n  provider = \"sqlite\"\n  url      = env(\"DATABASE_URL\")\n}\n\nmodel BlogPost {\n  id            String    @id @default(cuid())\n  slug          String    @unique\n  title         String\n  excerpt       String\n  content       String // Full markdown/HTML content\n  coverGradient String    @default(\"from-teal-500 to-cyan-600\")\n  category      String    @default(\"General\")\n  readTime      String    @default(\"5 min read\")\n  featured      Boolean   @default(false)\n  published     Boolean   @default(false)\n  publishedAt   DateTime?\n  // Macedonian (MK) locale — optional; falls back to EN when empty\n  titleMk       String?\n  excerptMk     String?\n  contentMk     String?\n  categoryMk    String?\n  readTimeMk    String?\n  createdAt     DateTime  @default(now())\n  updatedAt     DateTime  @updatedAt\n\n  @@index([slug])\n  @@index([published])\n  @@index([publishedAt])\n}\n\nmodel AdminSession {\n  id        String   @id @default(cuid())\n  token     String   @unique\n  expiresAt DateTime\n  createdAt DateTime @default(now())\n\n  @@index([token])\n}\n\n// ── Unified Suite Platform (single identity layer) ───────────────────────────\n\nmodel PlatformTenant {\n  id            String         @id @default(cuid())\n  name          String\n  slug          String         @unique\n  atsOrgId      String?        @unique\n  hrmsCompanyId String?        @unique\n  isSuspended   Boolean        @default(false)\n  suspendedAt   DateTime?\n  atsPlan       String         @default(\"FREE\")\n  hrmsPlan      String         @default(\"FREE\")\n  createdAt     DateTime       @default(now())\n  updatedAt     DateTime       @updatedAt\n  users         PlatformUser[]\n\n  @@index([atsOrgId])\n  @@index([hrmsCompanyId])\n  @@index([isSuspended])\n}\n\nmodel PlatformUser {\n  id               String          @id @default(cuid())\n  email            String          @unique\n  passwordHash     String\n  name             String\n  platformTenantId String?\n  atsUserId        String?         @unique\n  hrmsAuthUserId   String?         @unique\n  role             String          @default(\"TENANT_ADMIN\")\n  isActive         Boolean         @default(true)\n  tokenVersion     Int             @default(0)\n  lastLoginAt      DateTime?\n  createdAt        DateTime        @default(now())\n  updatedAt        DateTime        @updatedAt\n  platformTenant   PlatformTenant? @relation(fields: [platformTenantId], references: [id], onDelete: Cascade)\n\n  @@index([platformTenantId])\n  @@index([role])\n}\n",
-  "inlineSchemaHash": "ca61999d9c0a4c4514c9c6dbbd96d2a5b5b8a2f0a71721c173605c0f49f5f9f2",
+  "inlineSchema": "// Landing site — Blog CMS database schema\n// Uses PostgreSQL by default. For local dev with SQLite, change provider to \"sqlite\".\n// To use MySQL, change provider to \"mysql\".\n\ngenerator client {\n  provider = \"prisma-client-js\"\n  output   = \"../src/generated/prisma\"\n}\n\ndatasource db {\n  provider = \"sqlite\"\n  url      = env(\"DATABASE_URL\")\n}\n\nmodel BlogPost {\n  id            String    @id @default(cuid())\n  slug          String    @unique\n  title         String\n  excerpt       String\n  content       String // Full markdown/HTML content\n  coverGradient String    @default(\"from-teal-500 to-cyan-600\")\n  category      String    @default(\"General\")\n  readTime      String    @default(\"5 min read\")\n  featured      Boolean   @default(false)\n  published     Boolean   @default(false)\n  publishedAt   DateTime?\n  // Macedonian (MK) locale — optional; falls back to EN when empty\n  titleMk       String?\n  excerptMk     String?\n  contentMk     String?\n  categoryMk    String?\n  readTimeMk    String?\n  createdAt     DateTime  @default(now())\n  updatedAt     DateTime  @updatedAt\n\n  @@index([slug])\n  @@index([published])\n  @@index([publishedAt])\n}\n\nmodel AdminSession {\n  id        String   @id @default(cuid())\n  token     String   @unique\n  expiresAt DateTime\n  createdAt DateTime @default(now())\n\n  @@index([token])\n}\n\n// ── Unified Suite Platform (single identity layer) ───────────────────────────\n\nmodel PlatformTenant {\n  id            String                          @id @default(cuid())\n  name          String\n  slug          String                          @unique\n  atsOrgId      String?                         @unique\n  hrmsCompanyId String?                         @unique\n  ownerUserId   String?                         @unique\n  isSuspended   Boolean                         @default(false)\n  suspendedAt   DateTime?\n  atsPlan       String                          @default(\"FREE\")\n  hrmsPlan      String                          @default(\"FREE\")\n  createdAt     DateTime                        @default(now())\n  updatedAt     DateTime                        @updatedAt\n  users         PlatformUser[]\n  integrations  PlatformIntegrationConnection[]\n  ssoConfig     PlatformSsoConfig?\n  dataResidency PlatformDataResidency?\n  ipAllowlist   PlatformIpAllowlist[]\n\n  @@index([atsOrgId])\n  @@index([hrmsCompanyId])\n  @@index([isSuspended])\n  @@index([ownerUserId])\n}\n\nmodel PlatformIntegrationConnection {\n  id               String         @id @default(cuid())\n  platformTenantId String\n  provider         String\n  app              String\n  status           String         @default(\"disconnected\")\n  enabled          Boolean        @default(false)\n  hasToken         Boolean        @default(false)\n  externalId       String?\n  lastSyncedAt     DateTime?\n  lastError        String?\n  metadataJson     String?\n  createdAt        DateTime       @default(now())\n  updatedAt        DateTime       @updatedAt\n  platformTenant   PlatformTenant @relation(fields: [platformTenantId], references: [id], onDelete: Cascade)\n\n  @@unique([platformTenantId, provider, app])\n  @@index([platformTenantId])\n  @@index([provider])\n  @@index([status])\n}\n\nmodel PlatformSsoConfig {\n  id               String         @id @default(cuid())\n  platformTenantId String         @unique\n  provider         String         @default(\"saml\")\n  enabled          Boolean        @default(false)\n  autoProvision    Boolean        @default(true)\n  domain           String?\n  enforceSso       Boolean        @default(false)\n  metadataJson     String?\n  createdAt        DateTime       @default(now())\n  updatedAt        DateTime       @updatedAt\n  platformTenant   PlatformTenant @relation(fields: [platformTenantId], references: [id], onDelete: Cascade)\n}\n\nmodel PlatformDataResidency {\n  id               String         @id @default(cuid())\n  platformTenantId String         @unique\n  primaryRegion    String         @default(\"us-east\")\n  backupRegion     String?\n  complianceJson   String?\n  createdAt        DateTime       @default(now())\n  updatedAt        DateTime       @updatedAt\n  platformTenant   PlatformTenant @relation(fields: [platformTenantId], references: [id], onDelete: Cascade)\n}\n\nmodel PlatformUser {\n  id                 String                @id @default(cuid())\n  email              String                @unique\n  passwordHash       String\n  name               String\n  platformTenantId   String?\n  atsUserId          String?               @unique\n  hrmsAuthUserId     String?               @unique\n  role               String                @default(\"TENANT_ADMIN\")\n  isActive           Boolean               @default(true)\n  mustChangePassword Boolean               @default(false)\n  inviteToken        String?               @unique\n  inviteTokenExpiry  DateTime?\n  tokenVersion       Int                   @default(0)\n  lastLoginAt        DateTime?\n  createdAt          DateTime              @default(now())\n  updatedAt          DateTime              @updatedAt\n  platformTenant     PlatformTenant?       @relation(fields: [platformTenantId], references: [id], onDelete: Cascade)\n  sessions           PlatformUserSession[]\n\n  @@index([platformTenantId])\n  @@index([role])\n}\n\n// Unified, append-only operator audit trail for the Platform Command Center.\n// Every super-admin action (suspend, impersonate, plan override, module toggle,\n// registry sync) is recorded here regardless of which app it targets.\n\n/// Device / browser sessions for platform portal users (revoke + inventory).\nmodel PlatformUserSession {\n  id         String       @id @default(cuid())\n  userId     String\n  ipAddress  String?\n  userAgent  String?\n  createdAt  DateTime     @default(now())\n  lastSeenAt DateTime     @default(now())\n  expiresAt  DateTime\n  revokedAt  DateTime?\n  user       PlatformUser @relation(fields: [userId], references: [id], onDelete: Cascade)\n\n  @@index([userId])\n  @@index([expiresAt])\n  @@index([revokedAt])\n}\n\n/// Optional IP / CIDR allowlist for a workspace. Empty = allow all.\nmodel PlatformIpAllowlist {\n  id               String         @id @default(cuid())\n  platformTenantId String\n  cidr             String\n  label            String?\n  createdBy        String?\n  createdAt        DateTime       @default(now())\n  platformTenant   PlatformTenant @relation(fields: [platformTenantId], references: [id], onDelete: Cascade)\n\n  @@unique([platformTenantId, cidr])\n  @@index([platformTenantId])\n}\n\nmodel PlatformAuditLog {\n  id               String   @id @default(cuid())\n  action           String\n  app              String   @default(\"PLATFORM\") // PLATFORM | ATS | HRMS\n  performedBy      String // PlatformUser id\n  performedByEmail String?\n  targetTenantId   String?\n  targetTenantName String?\n  metadata         String? // JSON-encoded detail payload\n  createdAt        DateTime @default(now())\n\n  @@index([targetTenantId])\n  @@index([action])\n  @@index([createdAt])\n}\n\nmodel VendorLicense {\n  id          String          @id @default(cuid())\n  keyHash     String          @unique\n  keyPrefix   String\n  label       String\n  clientName  String?\n  clientEmail String?\n  status      String          @default(\"ACTIVE\")\n  maxInstalls Int             @default(1)\n  notes       String?\n  createdAt   DateTime        @default(now())\n  revokedAt   DateTime?\n  installs    VendorInstall[]\n\n  @@index([status])\n  @@index([createdAt])\n}\n\nmodel VendorInstall {\n  id            String        @id @default(cuid())\n  licenseId     String\n  installId     String\n  domain        String\n  operatorEmail String?\n  appVersion    String?\n  tenantCount   Int           @default(0)\n  lastSeenAt    DateTime\n  createdAt     DateTime      @default(now())\n  license       VendorLicense @relation(fields: [licenseId], references: [id], onDelete: Cascade)\n\n  @@unique([licenseId, installId])\n  @@index([domain])\n  @@index([lastSeenAt])\n}\n",
+  "inlineSchemaHash": "e555e49618515a580e1bf6b6c629605693bf49e0770aad95c036a4dec0426aa8",
   "copyEngine": true
 }
 config.dirname = '/'
 
-config.runtimeDataModel = JSON.parse("{\"models\":{\"BlogPost\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"slug\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"title\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"excerpt\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"content\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"coverGradient\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"category\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"readTime\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"featured\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"published\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"publishedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"titleMk\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"excerptMk\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"contentMk\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"categoryMk\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"readTimeMk\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"}],\"dbName\":null},\"AdminSession\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"token\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"expiresAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"}],\"dbName\":null},\"PlatformTenant\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"name\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"slug\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"atsOrgId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"hrmsCompanyId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"isSuspended\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"suspendedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"atsPlan\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"hrmsPlan\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"users\",\"kind\":\"object\",\"type\":\"PlatformUser\",\"relationName\":\"PlatformTenantToPlatformUser\"}],\"dbName\":null},\"PlatformUser\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"email\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"passwordHash\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"name\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"platformTenantId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"atsUserId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"hrmsAuthUserId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"role\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"isActive\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"tokenVersion\",\"kind\":\"scalar\",\"type\":\"Int\"},{\"name\":\"lastLoginAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"platformTenant\",\"kind\":\"object\",\"type\":\"PlatformTenant\",\"relationName\":\"PlatformTenantToPlatformUser\"}],\"dbName\":null}},\"enums\":{},\"types\":{}}")
+config.runtimeDataModel = JSON.parse("{\"models\":{\"BlogPost\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"slug\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"title\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"excerpt\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"content\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"coverGradient\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"category\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"readTime\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"featured\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"published\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"publishedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"titleMk\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"excerptMk\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"contentMk\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"categoryMk\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"readTimeMk\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"}],\"dbName\":null},\"AdminSession\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"token\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"expiresAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"}],\"dbName\":null},\"PlatformTenant\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"name\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"slug\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"atsOrgId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"hrmsCompanyId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"ownerUserId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"isSuspended\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"suspendedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"atsPlan\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"hrmsPlan\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"users\",\"kind\":\"object\",\"type\":\"PlatformUser\",\"relationName\":\"PlatformTenantToPlatformUser\"},{\"name\":\"integrations\",\"kind\":\"object\",\"type\":\"PlatformIntegrationConnection\",\"relationName\":\"PlatformIntegrationConnectionToPlatformTenant\"},{\"name\":\"ssoConfig\",\"kind\":\"object\",\"type\":\"PlatformSsoConfig\",\"relationName\":\"PlatformSsoConfigToPlatformTenant\"},{\"name\":\"dataResidency\",\"kind\":\"object\",\"type\":\"PlatformDataResidency\",\"relationName\":\"PlatformDataResidencyToPlatformTenant\"},{\"name\":\"ipAllowlist\",\"kind\":\"object\",\"type\":\"PlatformIpAllowlist\",\"relationName\":\"PlatformIpAllowlistToPlatformTenant\"}],\"dbName\":null},\"PlatformIntegrationConnection\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"platformTenantId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"provider\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"app\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"status\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"enabled\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"hasToken\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"externalId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"lastSyncedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"lastError\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"metadataJson\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"platformTenant\",\"kind\":\"object\",\"type\":\"PlatformTenant\",\"relationName\":\"PlatformIntegrationConnectionToPlatformTenant\"}],\"dbName\":null},\"PlatformSsoConfig\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"platformTenantId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"provider\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"enabled\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"autoProvision\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"domain\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"enforceSso\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"metadataJson\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"platformTenant\",\"kind\":\"object\",\"type\":\"PlatformTenant\",\"relationName\":\"PlatformSsoConfigToPlatformTenant\"}],\"dbName\":null},\"PlatformDataResidency\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"platformTenantId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"primaryRegion\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"backupRegion\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"complianceJson\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"platformTenant\",\"kind\":\"object\",\"type\":\"PlatformTenant\",\"relationName\":\"PlatformDataResidencyToPlatformTenant\"}],\"dbName\":null},\"PlatformUser\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"email\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"passwordHash\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"name\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"platformTenantId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"atsUserId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"hrmsAuthUserId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"role\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"isActive\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"mustChangePassword\",\"kind\":\"scalar\",\"type\":\"Boolean\"},{\"name\":\"inviteToken\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"inviteTokenExpiry\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"tokenVersion\",\"kind\":\"scalar\",\"type\":\"Int\"},{\"name\":\"lastLoginAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"platformTenant\",\"kind\":\"object\",\"type\":\"PlatformTenant\",\"relationName\":\"PlatformTenantToPlatformUser\"},{\"name\":\"sessions\",\"kind\":\"object\",\"type\":\"PlatformUserSession\",\"relationName\":\"PlatformUserToPlatformUserSession\"}],\"dbName\":null},\"PlatformUserSession\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"userId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"ipAddress\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"userAgent\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"lastSeenAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"expiresAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"revokedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"user\",\"kind\":\"object\",\"type\":\"PlatformUser\",\"relationName\":\"PlatformUserToPlatformUserSession\"}],\"dbName\":null},\"PlatformIpAllowlist\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"platformTenantId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"cidr\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"label\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"createdBy\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"platformTenant\",\"kind\":\"object\",\"type\":\"PlatformTenant\",\"relationName\":\"PlatformIpAllowlistToPlatformTenant\"}],\"dbName\":null},\"PlatformAuditLog\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"action\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"app\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"performedBy\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"performedByEmail\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"targetTenantId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"targetTenantName\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"metadata\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"}],\"dbName\":null},\"VendorLicense\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"keyHash\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"keyPrefix\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"label\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"clientName\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"clientEmail\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"status\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"maxInstalls\",\"kind\":\"scalar\",\"type\":\"Int\"},{\"name\":\"notes\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"revokedAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"installs\",\"kind\":\"object\",\"type\":\"VendorInstall\",\"relationName\":\"VendorInstallToVendorLicense\"}],\"dbName\":null},\"VendorInstall\":{\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"licenseId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"installId\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"domain\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"operatorEmail\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"appVersion\",\"kind\":\"scalar\",\"type\":\"String\"},{\"name\":\"tenantCount\",\"kind\":\"scalar\",\"type\":\"Int\"},{\"name\":\"lastSeenAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"type\":\"DateTime\"},{\"name\":\"license\",\"kind\":\"object\",\"type\":\"VendorLicense\",\"relationName\":\"VendorInstallToVendorLicense\"}],\"dbName\":null}},\"enums\":{},\"types\":{}}")
 defineDmmfProperty(exports.Prisma, config.runtimeDataModel)
 config.engineWasm = {
   getRuntime: async () => require('./query_engine_bg.js'),

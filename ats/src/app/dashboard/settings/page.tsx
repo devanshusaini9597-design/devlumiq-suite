@@ -8,8 +8,7 @@ import {
   Smartphone, Monitor, Sun, Moon, Sparkles, ChevronRight,
   ClipboardCopy, LogOut, AlertTriangle, Camera, AtSign,
   Clock, BarChart3, Zap, CreditCard, Key,
-  ExternalLink, BookOpen, MessageSquare, Calendar, ChevronDown,
-  Linkedin, Search, FileSignature, Video, Webhook, ArrowRight,
+  ArrowRight,
 } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import PageShell from '@/components/ui/PageShell';
@@ -21,6 +20,8 @@ import BillingSettings from '@/components/dashboard/BillingSettings';
 import ApiKeyManager from '@/components/dashboard/ApiKeyManager';
 import SsoSettings from '@/components/dashboard/SsoSettings';
 import { PushNotificationSettings } from '@/components/dashboard/PushNotificationSettings';
+import TimezoneSelect from '@/components/ui/TimezoneSelect';
+import IntegrationsManager from '@/components/dashboard/IntegrationsManager';
 
 //  nav tabs 
 const TABS = [
@@ -36,39 +37,13 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
-/** Common UTC offsets + a few IANA labels for hiring teams worldwide */
-const TIMEZONE_OPTIONS = [
-  { value: 'UTC', label: 'UTC±0 — Coordinated Universal Time' },
-  { value: 'UTC-12', label: 'UTC−12 — Baker Island' },
-  { value: 'UTC-11', label: 'UTC−11 — Samoa' },
-  { value: 'UTC-10', label: 'UTC−10 — Hawaii' },
-  { value: 'UTC-9', label: 'UTC−9 — Alaska' },
-  { value: 'UTC-8', label: 'UTC−8 — Pacific (US/Canada)' },
-  { value: 'UTC-7', label: 'UTC−7 — Mountain (US/Canada)' },
-  { value: 'UTC-6', label: 'UTC−6 — Central (US/Canada)' },
-  { value: 'UTC-5', label: 'UTC−5 — Eastern (US/Canada)' },
-  { value: 'UTC-4', label: 'UTC−4 — Atlantic' },
-  { value: 'UTC-3', label: 'UTC−3 — Buenos Aires / São Paulo' },
-  { value: 'UTC-2', label: 'UTC−2 — South Georgia' },
-  { value: 'UTC-1', label: 'UTC−1 — Azores' },
-  { value: 'UTC+1', label: 'UTC+1 — Central Europe (CET)' },
-  { value: 'UTC+2', label: 'UTC+2 — Eastern Europe / Cairo' },
-  { value: 'UTC+3', label: 'UTC+3 — Moscow / Riyadh' },
-  { value: 'UTC+4', label: 'UTC+4 — Dubai' },
-  { value: 'UTC+5', label: 'UTC+5 — Pakistan' },
-  { value: 'UTC+5:30', label: 'UTC+5:30 — India (IST)' },
-  { value: 'UTC+6', label: 'UTC+6 — Bangladesh' },
-  { value: 'UTC+7', label: 'UTC+7 — Bangkok / Jakarta' },
-  { value: 'UTC+8', label: 'UTC+8 — Singapore / China' },
-  { value: 'UTC+9', label: 'UTC+9 — Japan / Korea' },
-  { value: 'UTC+10', label: 'UTC+10 — Sydney' },
-  { value: 'UTC+11', label: 'UTC+11 — Solomon Islands' },
-  { value: 'UTC+12', label: 'UTC+12 — Auckland' },
-  { value: 'UTC+13', label: 'UTC+13 — Tonga' },
-  { value: 'UTC+14', label: 'UTC+14 — Line Islands' },
-] as const;
-
 function detectBrowserUtcOffset(): string {
+  try {
+    const iana = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (iana) return iana;
+  } catch {
+    /* fall through to offset */
+  }
   try {
     const offsetMin = -new Date().getTimezoneOffset();
     const sign = offsetMin >= 0 ? '+' : '-';
@@ -385,9 +360,9 @@ export default function SettingsPage() {
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="space-y-6">
       <PageHeader icon={Settings} title={t('settings.title')} subtitle="Manage your account, preferences & workspace" />
 
-      <div className="flex flex-col lg:flex-row gap-6 min-h-0">
-        {/*  Sidebar  */}
-        <aside className="lg:w-56 flex-shrink-0 space-y-4">
+      <div className="flex flex-col lg:flex-row gap-6 items-start">
+        {/*  Sidebar — sticks while the content panel scrolls  */}
+        <aside className="w-full lg:w-56 flex-shrink-0 space-y-4 lg:sticky lg:top-6 lg:self-start">
           {/* Avatar card */}
           <div className="rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[var(--shadow-card)] text-center">
             <div className="relative inline-block">
@@ -441,7 +416,7 @@ export default function SettingsPage() {
         </aside>
 
         {/*  Content panel  */}
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 w-full overflow-x-clip">
           <AnimatePresence mode="wait">
             <motion.div
               key={tab}
@@ -474,23 +449,7 @@ export default function SettingsPage() {
                       </div>
                       <div>
                         <label htmlFor="s-tz" className="block text-sm font-semibold text-stone-700 mb-1.5">Timezone</label>
-                        <div className="relative">
-                          <Clock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 pointer-events-none flex-shrink-0 z-10" />
-                          <select
-                            id="s-tz"
-                            value={timezone}
-                            onChange={(e) => setTimezone(e.target.value)}
-                            className="w-full appearance-none pl-11 pr-10 py-2.5 bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-brand-500/15 focus:border-brand-500 outline-none font-medium text-stone-900 transition-all cursor-pointer"
-                          >
-                            {!TIMEZONE_OPTIONS.some((o) => o.value === timezone) && (
-                              <option value={timezone}>{timezone}</option>
-                            )}
-                            {TIMEZONE_OPTIONS.map((o) => (
-                              <option key={o.value} value={o.value}>{o.label}</option>
-                            ))}
-                          </select>
-                          <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 pointer-events-none" />
-                        </div>
+                        <TimezoneSelect id="s-tz" value={timezone} onChange={setTimezone} />
                         <p className="text-xs text-stone-400 mt-1.5">Used for interview times, digests, and reminders</p>
                       </div>
                     </div>
@@ -505,7 +464,7 @@ export default function SettingsPage() {
                     {[
                       { icon: <BarChart3 className="w-5 h-5 text-brand-600" />, label: 'Member since', value: memberSince, bg: 'bg-brand-50' },
                       { icon: <Zap className="w-5 h-5 text-amber-600" />, label: 'Plan', value: 'Growth', bg: 'bg-amber-50' },
-                      { icon: <Clock className="w-5 h-5 text-teal-600" />, label: 'Timezone', value: timezone === 'UTC' ? 'UTC±0' : timezone, bg: 'bg-teal-50' },
+                      { icon: <Clock className="w-5 h-5 text-teal-600" />, label: 'Timezone', value: timezone === 'UTC' ? 'UTC±0' : (timezone.includes('/') ? timezone.split('/').pop()!.replace(/_/g, ' ') : timezone), bg: 'bg-teal-50' },
                     ].map((s) => (
                       <div key={s.label} className="rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[var(--shadow-card)] flex items-center gap-4">
                         <div className={`w-10 h-10 rounded-xl ${s.bg} flex items-center justify-center flex-shrink-0`}>{s.icon}</div>
@@ -920,110 +879,8 @@ export default function SettingsPage() {
                     </div>
                   </div>
 
-                  {/* OAuth grid */}
-                  <div className="rounded-2xl border border-stone-200/80 bg-white p-5 sm:p-6 shadow-[var(--shadow-card)]">
-                    <div className="flex items-center justify-between gap-2 mb-4">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400">One-click OAuth</h3>
-                      <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-md">Recommended</span>
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      {[
-                        { id: 'google_calendar', name: 'Google Calendar', desc: 'Sync interviews to Google', icon: Calendar, accent: 'from-sky-500 to-blue-600', tag: 'Calendar' },
-                        { id: 'outlook', name: 'Outlook / Microsoft 365', desc: 'Outlook calendar sync', icon: Calendar, accent: 'from-blue-600 to-indigo-600', tag: 'Calendar' },
-                        { id: 'slack', name: 'Slack', desc: 'Hiring alerts in channels', icon: MessageSquare, accent: 'from-violet-500 to-purple-600', tag: 'Chat' },
-                        { id: 'quickbooks', name: 'QuickBooks Online', desc: 'Payroll journal push', icon: BookOpen, accent: 'from-emerald-500 to-teal-600', tag: 'Finance' },
-                        { id: 'xero', name: 'Xero', desc: 'Accounting journals', icon: BookOpen, accent: 'from-cyan-500 to-teal-600', tag: 'Finance' },
-                      ].map((card) => {
-                        const Icon = card.icon;
-                        return (
-                          <div
-                            key={card.id}
-                            className="group relative overflow-hidden rounded-xl border border-stone-200 bg-stone-50/40 hover:bg-white hover:border-brand-200 hover:shadow-md transition-all p-4"
-                          >
-                            <div className={`absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b ${card.accent}`} />
-                            <div className="flex items-center gap-3 pl-1">
-                              <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${card.accent} flex items-center justify-center text-white shadow-sm flex-shrink-0`}>
-                                <Icon className="w-5 h-5" />
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <h4 className="font-bold text-stone-900 text-sm truncate">{card.name}</h4>
-                                  <span className="text-[9px] font-bold uppercase tracking-wide text-stone-500 bg-stone-100 px-1.5 py-0.5 rounded">{card.tag}</span>
-                                </div>
-                                <p className="text-xs text-stone-500 mt-0.5 truncate">{card.desc}</p>
-                              </div>
-                              <a
-                                href={`/api/integrations/oauth/${card.id}/start`}
-                                className="inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-bold bg-brand-600 text-white hover:bg-brand-700 opacity-90 group-hover:opacity-100 flex-shrink-0"
-                              >
-                                Connect
-                                <ExternalLink className="w-3 h-3" />
-                              </a>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* API keys — dense horizontal rows filling width */}
-                  <div className="rounded-2xl border border-stone-200/80 bg-white p-5 sm:p-6 shadow-[var(--shadow-card)]">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400 mb-4">API keys &amp; webhooks</h3>
-                    <div className="grid gap-2.5 sm:grid-cols-2">
-                      {[
-                        { id: 'teams', name: 'Microsoft Teams', desc: 'Channel webhook alerts', icon: Video, color: 'bg-indigo-50 text-indigo-700', cat: 'Comms' },
-                        { id: 'whatsapp', name: 'WhatsApp Business', desc: 'Meta Cloud API + phone ID', icon: MessageSquare, color: 'bg-emerald-50 text-emerald-700', cat: 'Messaging' },
-                        { id: 'checkr', name: 'Checkr', desc: 'Background verification', icon: Shield, color: 'bg-amber-50 text-amber-700', cat: 'Compliance' },
-                        { id: 'docusign', name: 'DocuSign', desc: 'Offer letter e-signatures', icon: FileSignature, color: 'bg-sky-50 text-sky-700', cat: 'eSign' },
-                        { id: 'linkedin', name: 'LinkedIn Jobs', desc: 'Partner Jobs API (BYOK)', icon: Linkedin, color: 'bg-blue-50 text-blue-700', cat: 'Job board' },
-                        { id: 'indeed', name: 'Indeed', desc: 'Employer / Ads API key', icon: Search, color: 'bg-violet-50 text-violet-700', cat: 'Job board' },
-                      ].map((card) => {
-                        const Icon = card.icon;
-                        return (
-                          <a
-                            key={card.id}
-                            href={`/dashboard/settings/integrations?provider=${card.id}`}
-                            className="flex items-center gap-3 p-3.5 rounded-xl border border-stone-200 bg-stone-50/50 hover:bg-white hover:border-brand-200 hover:shadow-sm transition-all group"
-                          >
-                            <div className={`w-10 h-10 rounded-xl ${card.color} flex items-center justify-center flex-shrink-0`}>
-                              <Icon className="w-5 h-5" />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <h4 className="font-bold text-stone-900 text-sm">{card.name}</h4>
-                                <span className="text-[9px] font-bold uppercase tracking-wide text-stone-400 bg-white border border-stone-100 px-1.5 py-0.5 rounded flex-shrink-0">{card.cat}</span>
-                              </div>
-                              <p className="text-xs text-stone-500 mt-0.5 line-clamp-2">{card.desc}</p>
-                            </div>
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-stone-500 group-hover:text-brand-700 flex-shrink-0 whitespace-nowrap">
-                              <Settings className="w-3.5 h-3.5" />
-                              Setup
-                              <ChevronRight className="w-3.5 h-3.5 opacity-60" />
-                            </span>
-                          </a>
-                        );
-                      })}
-                    </div>
-
-                    <div className="mt-4 flex flex-wrap items-center gap-3 pt-4 border-t border-stone-100">
-                      <a
-                        href="/dashboard/settings/integrations"
-                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:text-brand-800"
-                      >
-                        <Webhook className="w-4 h-4" />
-                        Advanced credentials &amp; test connection
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </a>
-                      <span className="text-stone-300">·</span>
-                      <a href="/dashboard/settings/webhooks" className="text-sm font-medium text-stone-500 hover:text-stone-800">
-                        Org webhooks
-                      </a>
-                      <span className="text-stone-300">·</span>
-                      <a href="/dashboard/esignature" className="text-sm font-medium text-stone-500 hover:text-stone-800">
-                        E-Signature
-                      </a>
-                    </div>
-                  </div>
+                  {/* Inline manager — set up / connect / disconnect right here, no redirect */}
+                  <IntegrationsManager returnUrl="/dashboard/settings?tab=integrations" />
                 </div>
               )}
 

@@ -7,10 +7,14 @@ import { GlobalPreloaderWrapper } from '@/components/GlobalPreloaderWrapper';
 import { GlobalRouteLoadingBar } from '@/components/GlobalRouteLoadingBar';
 import ScrollToTop from '@/components/ScrollToTop';
 import { validateEnv } from '@/lib/env';
+import { cleanHttpUrl, PRODUCTION_URLS } from '@/lib/platform-urls';
 import './globals.css';
 
 // Fail fast in production if required env vars are missing (no instrumentation.ts).
 validateEnv();
+
+const APP_ORIGIN =
+  cleanHttpUrl(process.env.NEXT_PUBLIC_APP_URL, PRODUCTION_URLS.hrms) || PRODUCTION_URLS.hrms;
 
 const plusJakarta = Plus_Jakarta_Sans({
   variable: '--font-sans',
@@ -30,11 +34,11 @@ export const metadata: Metadata = {
   authors: [{ name: 'DevLumiq Suite' }],
   creator: 'DevLumiq Suite',
   publisher: 'DevLumiq Suite',
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://devlumiq-hrms-suite.vercel.app'),
+  metadataBase: new URL(APP_ORIGIN),
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: process.env.NEXT_PUBLIC_APP_URL || 'https://devlumiq-hrms-suite.vercel.app',
+    url: APP_ORIGIN,
     siteName: 'DevLumiq Suite',
     title: 'DevLumiq Suite - Human Resource Management System',
     description: 'Modern human resource management system for HR teams. Employee management, attendance tracking, payroll, analytics, and more.',
@@ -76,8 +80,8 @@ export const metadata: Metadata = {
     title: 'DevLumiq Suite',
   },
   other: {
-    'theme-color': '#6366f1',
-    'msapplication-TileColor': '#6366f1',
+    'theme-color': '#fafaf9',
+    'msapplication-TileColor': '#0d9488',
     'mobile-web-app-capable': 'yes',
   },
 };
@@ -88,6 +92,7 @@ export const viewport: Viewport = {
   maximumScale: 5,
   viewportFit: 'cover',
   userScalable: true,
+  themeColor: '#0d9488',
 };
 
 export default function RootLayout({

@@ -32,8 +32,36 @@ export const GET = withOrg(async (
     }
 
     const app = candidate.applications[0];
-    const position = app?.job?.title ?? '';
+    const position = app?.job?.title ?? candidate.currentTitle ?? '';
     const status = app ? stageToDisplay(app.stage) : 'Applied';
+
+    const toStringList = (value: unknown): string[] => {
+      if (value == null) return [];
+      if (typeof value === 'string') {
+        const trimmed = value.trim();
+        if (!trimmed) return [];
+        if (trimmed.startsWith('[')) {
+          try {
+            return toStringList(JSON.parse(trimmed));
+          } catch {
+            /* fall through */
+          }
+        }
+        return trimmed.split(/[,;|]+/).map((s) => s.trim()).filter(Boolean);
+      }
+      if (!Array.isArray(value)) return [];
+      return value
+        .map((item) => {
+          if (typeof item === 'string') return item.trim();
+          if (item && typeof item === 'object') {
+            const o = item as Record<string, unknown>;
+            const label = o.name ?? o.label ?? o.skill ?? o.value;
+            return typeof label === 'string' ? label.trim() : '';
+          }
+          return '';
+        })
+        .filter(Boolean);
+    };
 
     let payload = {
       id: candidate.id,
@@ -44,8 +72,8 @@ export const GET = withOrg(async (
       status,
       createdAt: candidate.createdAt.toISOString(),
       phone: candidate.phone ?? '',
-      skills: candidate.skills ?? [],
-      tags: candidate.tags ?? [],
+      skills: toStringList(candidate.skills),
+      tags: toStringList(candidate.tags),
       experience: candidate.experience,
       location: candidate.location ?? '',
       city: candidate.city ?? '',
@@ -61,7 +89,7 @@ export const GET = withOrg(async (
       applications: candidate.applications.map((a) => ({
         id: a.id,
         jobId: a.jobId,
-        jobTitle: a.job.title,
+        jobTitle: a.job?.title ?? '',
         stage: stageToDisplay(a.stage),
         createdAt: a.createdAt.toISOString(),
       })),
@@ -98,12 +126,18 @@ export const PATCH = withOrgPermission('EDIT_CANDIDATE', async (
     if (!check.ok) return check.response;
 
     const body = await request.json();
-    const { name, email, phone, source } = body as {
+    const { name, email, phone, source, experience, currentTitle, position } = body as {
       name?: string;
       email?: string;
       phone?: string;
       source?: string;
+      experience?: number | null;
+      currentTitle?: string;
+      position?: string;
     };
+
+    const resolvedTitle =
+      currentTitle != null ? currentTitle : position != null ? position : undefined;
 
     const candidate = await prisma.candidate.update({
       where: { id },
@@ -112,6 +146,8 @@ export const PATCH = withOrgPermission('EDIT_CANDIDATE', async (
         ...(email != null && { email }),
         ...(phone != null && { phone }),
         ...(source != null && { source }),
+        ...(experience !== undefined && { experience }),
+        ...(resolvedTitle !== undefined && { currentTitle: resolvedTitle || null }),
       },
       include: {
         applications: { take: 1, include: { job: true } },
@@ -119,7 +155,7 @@ export const PATCH = withOrgPermission('EDIT_CANDIDATE', async (
     });
 
     const app = candidate.applications[0];
-    const position = app?.job?.title ?? '';
+    const positionTitle = app?.job?.title ?? candidate.currentTitle ?? '';
     const status = app ? stageToDisplay(app.stage) : 'Applied';
 
     void dispatchOrgWebhooks(session.organizationId!, 'candidate.updated', {
@@ -133,11 +169,13 @@ export const PATCH = withOrgPermission('EDIT_CANDIDATE', async (
       id: candidate.id,
       name: candidate.name,
       email: candidate.email,
-      position,
+      position: positionTitle,
       source: candidate.source ?? '',
       status,
       createdAt: candidate.createdAt.toISOString(),
       phone: candidate.phone ?? '',
+      experience: candidate.experience ?? null,
+      currentTitle: candidate.currentTitle ?? '',
     });
   } catch (e) {
     console.error('PATCH /api/candidates/[id]', e);

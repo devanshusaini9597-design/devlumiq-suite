@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { safeInternalPath } from '@/lib/safe-redirect';
 
 // This route handles the OAuth callback from DocuSign
 // GET /api/auth/docusign/callback?code=xxx&state=xxx
@@ -44,8 +45,9 @@ export async function GET(request: Request) {
     if (result.success) {
       // Redirect to dashboard with success
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+      const returnPath = safeInternalPath(result.returnUrl, '/dashboard/esignature');
       return NextResponse.redirect(
-        `${appUrl}${result.returnUrl || '/dashboard/esignature'}?success=true&message=${encodeURIComponent(result.message)}`
+        `${appUrl}${returnPath}?success=true&message=${encodeURIComponent(result.message)}`
       );
     } else {
       // Redirect with error

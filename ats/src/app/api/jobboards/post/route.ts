@@ -5,6 +5,7 @@ import { assertJobInOrg } from '@/lib/tenant-guards';
 import type { SessionUser } from '@/lib/auth';
 import { allowIntegrationStubs } from '@/lib/integration-stubs';
 import { resolveOrgCredential, type ByokProvider } from '@/lib/org-credentials';
+import { assertModuleEnabled } from '@/lib/tenant-modules';
 
 /**
  * Job board posting — BYOK via Settings → Integrations (or host env fallback).
@@ -174,6 +175,8 @@ async function upsertBoardPosting(data: {
 
 export const POST = withOrgPermission('MANAGE_INTEGRATIONS', async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
+    const moduleGate = await assertModuleEnabled(session.organizationId!, 'JOB_BOARDS');
+    if (moduleGate) return moduleGate;
     const { jobId, boards } = await request.json();
 
     const jobCheck = await assertJobInOrg(jobId, session.organizationId);

@@ -6,6 +6,7 @@ import type { SessionUser } from '@/lib/auth';
 import { allowIntegrationStubs } from '@/lib/integration-stubs';
 import { checkrApiJson } from '@/lib/checkr-client';
 import { resolveCheckrApiKey } from '@/lib/org-credentials';
+import { assertModuleEnabled } from '@/lib/tenant-modules';
 
 async function callCheckrApi(
   organizationId: string,
@@ -35,6 +36,8 @@ async function callCheckrApi(
 
 export const POST = withOrgPermission('RUN_BACKGROUND_CHECKS', async (request: NextRequest, _ctx, session: SessionUser) => {
   try {
+    const moduleGate = await assertModuleEnabled(session.organizationId!, 'BACKGROUND_CHECKS');
+    if (moduleGate) return moduleGate;
     const {
       candidateId,
       applicationId,

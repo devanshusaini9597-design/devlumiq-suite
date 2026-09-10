@@ -1,15 +1,24 @@
 /**
- * Unified Bundle Billing API
- * Single checkout for the entire ATS + HRMS suite
+ * Unified bundle billing — reads live tenant plans from PlatformTenant + ATS/HRMS.
  */
-
 import { NextRequest, NextResponse } from 'next/server';
-import UnifiedBillingManager, { BUNDLE_PLANS, BundlePlan, BundleSubscription } from '@/lib/unified-billing';
+import { getPlatformSession } from '@/lib/platform-auth';
+import { prisma } from '@/lib/blog-db';
+import { BUNDLE_PLANS, type BundlePlan } from '@/lib/unified-billing';
+import UnifiedBillingManager from '@/lib/unified-billing';
+import { callAppInternal } from '@/lib/platform-app-client';
 
 const billingManager = new UnifiedBillingManager();
 
-// In-memory subscriptions store (use database in production)
-const subscriptions: Map<string, BundleSubscription> = new Map();
+async function assertTenantAccess(tenantId: string) {
+  const user = await getPlatformSession();
+  if (!user) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
+  if (user.role === 'SUPER_ADMIN') return { user, tenantId };
+  if (user.platformTenantId !== tenantId) {
+    return { error: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
+  }
+  return { user, tenantId };
+}
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -17,13 +26,11 @@ export async function GET(request: NextRequest) {
   const action = searchParams.get('action');
 
   if (action === 'plans') {
-    // Return available plans
-    return NextResponse.json({ 
-      plans: Object.values(BUNDLE_PLANS).map(plan => ({
+    return NextResponse.json({
+      plans: Object.values(BUNDLE_PLANS).map((plan) => ({
         ...plan,
-        // Remove internal Stripe IDs
         stripePriceId: undefined,
-      }))
+      })),
     });
   }
 
@@ -31,26 +38,77 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'tenantId required' }, { status: 400 });
   }
 
-  // Get tenant's subscription
-  const subscription = subscriptions.get(tenantId);
-  if (!subscription) {
-    return NextResponse.json({ 
-      hasSubscription: false,
-      plan: 'FREE',
-      limits: BUNDLE_PLANS.FREE.limits,
-    });
+  const access = await assertTenantAccess(tenantId);
+  if ('error' in access && access.error) return access.error;
+
+  const tenant = await prisma.platformTenant.findUnique({ where: { id: tenantId } });
+  if (!tenant) {
+    return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
   }
 
+  const [ats, hrms] = await Promise.all([
+    tenant.atsOrgId
+      ? callAppInternal('ATS', `/api/platform/internal/tenants/${tenant.atsOrgId}`)
+      : Promise.resolve(null),
+    tenant.hrmsCompanyId
+      ? callAppInternal('HRMS', `/api/platform/internal/tenants/${tenant.hrmsCompanyId}`)
+      : Promise.resolve(null),
+  ]);
+
+  const atsPlan = (ats?.ok && ats.data?.plan) || tenant.atsPlan || 'FREE';
+  const hrmsPlan = (hrms?.ok && hrms.data?.plan) || tenant.hrmsPlan || 'FREE';
+  const displayPlan =
+    atsPlan === hrmsPlan ? atsPlan : ([atsPlan, hrmsPlan].includes('ENTERPRISE') ? 'ENTERPRISE' : atsPlan);
+  const planKey = (BUNDLE_PLANS[displayPlan as BundlePlan] ? displayPlan : 'FREE') as BundlePlan;
+  const limits = BUNDLE_PLANS[planKey].limits;
+
+  const seatsUsed =
+    (ats?.ok && ats.data?.usage?.activeUsers) ??
+    (ats?.ok && ats.data?.usage?.users) ??
+    null;
+  const seatLimit =
+    ats?.ok && ats.data?.subscription?.seats != null
+      ? ats.data.subscription.seats
+      : limits.maxUsers;
+
+  const hasPaid = planKey !== 'FREE';
+  const status =
+    (ats?.ok && ats.data?.subscription?.status) ||
+    (hrms?.ok && hrms.data?.subscriptionStatus) ||
+    (hasPaid ? 'ACTIVE' : 'active');
+
   return NextResponse.json({
-    hasSubscription: true,
-    subscription: {
-      plan: subscription.plan,
-      status: subscription.status,
-      billingCycle: subscription.billingCycle,
-      currentPeriodEnd: subscription.currentPeriodEnd,
-      cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+    hasSubscription: hasPaid,
+    plan: planKey,
+    atsPlan,
+    hrmsPlan,
+    status: String(status).toLowerCase(),
+    limits,
+    seatsUsed,
+    seatLimit,
+    renewsAt:
+      ats?.ok && ats.data?.subscription?.currentPeriodEnd
+        ? ats.data.subscription.currentPeriodEnd
+        : null,
+    billing: {
+      plan: planKey,
+      status: String(status).toLowerCase(),
+      seatLimit,
+      seatsUsed,
+      renewsAt:
+        ats?.ok && ats.data?.subscription?.currentPeriodEnd
+          ? ats.data.subscription.currentPeriodEnd
+          : null,
+      invoices: [],
     },
-    limits: BUNDLE_PLANS[subscription.plan].limits,
+    apps: {
+      ats: ats?.ok
+        ? { plan: atsPlan, status: 'healthy', usage: ats.data?.usage }
+        : { plan: tenant.atsPlan, status: tenant.atsOrgId ? 'degraded' : 'unlinked' },
+      hrms: hrms?.ok
+        ? { plan: hrmsPlan, status: 'healthy', usage: hrms.data?.usage }
+        : { plan: tenant.hrmsPlan, status: tenant.hrmsCompanyId ? 'degraded' : 'unlinked' },
+    },
   });
 }
 
@@ -63,16 +121,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'tenantId required' }, { status: 400 });
     }
 
+    const access = await assertTenantAccess(tenantId);
+    if ('error' in access && access.error) return access.error;
+
     switch (action) {
       case 'create-checkout': {
         const { plan, billingCycle, email, tenantName } = body;
-        
         if (!plan || !['STARTER', 'PRO', 'ENTERPRISE'].includes(plan)) {
           return NextResponse.json({ error: 'Valid plan required' }, { status: 400 });
         }
 
         const baseUrl = process.env.NEXT_PUBLIC_LANDING_URL || 'http://localhost:3000';
-        
         try {
           const session = await billingManager.createCheckoutSession({
             tenantId,
@@ -80,89 +139,44 @@ export async function POST(request: NextRequest) {
             email: email || '',
             plan: plan as BundlePlan,
             billingCycle: billingCycle || 'monthly',
-            successUrl: `${baseUrl}/portal?billing=success`,
-            cancelUrl: `${baseUrl}/portal?billing=cancelled`,
+            successUrl: `${baseUrl}/portal/settings/enterprise?tab=billing&billing=success`,
+            cancelUrl: `${baseUrl}/portal/settings/enterprise?tab=billing&billing=cancelled`,
           });
-
-          return NextResponse.json({ 
+          return NextResponse.json({
             checkoutUrl: session.url,
             sessionId: session.sessionId,
           });
-        } catch (error) {
-          // If Stripe not configured, return manual upgrade flow
+        } catch {
           return NextResponse.json({
             checkoutUrl: null,
             manualUpgrade: true,
             contactEmail: 'billing@devlumiq.com',
-            message: 'Please contact us to upgrade your plan',
+            message:
+              'Self-serve checkout is not configured on this install. Contact your platform operator to upgrade.',
           });
         }
       }
 
-      case 'create-portal': {
-        const subscription = subscriptions.get(tenantId);
-        if (!subscription?.stripeCustomerId) {
-          return NextResponse.json({ error: 'No subscription found' }, { status: 404 });
+      case 'request-upgrade': {
+        // Durable audit-style note: store intent on tenant via audit log if available
+        try {
+          await prisma.platformAuditLog.create({
+            data: {
+              action: 'BILLING_UPGRADE_REQUEST',
+              app: 'PLATFORM',
+              performedBy: access.user!.id,
+              performedByEmail: access.user!.email,
+              targetTenantId: tenantId,
+              metadata: JSON.stringify({ plan: body.plan || null }),
+            },
+          });
+        } catch {
+          /* optional */
         }
-
-        const baseUrl = process.env.NEXT_PUBLIC_LANDING_URL || 'http://localhost:3000';
-        const session = await billingManager.createPortalSession({
-          stripeCustomerId: subscription.stripeCustomerId,
-          returnUrl: `${baseUrl}/portal`,
-        });
-
-        return NextResponse.json({ portalUrl: session.url });
-      }
-
-      case 'check-limits': {
-        const { usage } = body;
-        const subscription = subscriptions.get(tenantId);
-        const plan = subscription?.plan || 'FREE';
-        
-        const result = billingManager.checkLimits(plan, usage);
-        const recommendation = billingManager.getUpgradeRecommendation(plan, usage);
-
         return NextResponse.json({
-          ...result,
-          recommendation: recommendation.shouldUpgrade ? recommendation : null,
+          success: true,
+          message: 'Upgrade request recorded. Your platform operator will follow up.',
         });
-      }
-
-      case 'sync-subscription': {
-        // Called after successful checkout to sync subscription to apps
-        const subscription = subscriptions.get(tenantId);
-        if (subscription) {
-          await billingManager.syncToApps(tenantId, subscription.plan);
-        }
-        return NextResponse.json({ success: true });
-      }
-
-      // Internal: Update subscription (called by webhook)
-      case '_update-subscription': {
-        const { plan, status, stripeSubscriptionId, stripeCustomerId, currentPeriodStart, currentPeriodEnd } = body;
-        
-        const existing = subscriptions.get(tenantId);
-        const subscription: BundleSubscription = {
-          id: existing?.id || crypto.randomUUID(),
-          tenantId,
-          plan: plan || existing?.plan || 'FREE',
-          status: status || existing?.status || 'ACTIVE',
-          billingCycle: existing?.billingCycle || 'monthly',
-          currentPeriodStart: currentPeriodStart ? new Date(currentPeriodStart) : existing?.currentPeriodStart || new Date(),
-          currentPeriodEnd: currentPeriodEnd ? new Date(currentPeriodEnd) : existing?.currentPeriodEnd || new Date(),
-          cancelAtPeriodEnd: existing?.cancelAtPeriodEnd || false,
-          stripeSubscriptionId: stripeSubscriptionId || existing?.stripeSubscriptionId,
-          stripeCustomerId: stripeCustomerId || existing?.stripeCustomerId,
-          createdAt: existing?.createdAt || new Date(),
-          updatedAt: new Date(),
-        };
-
-        subscriptions.set(tenantId, subscription);
-        
-        // Sync to apps
-        await billingManager.syncToApps(tenantId, subscription.plan);
-
-        return NextResponse.json({ success: true });
       }
 
       default:
@@ -172,7 +186,7 @@ export async function POST(request: NextRequest) {
     console.error('Billing error:', error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Billing operation failed' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

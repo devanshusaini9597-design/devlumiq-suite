@@ -14,9 +14,6 @@ import {
 import { setCandidateSkillsByName } from '@/lib/skills';
 import { requireOrgId } from '@/lib/tenant-guards';
 
-const MAX_ROWS = 2000;
-const MAX_FILE_CHARS = 5_000_000; // ~5MB text
-
 type Mode = 'preview' | 'import';
 
 interface ImportBody {
@@ -40,9 +37,6 @@ export const POST = withPermission('CREATE_CANDIDATE', async (request: NextReque
     if (!csvText.trim()) {
       return NextResponse.json({ error: 'CSV content is required' }, { status: 400 });
     }
-    if (csvText.length > MAX_FILE_CHARS) {
-      return NextResponse.json({ error: 'File too large. Maximum ~5MB CSV.' }, { status: 400 });
-    }
 
     const { headers, rows } = parseCsvText(csvText);
     if (headers.length === 0) {
@@ -50,12 +44,6 @@ export const POST = withPermission('CREATE_CANDIDATE', async (request: NextReque
     }
     if (rows.length === 0) {
       return NextResponse.json({ error: 'CSV has no data rows' }, { status: 400 });
-    }
-    if (rows.length > MAX_ROWS) {
-      return NextResponse.json(
-        { error: `Too many rows (${rows.length}). Maximum is ${MAX_ROWS} per import.` },
-        { status: 400 },
-      );
     }
 
     const mapping: ColumnMapping =

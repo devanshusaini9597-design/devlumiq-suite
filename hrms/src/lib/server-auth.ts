@@ -74,7 +74,9 @@ function parseHrmsSessionCookie(cookieValue: string): { userId: string; role: st
         .digest('hex')
         .slice(0, 16);
       
-      if (signature !== expectedSignature) {
+      const expectedBuf = Buffer.from(expectedSignature);
+      const actualBuf = Buffer.from(signature);
+      if (expectedBuf.length !== actualBuf.length || !crypto.timingSafeEqual(expectedBuf, actualBuf)) {
         return null;
       }
       

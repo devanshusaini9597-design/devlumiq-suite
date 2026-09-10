@@ -26,6 +26,153 @@ export type CandidateImportFieldKey = (typeof CANDIDATE_IMPORT_FIELDS)[number]['
 
 export type ColumnMapping = Partial<Record<CandidateImportFieldKey, string>>;
 
+/** localStorage key for in-progress candidate import drafts */
+export const CANDIDATE_IMPORT_DRAFT_KEY = 'ats-candidate-import-draft-v1';
+
+export interface CandidateImportDraft {
+  fileName: string;
+  csvText: string;
+  mapping: ColumnMapping;
+  jobId: string;
+  skipDuplicates: boolean;
+  savedAt: string;
+}
+
+export function loadCandidateImportDraft(): CandidateImportDraft | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(CANDIDATE_IMPORT_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CandidateImportDraft;
+    if (!parsed?.csvText || !parsed?.fileName) return null;
+    return {
+      fileName: String(parsed.fileName),
+      csvText: String(parsed.csvText),
+      mapping: parsed.mapping && typeof parsed.mapping === 'object' ? parsed.mapping : {},
+      jobId: typeof parsed.jobId === 'string' ? parsed.jobId : '',
+      skipDuplicates: parsed.skipDuplicates !== false,
+      savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveCandidateImportDraft(draft: Omit<CandidateImportDraft, 'savedAt'> & { savedAt?: string }): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const payload: CandidateImportDraft = {
+      ...draft,
+      savedAt: draft.savedAt ?? new Date().toISOString(),
+    };
+    localStorage.setItem(CANDIDATE_IMPORT_DRAFT_KEY, JSON.stringify(payload));
+  } catch {
+    // Quota or private mode — ignore
+  }
+}
+
+export function clearCandidateImportDraft(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(CANDIDATE_IMPORT_DRAFT_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function isSpreadsheetFileName(name: string): boolean {
+  return /\.(xlsx|xls|csv|txt)$/i.test(name);
+}
+
+function escapeCsvCell(value: string): string {
+  if (/[",\n\r]/.test(value)) {
+    return `"${value.replace(/"/g, '""')}"`;
+  }
+  return value;
+}
+
+/** Convert a 2D string matrix to CSV text */
+export function matrixToCsvText(rows: string[][]): string {
+  return rows.map((row) => row.map((cell) => escapeCsvCell(cell ?? '')).join(',')).join('\n');
+}
+
+function cellToString(value: unknown): string {
+  if (value == null) return '';
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === 'object' && value !== null && 'text' in value) {
+    return String((value as { text?: unknown }).text ?? '');
+  }
+  if (typeof value === 'object' && value !== null && 'result' in value) {
+    return cellToString((value as { result?: unknown }).result);
+  }
+  if (typeof value === 'object' && value !== null && 'richText' in value) {
+    const parts = (value as { richText?: Array<{ text?: string }> }).richText;
+    return Array.isArray(parts) ? parts.map((p) => p.text ?? '').join('') : '';
+  }
+  return String(value);
+}
+
+/**
+ * Parse first worksheet of an .xlsx buffer with exceljs and return CSV text.
+ * Note: classic .xls (BIFF) is not supported by exceljs — caller should catch errors.
+ */
+export async function excelBufferToCsvText(buffer: ArrayBuffer): Promise<string> {
+  const ExcelJS = (await import('exceljs')).default;
+  const workbook = new ExcelJS.Workbook();
+  // exceljs typings expect their Buffer (extends ArrayBuffer); browser provides ArrayBuffer
+  await workbook.xlsx.load(buffer as never);
+  const sheet = workbook.worksheets[0];
+  if (!sheet) {
+    throw new Error('No worksheet found in the spreadsheet');
+  }
+
+  const rowCount = sheet.rowCount || 0;
+  const colCount = sheet.columnCount || 0;
+  if (rowCount === 0 || colCount === 0) {
+    throw new Error('The spreadsheet appears to be empty');
+  }
+
+  const matrix: string[][] = [];
+  sheet.eachRow({ includeEmpty: false }, (row) => {
+    const values: string[] = [];
+    for (let c = 1; c <= colCount; c++) {
+      values.push(cellToString(row.getCell(c).value));
+    }
+    if (values.every((v) => !v.trim())) return;
+    matrix.push(values);
+  });
+
+  if (matrix.length === 0) {
+    throw new Error('No data rows found in the spreadsheet');
+  }
+
+  return matrixToCsvText(matrix);
+}
+
+/** Read a CSV/TXT/Excel file and return CSV text for the bulk-import API */
+export async function fileToCsvText(file: File): Promise<string> {
+  const lower = file.name.toLowerCase();
+  if (lower.endsWith('.csv') || lower.endsWith('.txt') || file.type === 'text/csv' || file.type === 'text/plain') {
+    return file.text();
+  }
+  if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
+    try {
+      return await excelBufferToCsvText(await file.arrayBuffer());
+    } catch (err) {
+      if (lower.endsWith('.xls')) {
+        throw new Error(
+          'Classic .xls files are not supported. Please save as .xlsx or export as CSV, then try again.',
+        );
+      }
+      throw err instanceof Error ? err : new Error('Could not read Excel file');
+    }
+  }
+  throw new Error('Unsupported file type. Upload .xlsx, .xls, .csv, or .txt');
+}
+
 const HEADER_ALIASES: Record<string, CandidateImportFieldKey> = {
   name: 'name',
   'full name': 'name',

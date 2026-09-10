@@ -203,6 +203,7 @@ export type HrmsPermission = keyof typeof HRMS_PERMISSIONS;
 
 export const HRMS_ROLE_PERMISSIONS: Record<HrmsRole, HrmsPermission[]> = {
   SUPER_ADMIN: Object.keys(HRMS_PERMISSIONS) as HrmsPermission[],
+  OWNER: Object.keys(HRMS_PERMISSIONS) as HrmsPermission[],
   
   HR_ADMIN: [
     // Dashboard

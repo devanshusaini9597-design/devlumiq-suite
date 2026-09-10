@@ -15,12 +15,26 @@ import { ensureDemoUsers, isDemoCredential } from '@/lib/ensure-demo-users';
 
 const MFA_PENDING_COOKIE = 'ats_mfa_pending';
 
+/** Timing-safe dummy hash so missing users still run bcrypt.compare. */
+const DUMMY_PASSWORD_HASH =
+  '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy';
+
+const GENERIC_AUTH = { error: 'Invalid email or password' };
+
 const USER_SELECT = {
   id: true, name: true, email: true, password: true, role: true, isActive: true, organizationId: true,
   isEmailVerified: true, inviteToken: true, tokenVersion: true,
   mfaEnabled: true,
   organization: { select: { isDemo: true, mfaRequired: true } },
 } as const;
+
+async function runPasswordCheck(password: string, hash: string | null | undefined) {
+  try {
+    return await bcrypt.compare(password, hash || DUMMY_PASSWORD_HASH);
+  } catch {
+    return false;
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -51,38 +65,53 @@ export async function POST(request: NextRequest) {
       user = await findUser();
     }
 
-    if (!user) return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
-
-    if (!user.isActive) {
-      return NextResponse.json({ error: 'Your account has been deactivated. Contact your administrator.' }, { status: 403 });
+    // Authenticate first — never disclose invite / verification status before password proof.
+    if (!user || !user.isActive) {
+      await runPasswordCheck(password, null);
+      return NextResponse.json(GENERIC_AUTH, { status: 401 });
     }
 
-    if (!user.isEmailVerified) {
-      if (user.inviteToken) {
-        return NextResponse.json(
-          { error: 'You have a pending invitation. Please check your email to set up your account.', code: 'PENDING_INVITE' },
-          { status: 403 },
-        );
-      }
-      return NextResponse.json(
-        { error: 'Please verify your email address before signing in. Check your inbox for the verification link.', code: 'EMAIL_UNVERIFIED' },
-        { status: 403 },
-      );
-    }
-
+    // Invited users with no password yet must use the email invitation link.
+    // Do not reveal that an invitation exists (enumeration risk).
     if (!user.password) {
-      return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
+      await runPasswordCheck(password, null);
+      return NextResponse.json(GENERIC_AUTH, { status: 401 });
     }
-    let valid = await bcrypt.compare(password, user.password);
+
+    let valid = await runPasswordCheck(password, user.password);
     if (!valid && isDemoCredential(email, password)) {
       await ensureDemoUsers().catch((e) => console.error('ensureDemoUsers', e));
       const refreshed = await findUser();
       if (refreshed?.password) {
         user = refreshed;
-        valid = await bcrypt.compare(password, refreshed.password);
+        valid = await runPasswordCheck(password, refreshed.password);
       }
     }
-    if (!valid) return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
+    if (!valid) {
+      return NextResponse.json(GENERIC_AUTH, { status: 401 });
+    }
+
+    // Credentials verified — activation / verification gates (safe to disclose now)
+    if (!user.isEmailVerified) {
+      if (user.inviteToken) {
+        return NextResponse.json(
+          {
+            error:
+              'Your account activation is still pending. Open the secure invitation link sent to your email to finish setup, then sign in here.',
+            code: 'ACCOUNT_SETUP_REQUIRED',
+          },
+          { status: 403 },
+        );
+      }
+      return NextResponse.json(
+        {
+          error:
+            'Your email address still needs verification before you can sign in. Check your inbox for the verification link.',
+          code: 'EMAIL_UNVERIFIED',
+        },
+        { status: 403 },
+      );
+    }
 
     const orgRequiresMfa = user.organization?.mfaRequired ?? false;
     const needsMfa = user.mfaEnabled || orgRequiresMfa;
@@ -141,7 +170,7 @@ export async function POST(request: NextRequest) {
       response.cookies.set(MFA_PENDING_COOKIE, pending, { ...cookieOpts, maxAge: 15 * 60 });
       response.cookies.set('mfa_enroll_required', '1', {
         ...cookieOpts,
-        httpOnly: false,
+        httpOnly: true,
         maxAge: 60 * 60 * 24,
       });
       return response;

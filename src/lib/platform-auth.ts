@@ -27,6 +27,8 @@ export interface PlatformSessionPayload {
   atsOrgId?: string | null;
   hrmsCompanyId?: string | null;
   tokenVersion?: number;
+  /** PlatformUserSession id for per-device revoke. */
+  sessionId?: string | null;
 }
 
 export function signPlatformSession(payload: Omit<PlatformSessionPayload, 'tokenVersion'> & { tokenVersion?: number }): string {
@@ -68,6 +70,10 @@ export interface PlatformUserRecord {
   atsUserId: string | null;
   hrmsAuthUserId: string | null;
   tokenVersion: number;
+  mustChangePassword?: boolean;
+  inviteToken?: string | null;
+  inviteTokenExpiry?: Date | null;
+  currentSessionId?: string | null;
   platformTenant?: {
     id: string;
     name: string;
@@ -95,7 +101,25 @@ export async function getPlatformSession(): Promise<PlatformUserRecord | null> {
     if (payload.tokenVersion !== undefined && user.tokenVersion !== payload.tokenVersion) return null;
     if (user.platformTenant?.isSuspended && user.role !== 'SUPER_ADMIN') return null;
 
-    return user;
+    // Per-device revoke: if JWT carries a sessionId, it must still be active.
+    if (payload.sessionId) {
+      try {
+        const session = await prisma.platformUserSession.findFirst({
+          where: {
+            id: payload.sessionId,
+            userId: user.id,
+            revokedAt: null,
+            expiresAt: { gt: new Date() },
+          },
+          select: { id: true },
+        });
+        if (!session) return null;
+      } catch {
+        /* table may not exist yet — allow JWT until schema is pushed */
+      }
+    }
+
+    return { ...user, currentSessionId: payload.sessionId || null };
   } catch (error) {
     console.error('[platform-auth] getPlatformSession error:', error);
     return null;
@@ -103,7 +127,15 @@ export async function getPlatformSession(): Promise<PlatformUserRecord | null> {
 }
 
 export function requirePlatformServiceSecret(request: Request): boolean {
-  const configured = process.env.PLATFORM_SERVICE_SECRET || process.env.HRMS_SYNC_SECRET;
-  if (!configured) return false;
-  return request.headers.get('x-platform-service-secret') === configured;
+  const configured = process.env.PLATFORM_SERVICE_SECRET;
+  if (!configured || configured.length < 16) return false;
+  const provided = request.headers.get('x-platform-service-secret') || '';
+  if (!provided || provided.length !== configured.length) return false;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { timingSafeEqual } = require('crypto') as typeof import('crypto');
+    return timingSafeEqual(Buffer.from(provided), Buffer.from(configured));
+  } catch {
+    return provided === configured;
+  }
 }

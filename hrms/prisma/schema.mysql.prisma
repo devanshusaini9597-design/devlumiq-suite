@@ -26,6 +26,9 @@ model Company {
   /// to enable ATS→HRMS hired-candidate sync.
   atsOrgId                 String?                    @unique
   subscriptionStatus       String                     @default("ACTIVE")
+  /// Operator per-tenant module kill-switch (JSON array of disabled PlanFeature keys).
+  /// Set from the Platform Command Center; blocks a feature even if the plan allows it.
+  disabledModulesJson      String?                    @db.Text
   maxEmployees             Int                        @default(50)
   /// When true, all org users must complete MFA before a session is issued
   mfaRequired              Boolean                    @default(false)
@@ -87,6 +90,24 @@ model Company {
   HrmsWorkflow             HrmsWorkflow[]
   ssoProviders             SsoProvider[]
   integrationConfigs       IntegrationConfig[]
+  UsageMeters              UsageMeter[]
+}
+
+model UsageMeter {
+  id          String   @id @default(uuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  /// e.g. api_calls, storage_mb
+  metric      String
+  count       Int      @default(0)
+  /// YYYY-MM bucket for monthly rollups
+  periodKey   String
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  @@unique([companyId, metric, periodKey])
+  @@index([companyId])
+  @@index([periodKey])
 }
 
 model AuthUser {

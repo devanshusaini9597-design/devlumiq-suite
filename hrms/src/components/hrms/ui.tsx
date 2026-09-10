@@ -42,13 +42,14 @@ export interface PageHeaderProps {
 }
 
 const ACCENTS: Record<NonNullable<PageHeaderProps['accent']>, { grad: string; ring: string; chip: string }> = {
-  brand:   { grad: 'from-brand-500 to-teal-600',        ring: 'ring-brand-500/20',   chip: 'bg-brand-50 text-brand-700 border-brand-100' },
-  violet:  { grad: 'from-violet-500 to-fuchsia-600',    ring: 'ring-violet-500/20',  chip: 'bg-violet-50 text-violet-700 border-violet-100' },
-  amber:   { grad: 'from-amber-500 to-orange-600',      ring: 'ring-amber-500/20',   chip: 'bg-amber-50 text-amber-700 border-amber-100' },
-  emerald: { grad: 'from-emerald-500 to-green-600',     ring: 'ring-emerald-500/20', chip: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
-  sky:     { grad: 'from-sky-500 to-indigo-600',        ring: 'ring-sky-500/20',     chip: 'bg-sky-50 text-sky-700 border-sky-100' },
-  rose:    { grad: 'from-pink-500 to-rose-600',         ring: 'ring-rose-500/20',    chip: 'bg-rose-50 text-rose-700 border-rose-100' },
-  stone:   { grad: 'from-stone-400 to-stone-600',        ring: 'ring-stone-500/20',   chip: 'bg-stone-100 text-stone-700 border-stone-200' },
+  // brand matches ATS PageHeader / suite shell icon tile exactly
+  brand:   { grad: 'from-brand-500 via-brand-600 to-teal-700', ring: 'ring-brand-500/20',   chip: 'bg-brand-50 text-brand-700 border-brand-100' },
+  violet:  { grad: 'from-violet-500 to-fuchsia-600',           ring: 'ring-violet-500/20',  chip: 'bg-violet-50 text-violet-700 border-violet-100' },
+  amber:   { grad: 'from-amber-500 to-orange-600',             ring: 'ring-amber-500/20',   chip: 'bg-amber-50 text-amber-700 border-amber-100' },
+  emerald: { grad: 'from-emerald-500 to-green-600',            ring: 'ring-emerald-500/20', chip: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
+  sky:     { grad: 'from-sky-500 to-cyan-600',                 ring: 'ring-sky-500/20',     chip: 'bg-sky-50 text-sky-700 border-sky-100' },
+  rose:    { grad: 'from-pink-500 to-rose-600',                ring: 'ring-rose-500/20',    chip: 'bg-rose-50 text-rose-700 border-rose-100' },
+  stone:   { grad: 'from-stone-400 to-stone-600',              ring: 'ring-stone-500/20',   chip: 'bg-stone-100 text-stone-700 border-stone-200' },
 };
 
 export function PageHeader({
@@ -92,8 +93,8 @@ export function PageHeader({
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-5">
           <div className="flex items-start gap-4 min-w-0">
             {Icon && (
-              <div className={cx('flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br flex items-center justify-center shadow-lg ring-4', a.grad, a.ring)}>
-                <Icon className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
+              <div className={cx('flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br flex items-center justify-center shadow-lg shadow-brand-500/20 ring-4', a.grad, a.ring)}>
+                <Icon className="w-6 h-6 sm:w-7 sm:h-7 text-white drop-shadow-sm" strokeWidth={2.5} />
               </div>
             )}
             <div className="min-w-0">
@@ -102,11 +103,11 @@ export function PageHeader({
                   {eyebrow}
                 </p>
               )}
-              <h1 className="text-2xl sm:text-3xl lg:text-[28px] font-extrabold text-stone-900 tracking-tight leading-tight">
+              <h1 className="text-2xl sm:text-3xl lg:text-[28px] font-extrabold text-stone-900 tracking-tight leading-tight" style={{ letterSpacing: '-0.025em' }}>
                 {title}
               </h1>
               {description && (
-                <p className="text-sm sm:text-[15px] text-stone-500 mt-1.5 max-w-2xl leading-relaxed">
+                <p className="text-sm sm:text-[15px] text-stone-500 mt-1.5 max-w-2xl leading-relaxed font-medium">
                   {description}
                 </p>
               )}
@@ -263,15 +264,16 @@ export function Pill({ tone = 'stone', children, icon: Icon, className }: { tone
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md';
 
+// Suite-aligned with ATS `.btn-primary` / `.btn-secondary` (same gradient, radius, hover lift)
 const BTN_VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-gradient-to-br from-brand-600 to-teal-600 text-white shadow-sm shadow-brand-500/25 hover:shadow-md hover:shadow-brand-500/30',
-  secondary: 'bg-white text-stone-800 border border-stone-200 hover:border-stone-300 hover:bg-stone-50',
-  ghost: 'text-stone-700 hover:bg-stone-100',
-  danger: 'bg-white text-rose-700 border border-rose-200 hover:bg-rose-50',
+  primary: 'bg-gradient-to-r from-brand-600 via-teal-600 to-brand-700 text-white shadow-lg shadow-brand-500/25 hover:shadow-[0_12px_28px_-8px_rgba(13,148,136,0.45)] hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-brand-500/30',
+  secondary: 'bg-white text-stone-700 border-2 border-stone-200 hover:border-brand-300 hover:bg-brand-50/50 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_-6px_rgba(13,148,136,0.15)] focus:outline-none focus:ring-2 focus:ring-brand-500/30',
+  ghost: 'text-stone-700 hover:bg-stone-100 focus:outline-none focus:ring-2 focus:ring-brand-500/30',
+  danger: 'bg-white text-rose-700 border-2 border-rose-200 hover:bg-rose-50 hover:border-rose-300 focus:outline-none focus:ring-2 focus:ring-rose-500/30',
 };
 const BTN_SIZES: Record<ButtonSize, string> = {
   sm: 'px-3 py-1.5 text-xs rounded-lg',
-  md: 'px-4 py-2 text-sm rounded-xl',
+  md: 'px-4 py-2.5 text-sm rounded-xl',
 };
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -491,7 +493,7 @@ export function Modal({ open, onClose, title, description, icon: Icon, accent = 
           role="dialog"
         >
           <div
-            className="absolute inset-0 bg-stone-900/50 backdrop-blur-sm"
+            className="absolute inset-0 bg-stone-900/55 backdrop-blur-sm"
             onClick={onClose}
             aria-hidden
           />
@@ -501,7 +503,7 @@ export function Modal({ open, onClose, title, description, icon: Icon, accent = 
             exit={{ opacity: 0, y: 24, scale: 0.98 }}
             transition={{ duration: 0.22, ease: 'easeOut' }}
             className={cx(
-              'relative w-full bg-white shadow-2xl sm:rounded-2xl rounded-t-2xl max-h-[92vh] flex flex-col overflow-hidden',
+              'relative w-full bg-white shadow-2xl border border-stone-200/60 rounded-t-2xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden',
               'mx-auto',
               MODAL_SIZES[size]
             )}
@@ -564,8 +566,9 @@ export function Field({
   );
 }
 
+// Suite-aligned with ATS `.input-ats`
 export const inputClass =
-  'w-full px-3 py-2.5 rounded-xl border border-stone-200 bg-white text-sm font-medium text-stone-900 placeholder:text-stone-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 outline-none transition';
+  'w-full px-4 py-2.5 rounded-xl border border-stone-200 bg-stone-50 text-sm font-medium text-stone-900 placeholder:text-stone-400 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none transition-all';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Combobox — searchable select. Type to filter options, keyboard nav,

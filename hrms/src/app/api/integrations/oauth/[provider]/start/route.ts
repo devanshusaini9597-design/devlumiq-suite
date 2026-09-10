@@ -2,27 +2,41 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/server-auth';
 import { buildAuthorizeUrl } from '@/lib/integrations/org-oauth';
 import { OAUTH_PROVIDERS, type OrgOAuthProvider } from '@/lib/integrations/oauth-providers';
+import { safeInternalPath } from '@/lib/safe-redirect';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ provider: string }> },
 ) {
-  const auth = await requireAuth(request, ['HR_ADMIN', 'SUPER_ADMIN', 'ADMIN', 'PAYROLL_ADMIN']);
+  const auth = await requireAuth(request, [
+    'HR_ADMIN',
+    'SUPER_ADMIN',
+    'ADMIN',
+    'OWNER',
+    'PAYROLL_ADMIN',
+  ]);
+  const returnUrl = safeInternalPath(
+    request.nextUrl.searchParams.get('returnUrl'),
+    '/hrms/settings/integrations',
+  );
+  // Only redirect to a known safe internal path (never user-controlled absolute URL).
+  const settingsUrl = new URL(returnUrl, request.nextUrl.origin);
+
   if (!auth) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    // URLSearchParams encodes automatically — do not double-encode.
+    settingsUrl.searchParams.set('error', 'Sign in required');
+    return NextResponse.redirect(settingsUrl);
   }
 
   const { provider: raw } = await params;
   const provider = raw as OrgOAuthProvider;
   if (!OAUTH_PROVIDERS[provider]) {
-    return NextResponse.json(
-      { error: `Unsupported provider. Use: ${Object.keys(OAUTH_PROVIDERS).join(', ')}` },
-      { status: 400 },
+    settingsUrl.searchParams.set(
+      'error',
+      `Unsupported provider. Use: ${Object.keys(OAUTH_PROVIDERS).join(', ')}`,
     );
+    return NextResponse.redirect(settingsUrl);
   }
-
-  const returnUrl =
-    request.nextUrl.searchParams.get('returnUrl') || '/hrms/settings/integrations';
 
   const result = await buildAuthorizeUrl({
     provider,
@@ -32,7 +46,9 @@ export async function GET(
   });
 
   if ('error' in result) {
-    return NextResponse.json({ error: result.error }, { status: result.status });
+    settingsUrl.searchParams.set('provider', provider);
+    settingsUrl.searchParams.set('error', result.error);
+    return NextResponse.redirect(settingsUrl);
   }
 
   return NextResponse.redirect(result.url);

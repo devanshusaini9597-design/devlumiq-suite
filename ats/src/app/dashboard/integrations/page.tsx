@@ -6,7 +6,7 @@ import {
   Puzzle, Shield, FileSignature, Calendar, Video, MessageSquare, Share2,
   Zap, CheckCircle, X, ExternalLink, Link2, Settings, ChevronRight,
   Linkedin, Search, Building2, Globe,
-  Database, Webhook, Code2, Plus, AlertCircle, Clock,
+  Database, Webhook, Code2, AlertCircle, Clock,
   Layers, Sparkles, Crown, Loader2, CheckCheck
 } from 'lucide-react';
 import { useLocale } from '@/components/providers/LocaleProvider';
@@ -307,10 +307,10 @@ export default function IntegrationsPage() {
   const connectedCount = connectedIntegrations.size;
   const pendingCount = integrations.filter((i) => i.status === 'pending').length;
 
-  /** Deep-link every card to a real configure surface */
+  /** Deep-link every card into Settings → Integrations (inline setup) */
   const settingsHrefFor = (id: string) => {
     const settings = (provider: string) =>
-      `/dashboard/settings/integrations?provider=${encodeURIComponent(provider)}`;
+      `/dashboard/settings?tab=integrations&provider=${encodeURIComponent(provider)}`;
     switch (id) {
       case 'docusign':
         return '/dashboard/esignature';
@@ -340,13 +340,8 @@ export default function IntegrationsPage() {
       case 'naukri':
         return settings('naukri');
       default:
-        return '/dashboard/settings/integrations';
+        return '/dashboard/settings?tab=integrations';
     }
-  };
-
-  const handleConnect = async (id: string) => {
-    setConnecting(id);
-    window.location.href = settingsHrefFor(id);
   };
 
   const handleDisconnect = async (id: string) => {
@@ -689,17 +684,17 @@ export default function IntegrationsPage() {
                         </Link>
                       </>
                     ) : (
-                      <button
-                        onClick={() => handleConnect(integration.id)}
-                        disabled={isConnecting}
-                        className="flex-1 py-2.5 px-4 bg-gradient-to-r from-brand-600 to-brand-500 text-white rounded-xl font-semibold text-sm hover:from-brand-700 hover:to-brand-600 transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm hover:shadow-md hover:shadow-brand-500/20"
+                      <Link
+                        href={settingsHrefFor(integration.id)}
+                        onClick={() => setConnecting(integration.id)}
+                        className="flex-1 py-2.5 px-4 bg-gradient-to-r from-brand-600 to-brand-500 text-white rounded-xl font-semibold text-sm hover:from-brand-700 hover:to-brand-600 transition-all flex items-center justify-center gap-2 shadow-sm hover:shadow-md hover:shadow-brand-500/20"
                       >
                         {isConnecting ? (
-                          <><Loader2 className="w-4 h-4 animate-spin" />Connecting...</>
+                          <><Loader2 className="w-4 h-4 animate-spin" />Opening…</>
                         ) : (
-                          <><Plus className="w-4 h-4" />Connect</>
+                          <><Settings className="w-4 h-4" />Configure</>
                         )}
-                      </button>
+                      </Link>
                     )}
                   </div>
                 </div>

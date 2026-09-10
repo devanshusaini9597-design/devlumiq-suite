@@ -2,6 +2,7 @@
 // importing from @prisma/client before the client is generated.
 export type UserRole =
   | 'SUPER_ADMIN'
+  | 'OWNER'
   | 'ADMIN'
   | 'RECRUITER'
   | 'HIRING_MANAGER'
@@ -10,6 +11,7 @@ export type UserRole =
 
 export const ROLES = {
   SUPER_ADMIN: 'SUPER_ADMIN',
+  OWNER: 'OWNER',
   ADMIN: 'ADMIN',
   RECRUITER: 'RECRUITER',
   HIRING_MANAGER: 'HIRING_MANAGER',
@@ -95,6 +97,7 @@ export type Permission = keyof typeof PERMISSIONS;
 // Role-based permission mapping
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   SUPER_ADMIN: Object.values(PERMISSIONS) as Permission[],
+  OWNER: Object.values(PERMISSIONS) as Permission[],
   ADMIN: Object.values(PERMISSIONS) as Permission[],
   
   RECRUITER: [
@@ -164,6 +167,7 @@ export function hasAllPermissions(role: Role, permissions: Permission[]): boolea
 // Role display names
 export const ROLE_DISPLAY_NAMES: Record<Role, string> = {
   SUPER_ADMIN: 'Super Admin',
+  OWNER: 'Owner',
   ADMIN: 'Administrator',
   RECRUITER: 'Recruiter',
   HIRING_MANAGER: 'Hiring Manager',
@@ -174,9 +178,23 @@ export const ROLE_DISPLAY_NAMES: Record<Role, string> = {
 // Role descriptions
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   SUPER_ADMIN: 'Platform operator. Full access to all tenants, super admin panel, and system settings.',
-  ADMIN: 'Full system access. Can manage users, settings, and all data.',
+  OWNER: 'Workspace founder. Full access, billing authority, and ownership transfer. Cannot be removed.',
+  ADMIN: 'Full organization access. Can manage users and settings (except ownership).',
   RECRUITER: 'Full recruitment access. Can manage candidates, jobs, and use all premium features.',
   HIRING_MANAGER: 'Can view and manage candidates for their department, schedule interviews, and generate offers.',
   INTERVIEWER: 'Can view assigned candidates, schedule and score interviews, and leave comments.',
   VIEWER: 'Read-only access to view candidates, jobs, and analytics.',
 };
+
+/** Roles that may be assigned via invite (Owner is never invited — only transferred). */
+export const INVITABLE_ROLES: Role[] = [
+  'ADMIN',
+  'RECRUITER',
+  'HIRING_MANAGER',
+  'INTERVIEWER',
+  'VIEWER',
+];
+
+export function isOwnerRole(role: string | null | undefined): boolean {
+  return String(role || '').toUpperCase() === 'OWNER';
+}

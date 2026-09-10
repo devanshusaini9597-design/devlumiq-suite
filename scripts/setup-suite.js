@@ -50,7 +50,17 @@ function loadConfig() {
 
 function loadOrCreateSecrets() {
   if (fs.existsSync(secretsFile)) {
-    return JSON.parse(fs.readFileSync(secretsFile, 'utf8'));
+    const existing = JSON.parse(fs.readFileSync(secretsFile, 'utf8'));
+    let dirty = false;
+    if (!existing.platformInstallId) {
+      existing.platformInstallId = crypto.randomBytes(16).toString('hex');
+      dirty = true;
+    }
+    if (dirty) {
+      fs.writeFileSync(secretsFile, JSON.stringify(existing, null, 2) + '\n');
+      console.log('✓ Added platformInstallId → .suite-secrets.json');
+    }
+    return existing;
   }
   const secrets = {
     jwtSecret: crypto.randomBytes(48).toString('hex'),
@@ -61,6 +71,7 @@ function loadOrCreateSecrets() {
     ssoSharedSecret: crypto.randomBytes(32).toString('hex'),
     superAdminBootstrapSecret: crypto.randomBytes(32).toString('hex'),
     blogAdminPassword: crypto.randomBytes(16).toString('base64url'),
+    platformInstallId: crypto.randomBytes(16).toString('hex'),
   };
   fs.writeFileSync(secretsFile, JSON.stringify(secrets, null, 2) + '\n');
   console.log('✓ Generated shared secrets → .suite-secrets.json');
@@ -76,7 +87,7 @@ function configureEnvs(config, secrets) {
   const force = ['DATABASE_URL', 'JWT_SECRET', 'SESSION_SECRET', 'HRMS_SYNC_SECRET', 'SSO_SHARED_SECRET',
     'SUPER_ADMIN_BOOTSTRAP_SECRET', 'NEXT_PUBLIC_APP_URL', 'NEXT_PUBLIC_ATS_URL', 'NEXT_PUBLIC_HRMS_URL',
     'NEXT_PUBLIC_LANDING_URL', 'HRMS_INTERNAL_URL', 'ATS_URL', 'ATS_INTERNAL_URL', 'BLOG_ADMIN_PASSWORD',
-    'PLATFORM_SESSION_SECRET', 'PLATFORM_SERVICE_SECRET', 'SESSION_COOKIE_DOMAIN'];
+    'PLATFORM_SESSION_SECRET', 'PLATFORM_SERVICE_SECRET', 'SESSION_COOKIE_DOMAIN', 'PLATFORM_INSTALL_ID'];
 
   // Landing
   mergeEnvFile({
@@ -98,6 +109,12 @@ function configureEnvs(config, secrets) {
       SUPER_ADMIN_BOOTSTRAP_SECRET: secrets.superAdminBootstrapSecret,
       SESSION_COOKIE_DOMAIN: config.cookieDomain || '',
       BLOG_ADMIN_PASSWORD: secrets.blogAdminPassword,
+      PLATFORM_INSTALL_ID: secrets.platformInstallId,
+      // Vendor hub (your sales demo): set PLATFORM_VENDOR_MODE=true on Vercel.
+      // Client installs: set PLATFORM_LICENSE_KEY + PLATFORM_VENDOR_HUB_URL instead.
+      PLATFORM_VENDOR_MODE: config.vendorMode ? 'true' : 'false',
+      PLATFORM_VENDOR_HUB_URL: config.vendorHubUrl || '',
+      PLATFORM_LICENSE_KEY: config.licenseKey || '',
     },
   });
   console.log('✓ Landing .env.local');
@@ -167,6 +184,8 @@ function printDone(config, secrets) {
   console.log('║   Super Admin:           /setup then /super-admin         ║');
   console.log('║   Blog admin:            /admin/login                       ║');
   console.log('║   Demo password:         Demo@1234                          ║');
+  console.log(`║   Install ID:            ${String(secrets.platformInstallId || '').slice(0, 16).padEnd(40)}║`);
+  console.log('║   Client license: set PLATFORM_LICENSE_KEY + HUB_URL        ║');
   console.log('╠══════════════════════════════════════════════════════════╣');
   console.log('║   Production: edit suite.config.json (MySQL URLs)        ║');
   console.log('║   Then re-run: npm run setup                             ║');

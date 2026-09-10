@@ -125,11 +125,16 @@ export function EmailTemplatesModal({ isOpen, onClose, candidate }: EmailModalPr
   const sendEmail = async () => {
     setSending(true);
     try {
-      await fetch('/api/email/send', {
+      const res = await fetch('/api/email/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ candidate, subject, body }),
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || 'Failed to send email');
+        return;
+      }
       toast.success('Email sent successfully');
       onClose();
     } catch {

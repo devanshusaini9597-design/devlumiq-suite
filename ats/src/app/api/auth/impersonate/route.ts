@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { signSession, sessionCookieOptions, SESSION_COOKIE, createUserSession } from '@/lib/auth';
+import { requireImpersonationOperator } from '@/lib/impersonate-guard';
 
 /**
  * GET /api/auth/impersonate?token=<opaque_token>
@@ -33,7 +34,24 @@ export async function GET(request: NextRequest) {
 
   if (!token) return fail('missing token');
 
-  // Atomic single-use claim: find an unused, unexpired token matching this value.
+  const operator = await requireImpersonationOperator();
+  if (!operator.ok) {
+    return fail('operator session required', 403);
+  }
+
+  // Atomic single-use claim — only one concurrent request can win.
+  const claimed = await prisma.impersonationToken.updateMany({
+    where: {
+      token,
+      usedAt: null,
+      expiresAt: { gt: new Date() },
+    },
+    data: { usedAt: new Date() },
+  });
+  if (claimed.count !== 1) {
+    return fail('invalid, used, or expired token');
+  }
+
   const record = await prisma.impersonationToken.findUnique({
     where: { token },
     include: {
@@ -44,16 +62,7 @@ export async function GET(request: NextRequest) {
   });
 
   if (!record) return fail('invalid token');
-  if (record.usedAt) return fail('token already used');
-  if (record.expiresAt < new Date()) return fail('token expired');
   if (!record.targetUser.isActive) return fail('target user is inactive');
-
-  // Mark used before issuing the session — prevents replay even under
-  // concurrent requests.
-  await prisma.impersonationToken.update({
-    where: { id: record.id },
-    data: { usedAt: new Date() },
-  });
 
   // Verify tenant isn't suspended.
   const company = await prisma.company.findUnique({

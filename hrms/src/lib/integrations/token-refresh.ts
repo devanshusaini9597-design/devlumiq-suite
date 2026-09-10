@@ -59,15 +59,20 @@ export async function ensureFreshAccessToken(
   const body = new URLSearchParams({
     grant_type: 'refresh_token',
     refresh_token: plainRefresh,
-    client_id: creds.clientId,
-    client_secret: creds.clientSecret,
   });
+  if (def.tokenAuth !== 'basic') {
+    body.set('client_id', creds.clientId);
+    body.set('client_secret', creds.clientSecret);
+  }
+  for (const [key, value] of Object.entries(def.extraTokenParams || {})) {
+    body.set(key, value);
+  }
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/x-www-form-urlencoded',
     Accept: 'application/json',
   };
-  if (provider === 'quickbooks') {
+  if (def.tokenAuth === 'basic') {
     headers.Authorization = `Basic ${Buffer.from(`${creds.clientId}:${creds.clientSecret}`).toString('base64')}`;
   }
 

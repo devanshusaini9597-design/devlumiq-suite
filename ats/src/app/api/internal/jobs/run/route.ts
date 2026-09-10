@@ -71,6 +71,11 @@ function ensureHandlers(): void {
   registerJobHandler('webhook.deliver', async (data) => {
     const url = String(data.url || '');
     if (!url) return;
+    const { assertSafeOutboundUrl } = await import('@/lib/safe-outbound-url');
+    const safe = await assertSafeOutboundUrl(url);
+    if (!safe.ok) {
+      throw new Error(`webhook.deliver blocked unsafe URL: ${safe.error}`);
+    }
     const payload = data.payload || {};
     const body = JSON.stringify(payload);
     const secret = data.secret ? String(data.secret) : '';
@@ -84,7 +89,8 @@ function ensureHandlers(): void {
       const sig = createHmac('sha256', secret).update(body).digest('hex');
       headers['X-DevLumiq-Signature'] = `sha256=${sig}`;
     }
-    const res = await fetch(url, {
+    const { fetchSafeOutbound } = await import('@/lib/safe-outbound-url');
+    const res = await fetchSafeOutbound(safe.url.toString(), {
       method: 'POST',
       headers,
       body,
@@ -100,7 +106,8 @@ function ensureHandlers(): void {
     let rawText = data.rawText ? String(data.rawText) : '';
 
     if (!rawText && data.fileUrl) {
-      const res = await fetch(String(data.fileUrl));
+      const { fetchSafeOutbound } = await import('@/lib/safe-outbound-url');
+      const res = await fetchSafeOutbound(String(data.fileUrl));
       if (!res.ok) throw new Error(`Failed to fetch resume file: HTTP ${res.status}`);
       rawText = await res.text();
     }

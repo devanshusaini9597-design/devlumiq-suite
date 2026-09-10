@@ -123,7 +123,7 @@ export async function reactivateSubscription(subId: string): Promise<any> {
 
 /**
  * Construct and verify a Stripe webhook event from raw body + signature header.
- * Uses HMAC-SHA256 per Stripe v1 signature scheme.
+ * Uses HMAC-SHA256 per Stripe v1 signature scheme with timing-safe compare.
  */
 export async function constructWebhookEvent(
   rawBody: string,
@@ -134,22 +134,31 @@ export async function constructWebhookEvent(
 
   const elements = sigHeader.split(',');
   const tsPart = elements.find((e) => e.startsWith('t='));
-  const sigPart = elements.find((e) => e.startsWith('v1='));
-  if (!tsPart || !sigPart) return null;
+  const sigParts = elements.filter((e) => e.startsWith('v1=')).map((e) => e.slice(3));
+  if (!tsPart || sigParts.length === 0) return null;
 
   const timestamp = tsPart.slice(2);
-  const expectedSig = sigPart.slice(3);
+  const age = Math.abs(Date.now() / 1000 - parseInt(timestamp, 10));
+  if (!Number.isFinite(age) || age > 300) return null;
 
-  // Compute expected signature
-  const { createHmac } = await import('crypto');
+  const { createHmac, timingSafeEqual } = await import('crypto');
   const payload = `${timestamp}.${rawBody}`;
   const computed = createHmac('sha256', secret).update(payload).digest('hex');
+  const computedBuf = Buffer.from(computed, 'utf8');
 
-  if (computed !== expectedSig) return null;
+  let matched = false;
+  for (const expectedSig of sigParts) {
+    const expectedBuf = Buffer.from(expectedSig, 'utf8');
+    if (expectedBuf.length === computedBuf.length && timingSafeEqual(expectedBuf, computedBuf)) {
+      matched = true;
+      break;
+    }
+  }
+  if (!matched) return null;
 
-  // Check timestamp tolerance (5 min)
-  const age = Math.abs(Date.now() / 1000 - parseInt(timestamp));
-  if (age > 300) return null;
-
-  return JSON.parse(rawBody);
+  try {
+    return JSON.parse(rawBody);
+  } catch {
+    return null;
+  }
 }

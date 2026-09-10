@@ -2,11 +2,13 @@
 
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Home, ArrowLeft } from 'lucide-react';
+import { Home, ArrowLeft, LayoutDashboard } from 'lucide-react';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import { clientPortalUrl } from '@/lib/platform-urls';
 
 export default function NotFound() {
   const { t } = useLocale();
+  const portalUrl = clientPortalUrl();
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 bg-stone-50">
@@ -19,20 +21,41 @@ export default function NotFound() {
         <h2 className="text-2xl font-bold text-stone-900 mt-4">{t('notFound.title')}</h2>
         <p className="text-stone-600 mt-2">{t('notFound.desc')}</p>
         <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
-          <Link href="/">
+          <Link href="/dashboard">
             <motion.button
               whileTap={{ scale: 0.98 }}
               className="btn-cta-primary flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3 rounded-xl font-bold"
             >
-              <Home className="w-5 h-5" /> {t('notFound.backHome')}
+              <LayoutDashboard className="w-5 h-5" /> Dashboard
             </motion.button>
           </Link>
+          <Link href="/">
+            <motion.button
+              whileTap={{ scale: 0.98 }}
+              className="btn-cta-outline flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3 rounded-xl font-semibold border-2 border-stone-200 text-stone-800 bg-transparent"
+            >
+              <span className="relative z-10 flex items-center justify-center gap-2">
+                <Home className="w-5 h-5" /> {t('notFound.backHome')}
+              </span>
+            </motion.button>
+          </Link>
+        </div>
+        <div className="mt-4 flex flex-col sm:flex-row gap-3 justify-center">
           <button
+            type="button"
             onClick={() => typeof window !== 'undefined' && window.history.back()}
-            className="btn-cta-outline flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3 rounded-xl font-semibold border-2 border-stone-200 text-stone-800 bg-transparent"
+            className="inline-flex items-center justify-center gap-2 text-sm font-medium text-stone-500 hover:text-stone-800"
           >
-            <span className="relative z-10 flex items-center justify-center gap-2"><ArrowLeft className="w-5 h-5" /> {t('notFound.goBack')}</span>
+            <ArrowLeft className="w-4 h-4" /> {t('notFound.goBack')}
           </button>
+          {portalUrl ? (
+            <a
+              href={portalUrl}
+              className="inline-flex items-center justify-center gap-2 text-sm font-medium text-brand-600 hover:text-brand-700"
+            >
+              Workspace portal
+            </a>
+          ) : null}
         </div>
       </motion.div>
     </div>

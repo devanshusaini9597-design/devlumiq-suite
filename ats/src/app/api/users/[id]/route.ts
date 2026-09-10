@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { withPermission } from '@/lib/with-permission';
-import { ROLES } from '@/lib/roles';
+import { INVITABLE_ROLES, ROLES, isOwnerRole } from '@/lib/roles';
 import { invalidateAllSessions } from '@/lib/auth';
 
-/** PATCH /api/users/[id] — update role or active status (ADMIN only) */
+/** PATCH /api/users/[id] — update role or active status */
 export const PATCH = withPermission(
   'MANAGE_USERS',
   async (request: NextRequest, ctx, session) => {
@@ -15,7 +15,10 @@ export const PATCH = withPermission(
         return NextResponse.json({ error: 'You cannot modify your own account here' }, { status: 400 });
       }
 
-      const target = await prisma.user.findUnique({ where: { id }, select: { id: true, role: true, organizationId: true } });
+      const target = await prisma.user.findUnique({
+        where: { id },
+        select: { id: true, role: true, organizationId: true, isActive: true },
+      });
       if (!target) return NextResponse.json({ error: 'User not found' }, { status: 404 });
       if (session.organizationId && target.organizationId !== session.organizationId) {
         return NextResponse.json({ error: 'User not found' }, { status: 404 });
@@ -30,10 +33,38 @@ export const PATCH = withPermission(
         if (!Object.keys(ROLES).includes(role)) {
           return NextResponse.json({ error: 'Invalid role' }, { status: 400 });
         }
+        if (role === 'OWNER' || role === 'SUPER_ADMIN') {
+          return NextResponse.json(
+            { error: 'Ownership can only be transferred from Suite portal → Team. Super Admin is reserved.' },
+            { status: 403 },
+          );
+        }
+        if (isOwnerRole(target.role)) {
+          return NextResponse.json(
+            { error: 'Cannot change the Owner role here. Transfer ownership from Suite portal → Team.' },
+            { status: 403 },
+          );
+        }
+        if (!INVITABLE_ROLES.includes(role as (typeof INVITABLE_ROLES)[number]) && role !== 'ADMIN') {
+          return NextResponse.json({ error: 'Invalid role' }, { status: 400 });
+        }
+        // Only Owner can promote to Admin (or another Owner via transfer API)
+        if (role === 'ADMIN' && !isOwnerRole(session.role) && session.role !== 'SUPER_ADMIN') {
+          return NextResponse.json(
+            { error: 'Only the Owner can promote users to Administrator.' },
+            { status: 403 },
+          );
+        }
         updates.role = role;
       }
 
       if (body.isActive !== undefined) {
+        if (isOwnerRole(target.role) && body.isActive === false) {
+          return NextResponse.json(
+            { error: 'The Owner account cannot be deactivated. Transfer ownership first.' },
+            { status: 403 },
+          );
+        }
         updates.isActive = Boolean(body.isActive);
       }
 
@@ -49,7 +80,6 @@ export const PATCH = withPermission(
         select: { id: true, name: true, email: true, role: true, isActive: true },
       });
 
-      // Log the role/status change and invalidate sessions so new permissions take effect immediately
       if (updates.role || updates.isActive === false) {
         await invalidateAllSessions(id);
       }
@@ -71,7 +101,7 @@ export const PATCH = withPermission(
   },
 );
 
-/** DELETE /api/users/[id] — deactivate (soft delete) a user (ADMIN only) */
+/** DELETE /api/users/[id] — deactivate (soft delete) */
 export const DELETE = withPermission(
   'MANAGE_USERS',
   async (_req: NextRequest, ctx, session) => {
@@ -82,11 +112,19 @@ export const DELETE = withPermission(
         return NextResponse.json({ error: 'You cannot deactivate your own account' }, { status: 400 });
       }
 
-      if (session.organizationId) {
-        const target = await prisma.user.findUnique({ where: { id }, select: { organizationId: true } });
-        if (!target || target.organizationId !== session.organizationId) {
-          return NextResponse.json({ error: 'User not found' }, { status: 404 });
-        }
+      const target = await prisma.user.findUnique({
+        where: { id },
+        select: { organizationId: true, role: true },
+      });
+      if (!target) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      if (session.organizationId && target.organizationId !== session.organizationId) {
+        return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      }
+      if (isOwnerRole(target.role)) {
+        return NextResponse.json(
+          { error: 'The Owner account cannot be removed. Transfer ownership first.' },
+          { status: 403 },
+        );
       }
 
       await prisma.user.update({
@@ -94,7 +132,6 @@ export const DELETE = withPermission(
         data: { isActive: false },
       });
 
-      // Kick the user out of all active sessions immediately
       await invalidateAllSessions(id);
 
       await prisma.userActivityLog.create({

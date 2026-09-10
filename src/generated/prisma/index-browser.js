@@ -152,10 +152,50 @@ exports.Prisma.PlatformTenantScalarFieldEnum = {
   slug: 'slug',
   atsOrgId: 'atsOrgId',
   hrmsCompanyId: 'hrmsCompanyId',
+  ownerUserId: 'ownerUserId',
   isSuspended: 'isSuspended',
   suspendedAt: 'suspendedAt',
   atsPlan: 'atsPlan',
   hrmsPlan: 'hrmsPlan',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.PlatformIntegrationConnectionScalarFieldEnum = {
+  id: 'id',
+  platformTenantId: 'platformTenantId',
+  provider: 'provider',
+  app: 'app',
+  status: 'status',
+  enabled: 'enabled',
+  hasToken: 'hasToken',
+  externalId: 'externalId',
+  lastSyncedAt: 'lastSyncedAt',
+  lastError: 'lastError',
+  metadataJson: 'metadataJson',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.PlatformSsoConfigScalarFieldEnum = {
+  id: 'id',
+  platformTenantId: 'platformTenantId',
+  provider: 'provider',
+  enabled: 'enabled',
+  autoProvision: 'autoProvision',
+  domain: 'domain',
+  enforceSso: 'enforceSso',
+  metadataJson: 'metadataJson',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.PlatformDataResidencyScalarFieldEnum = {
+  id: 'id',
+  platformTenantId: 'platformTenantId',
+  primaryRegion: 'primaryRegion',
+  backupRegion: 'backupRegion',
+  complianceJson: 'complianceJson',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -170,10 +210,71 @@ exports.Prisma.PlatformUserScalarFieldEnum = {
   hrmsAuthUserId: 'hrmsAuthUserId',
   role: 'role',
   isActive: 'isActive',
+  mustChangePassword: 'mustChangePassword',
+  inviteToken: 'inviteToken',
+  inviteTokenExpiry: 'inviteTokenExpiry',
   tokenVersion: 'tokenVersion',
   lastLoginAt: 'lastLoginAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
+};
+
+exports.Prisma.PlatformUserSessionScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  ipAddress: 'ipAddress',
+  userAgent: 'userAgent',
+  createdAt: 'createdAt',
+  lastSeenAt: 'lastSeenAt',
+  expiresAt: 'expiresAt',
+  revokedAt: 'revokedAt'
+};
+
+exports.Prisma.PlatformIpAllowlistScalarFieldEnum = {
+  id: 'id',
+  platformTenantId: 'platformTenantId',
+  cidr: 'cidr',
+  label: 'label',
+  createdBy: 'createdBy',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.PlatformAuditLogScalarFieldEnum = {
+  id: 'id',
+  action: 'action',
+  app: 'app',
+  performedBy: 'performedBy',
+  performedByEmail: 'performedByEmail',
+  targetTenantId: 'targetTenantId',
+  targetTenantName: 'targetTenantName',
+  metadata: 'metadata',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.VendorLicenseScalarFieldEnum = {
+  id: 'id',
+  keyHash: 'keyHash',
+  keyPrefix: 'keyPrefix',
+  label: 'label',
+  clientName: 'clientName',
+  clientEmail: 'clientEmail',
+  status: 'status',
+  maxInstalls: 'maxInstalls',
+  notes: 'notes',
+  createdAt: 'createdAt',
+  revokedAt: 'revokedAt'
+};
+
+exports.Prisma.VendorInstallScalarFieldEnum = {
+  id: 'id',
+  licenseId: 'licenseId',
+  installId: 'installId',
+  domain: 'domain',
+  operatorEmail: 'operatorEmail',
+  appVersion: 'appVersion',
+  tenantCount: 'tenantCount',
+  lastSeenAt: 'lastSeenAt',
+  createdAt: 'createdAt'
 };
 
 exports.Prisma.SortOrder = {
@@ -191,7 +292,15 @@ exports.Prisma.ModelName = {
   BlogPost: 'BlogPost',
   AdminSession: 'AdminSession',
   PlatformTenant: 'PlatformTenant',
-  PlatformUser: 'PlatformUser'
+  PlatformIntegrationConnection: 'PlatformIntegrationConnection',
+  PlatformSsoConfig: 'PlatformSsoConfig',
+  PlatformDataResidency: 'PlatformDataResidency',
+  PlatformUser: 'PlatformUser',
+  PlatformUserSession: 'PlatformUserSession',
+  PlatformIpAllowlist: 'PlatformIpAllowlist',
+  PlatformAuditLog: 'PlatformAuditLog',
+  VendorLicense: 'VendorLicense',
+  VendorInstall: 'VendorInstall'
 };
 
 /**

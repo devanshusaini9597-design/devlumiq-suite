@@ -12,6 +12,10 @@ interface ModalProps {
   children: React.ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full';
   showClose?: boolean;
+  /** Overlay z-index class; use higher values for nested modals (e.g. z-[110]). */
+  zClassName?: string;
+  /** When true, clicking the backdrop closes the modal. Default false (X / Escape only). */
+  closeOnBackdrop?: boolean;
 }
 
 const sizeClasses = {
@@ -23,7 +27,17 @@ const sizeClasses = {
   full: 'max-w-[90vw] max-h-[90vh]',
 };
 
-export function Modal({ open, onClose, title, description, children, size = 'md', showClose = true }: ModalProps) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  description,
+  children,
+  size = 'md',
+  showClose = true,
+  zClassName = 'z-[90]',
+  closeOnBackdrop = false,
+}: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,15 +54,15 @@ export function Modal({ open, onClose, title, description, children, size = 'md'
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div className={`fixed inset-0 ${zClassName} flex items-center justify-center p-3 sm:p-4 overflow-y-auto`}>
           {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
-            className="absolute inset-0 bg-stone-900/55"
-            onClick={onClose}
+            className="absolute inset-0 bg-stone-900/55 backdrop-blur-sm"
+            onClick={closeOnBackdrop ? onClose : undefined}
             aria-hidden
           />
           <motion.div

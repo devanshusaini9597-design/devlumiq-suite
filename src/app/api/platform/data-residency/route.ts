@@ -1,11 +1,22 @@
 /**
- * Data Residency API - Multi-Region Configuration
+ * Data Residency API — region catalog + durable PlatformDataResidency prefs.
  */
-
 import { NextRequest, NextResponse } from 'next/server';
-import DataResidencyManager, { REGIONS, DataRegion } from '@/lib/data-residency';
+import DataResidencyManager, { REGIONS, type DataRegion } from '@/lib/data-residency';
+import { getPlatformSession } from '@/lib/platform-auth';
+import { prisma } from '@/lib/blog-db';
 
 const residencyManager = new DataResidencyManager();
+
+async function assertTenantAccess(tenantId: string) {
+  const user = await getPlatformSession();
+  if (!user) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
+  if (user.role === 'SUPER_ADMIN') return { user, tenantId };
+  if (user.platformTenantId !== tenantId) {
+    return { error: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
+  }
+  return { user, tenantId };
+}
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -14,18 +25,13 @@ export async function GET(request: NextRequest) {
 
   switch (action) {
     case 'regions': {
-      const gdprRequired = searchParams.get('gdpr') === 'true';
-      const hipaaRequired = searchParams.get('hipaa') === 'true';
-      const soc2Required = searchParams.get('soc2') === 'true';
-
       const regions = residencyManager.getAvailableRegions({
-        gdprRequired,
-        hipaaRequired,
-        soc2Required,
+        gdprRequired: searchParams.get('gdpr') === 'true',
+        hipaaRequired: searchParams.get('hipaa') === 'true',
+        soc2Required: searchParams.get('soc2') === 'true',
       });
-
       return NextResponse.json({
-        regions: regions.map(r => ({
+        regions: regions.map((r) => ({
           id: r.id,
           name: r.name,
           location: r.location,
@@ -40,7 +46,7 @@ export async function GET(request: NextRequest) {
 
     case 'all-regions': {
       return NextResponse.json({
-        regions: Object.values(REGIONS).map(r => ({
+        regions: Object.values(REGIONS).map((r) => ({
           id: r.id,
           name: r.name,
           location: r.location,
@@ -53,69 +59,39 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    case 'recommend': {
-      const country = searchParams.get('country');
-      if (!country) {
-        return NextResponse.json({ error: 'country required' }, { status: 400 });
-      }
-
-      const recommended = residencyManager.getRecommendedRegion(country);
-      const region = REGIONS[recommended];
-
-      return NextResponse.json({
-        recommendedRegion: {
-          id: region.id,
-          name: region.name,
-          location: region.location,
-          gdprCompliant: region.gdprCompliant,
-        },
-      });
-    }
-
     case 'tenant-config': {
       if (!tenantId) {
         return NextResponse.json({ error: 'tenantId required' }, { status: 400 });
       }
+      const access = await assertTenantAccess(tenantId);
+      if ('error' in access && access.error) return access.error;
 
-      const config = residencyManager.getTenantConfig(tenantId);
-      if (!config) {
-        return NextResponse.json({ configured: false });
+      const row = await prisma.platformDataResidency.findUnique({
+        where: { platformTenantId: tenantId },
+      });
+      if (!row) {
+        return NextResponse.json({ configured: false, region: 'us-east' });
       }
-
       return NextResponse.json({
         configured: true,
+        region: row.primaryRegion,
+        residency: {
+          region: row.primaryRegion,
+          availableRegions: Object.values(REGIONS)
+            .filter((r) => r.available)
+            .map((r) => ({ id: r.id, label: r.name })),
+        },
         config: {
-          primaryRegion: config.primaryRegion,
-          backupRegion: config.backupRegion,
-          dataTypes: config.dataTypes,
-          retentionPolicy: config.retentionPolicy,
-          encryptionConfig: {
-            atRest: config.encryptionConfig.atRest,
-            inTransit: config.encryptionConfig.inTransit,
-            keyManagement: config.encryptionConfig.keyManagement,
-          },
-          complianceFlags: config.complianceFlags,
+          primaryRegion: row.primaryRegion,
+          backupRegion: row.backupRegion,
         },
       });
-    }
-
-    case 'compliance-report': {
-      if (!tenantId) {
-        return NextResponse.json({ error: 'tenantId required' }, { status: 400 });
-      }
-
-      const report = residencyManager.getDataLocationReport(tenantId);
-      if (!report) {
-        return NextResponse.json({ error: 'Tenant not configured' }, { status: 404 });
-      }
-
-      return NextResponse.json(report);
     }
 
     default:
       return NextResponse.json({
         message: 'Data Residency API',
-        actions: ['regions', 'all-regions', 'recommend', 'tenant-config', 'compliance-report'],
+        actions: ['regions', 'all-regions', 'tenant-config'],
       });
   }
 }
@@ -124,101 +100,64 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { action, tenantId } = body;
-
     if (!tenantId) {
       return NextResponse.json({ error: 'tenantId required' }, { status: 400 });
     }
 
-    switch (action) {
-      case 'configure': {
-        const { 
-          primaryRegion, 
-          backupRegion, 
-          complianceRequirements, 
-          retentionDays,
-          encryption,
-          customerKeyId,
-        } = body;
+    const access = await assertTenantAccess(tenantId);
+    if ('error' in access && access.error) return access.error;
 
-        if (!primaryRegion) {
-          return NextResponse.json({ error: 'primaryRegion required' }, { status: 400 });
-        }
+    if (action === 'configure' || !action) {
+      const primaryRegion = (body.primaryRegion || body.region) as string;
+      if (!primaryRegion || !REGIONS[primaryRegion as DataRegion]) {
+        return NextResponse.json({ error: 'Invalid region' }, { status: 400 });
+      }
 
-        // Validate region
-        if (!REGIONS[primaryRegion as DataRegion]) {
-          return NextResponse.json({ error: 'Invalid region' }, { status: 400 });
-        }
+      const row = await prisma.platformDataResidency.upsert({
+        where: { platformTenantId: tenantId },
+        create: {
+          platformTenantId: tenantId,
+          primaryRegion,
+          backupRegion: body.backupRegion || null,
+          complianceJson: body.complianceRequirements
+            ? JSON.stringify(body.complianceRequirements)
+            : null,
+        },
+        update: {
+          primaryRegion,
+          backupRegion: body.backupRegion || null,
+          complianceJson: body.complianceRequirements
+            ? JSON.stringify(body.complianceRequirements)
+            : undefined,
+        },
+      });
 
-        const config = await residencyManager.configureTenant({
+      // Also update in-memory manager for any legacy callers
+      try {
+        await residencyManager.configureTenant({
           tenantId,
           primaryRegion: primaryRegion as DataRegion,
-          backupRegion: backupRegion as DataRegion | undefined,
-          complianceRequirements,
-          retentionDays,
-          encryption,
-          customerKeyId,
+          backupRegion: body.backupRegion as DataRegion | undefined,
         });
-
-        return NextResponse.json({
-          success: true,
-          config: {
-            primaryRegion: config.primaryRegion,
-            backupRegion: config.backupRegion,
-            complianceFlags: config.complianceFlags,
-          },
-        });
+      } catch {
+        /* optional */
       }
 
-      case 'check-transfer': {
-        const { sourceRegion, targetRegion, dataType } = body;
-        
-        if (!sourceRegion || !targetRegion || !dataType) {
-          return NextResponse.json(
-            { error: 'sourceRegion, targetRegion, and dataType required' },
-            { status: 400 }
-          );
-        }
-
-        const allowed = residencyManager.isTransferAllowed(
-          sourceRegion as DataRegion,
-          targetRegion as DataRegion,
-          dataType
-        );
-
-        return NextResponse.json({
-          allowed,
-          reason: allowed 
-            ? 'Transfer permitted' 
-            : 'Transfer may violate data residency requirements (e.g., GDPR)',
-        });
-      }
-
-      case 'get-database-url': {
-        const url = residencyManager.getDatabaseUrl(tenantId);
-        // Don't return the actual URL, just confirm it's configured
-        return NextResponse.json({
-          configured: !!url,
-          region: residencyManager.getTenantConfig(tenantId)?.primaryRegion || 'default',
-        });
-      }
-
-      case 'get-storage-config': {
-        const storage = residencyManager.getStorageConfig(tenantId);
-        return NextResponse.json({
-          region: storage.region,
-          provider: storage.provider,
-          bucket: storage.bucket,
-        });
-      }
-
-      default:
-        return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+      return NextResponse.json({
+        success: true,
+        config: {
+          primaryRegion: row.primaryRegion,
+          backupRegion: row.backupRegion,
+        },
+      });
     }
+
+    return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
   } catch (error) {
     console.error('Data residency error:', error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Data residency operation failed' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

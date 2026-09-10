@@ -40,6 +40,7 @@ const PUBLIC_API_PATHS = [
   '/api/auth/sso/oidc',
   '/api/auth/sso/saml',
   '/api/auth/mfa',
+  '/api/auth/platform-handoff',
   '/api/scim',
   '/api/integrations/oauth',
   '/api/webhooks',
@@ -147,7 +148,26 @@ async function extractPlatformSession(cookieValue: string): Promise<EdgeSession 
   const payload = await verifyHs256Jwt(cookieValue, secret);
   if (!payload) return null;
 
-  // Native platform JWT shape
+  // Native platform JWT shape (platformUserId from landing, or userId)
+  const platformUserId =
+    typeof payload.platformUserId === 'string'
+      ? payload.platformUserId
+      : typeof payload.userId === 'string'
+        ? payload.userId
+        : null;
+  if (platformUserId && payload.role === 'SUPER_ADMIN') {
+    return {
+      userId: platformUserId,
+      role: 'SUPER_ADMIN',
+      organizationId:
+        typeof payload.atsOrgId === 'string'
+          ? payload.atsOrgId
+          : typeof payload.organizationId === 'string'
+            ? payload.organizationId
+            : null,
+    };
+  }
+
   if (typeof payload.userId === 'string') {
     return {
       userId: payload.userId,
@@ -211,6 +231,13 @@ export async function middleware(request: NextRequest) {
   if (pathname.startsWith('/super-admin')) {
     const landing = getLandingUrl(request.nextUrl.origin);
     return applyCsp(NextResponse.redirect(`${landing}/super-admin`), nonce);
+  }
+
+  // Unified platform: operator bootstrap lives on the landing app (single
+  // platform identity). The legacy per-app /setup bootstrap API is retired.
+  if (pathname === '/setup') {
+    const landing = getLandingUrl(request.nextUrl.origin);
+    return applyCsp(NextResponse.redirect(`${landing}/setup`), nonce);
   }
 
   const isDashboard = pathname.startsWith('/dashboard');

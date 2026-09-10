@@ -42,7 +42,7 @@ export function requireSharedSecret(
     provided = h === 'authorization' ? v.replace(/^Bearer\s+/i, '').trim() : v.trim();
     if (provided) break;
   }
-  if (!provided && opts?.queryParam) {
+  if (!provided && opts?.queryParam && !isProduction()) {
     provided = new URL(req.url).searchParams.get(opts.queryParam)?.trim() || '';
   }
 

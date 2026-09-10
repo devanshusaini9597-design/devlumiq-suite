@@ -4,15 +4,34 @@ import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  ArrowLeft, Briefcase, Building2, MapPin, Users, UserCircle, Globe,
-  Calendar, TrendingUp, Clock, CheckCircle2, Mail, ChevronLeft, ChevronRight,
-  Sparkles, Target, Eye
+import {
+  ArrowLeft,
+  Briefcase,
+  Building2,
+  MapPin,
+  Users,
+  UserCircle,
+  Globe,
+  Calendar,
+  Clock,
+  CheckCircle2,
+  Mail,
+  ChevronLeft,
+  ChevronRight,
+  Sparkles,
+  Target,
+  Eye,
+  ExternalLink,
+  Edit3,
+  Search,
 } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { PremiumSelect } from '@/components/ui/PremiumSelect';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import { stageToDisplay } from '@/lib/api-helpers';
 import { JobBoardIntegration } from '@/components/premium/JobBoardIntegration';
+import { useDragScroll } from '@/hooks/useDragScroll';
+import { loadFieldOptions } from '@/lib/candidate-field-options';
 
 type JobDetail = {
   id: string;
@@ -23,7 +42,13 @@ type JobDetail = {
   status: string;
   applicants: number;
   postedAt: string;
-  applications: { id: string; candidateId: string; candidateName: string; candidateEmail: string; stage: string }[];
+  applications: {
+    id: string;
+    candidateId: string;
+    candidateName: string;
+    candidateEmail: string;
+    stage: string;
+  }[];
 };
 
 const statusColors: Record<string, string> = {
@@ -32,7 +57,7 @@ const statusColors: Record<string, string> = {
   INTERVIEW: 'bg-violet-50 text-violet-700 border-violet-200',
   OFFER: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   HIRED: 'bg-green-50 text-green-700 border-green-200',
-  JOINED: 'bg-brand-50 text-brand-700 border-brand-200',
+  JOINED: 'bg-teal-50 text-teal-700 border-teal-200',
   REJECTED: 'bg-red-50 text-red-700 border-red-200',
   DROPPED: 'bg-stone-50 text-stone-600 border-stone-200',
 };
@@ -55,6 +80,9 @@ export default function JobDetailPage() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
   const [activeTab, setActiveTab] = useState<'applicants' | 'boards'>('applicants');
+  const [stageFilter, setStageFilter] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const tableScrollRef = useDragScroll<HTMLDivElement>('x');
 
   useEffect(() => {
     if (!id) {
@@ -72,13 +100,64 @@ export default function JobDetailPage() {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
+
+  const pipelineStages = useMemo(() => {
+    const fromOptions = loadFieldOptions().statuses;
+    const fromApps = new Set<string>();
+    (job?.applications ?? []).forEach((a) => fromApps.add(stageToDisplay(a.stage)));
+    const merged = [...fromOptions];
+    fromApps.forEach((s) => {
+      if (!merged.some((x) => x.toLowerCase() === s.toLowerCase())) merged.push(s);
+    });
+    return merged;
+  }, [job]);
+
+  const applications = job?.applications ?? [];
+
+  const filteredApps = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return applications.filter((a) => {
+      const display = stageToDisplay(a.stage);
+      const matchStage =
+        !stageFilter ||
+        display.toLowerCase() === stageFilter.toLowerCase() ||
+        a.stage.toLowerCase() === stageFilter.toLowerCase();
+      const matchSearch =
+        !q ||
+        a.candidateName.toLowerCase().includes(q) ||
+        (a.candidateEmail || '').toLowerCase().includes(q);
+      return matchStage && matchSearch;
+    });
+  }, [applications, stageFilter, searchQuery]);
+
+  const stageCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    applications.forEach((a) => {
+      const d = stageToDisplay(a.stage);
+      counts[d] = (counts[d] ?? 0) + 1;
+    });
+    return counts;
+  }, [applications]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [stageFilter, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredApps.length / PER_PAGE));
+  const safePage = Math.min(page, totalPages - 1);
+  const pageApplications = filteredApps.slice(safePage * PER_PAGE, (safePage + 1) * PER_PAGE);
 
   if (loading && !job) {
     return (
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-        <Link href="/dashboard/jobs" className="inline-flex items-center gap-2 text-brand-600 font-semibold hover:underline">
+        <Link
+          href="/dashboard/jobs"
+          className="inline-flex items-center gap-2 text-brand-600 font-semibold hover:underline"
+        >
           <ArrowLeft className="w-4 h-4" /> {t('jobs.backToJobs') ?? 'Back to Open Positions'}
         </Link>
         <div className="rounded-2xl border border-stone-200/80 bg-white overflow-hidden shadow-[var(--shadow-card)] animate-pulse">
@@ -99,7 +178,10 @@ export default function JobDetailPage() {
   if (!job) {
     return (
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-        <Link href="/dashboard/jobs" className="inline-flex items-center gap-2 text-brand-600 font-semibold hover:underline">
+        <Link
+          href="/dashboard/jobs"
+          className="inline-flex items-center gap-2 text-brand-600 font-semibold hover:underline"
+        >
           <ArrowLeft className="w-4 h-4" /> {t('jobs.backToJobs') ?? 'Back to Open Positions'}
         </Link>
         <EmptyState message={t('common.noRecordFound') ?? 'No record found.'} />
@@ -107,82 +189,86 @@ export default function JobDetailPage() {
     );
   }
 
-  const applications = job.applications ?? [];
-  const totalPages = Math.max(1, Math.ceil(applications.length / PER_PAGE));
-  const safePage = Math.min(page, totalPages - 1);
-  const pageApplications = applications.slice(safePage * PER_PAGE, (safePage + 1) * PER_PAGE);
-
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
-      className="space-y-6"
+      className="space-y-6 overflow-x-hidden"
     >
-      <Link href="/dashboard/jobs" className="inline-flex items-center gap-2 text-brand-600 font-semibold hover:underline">
-        <ArrowLeft className="w-4 h-4" /> {t('jobs.backToJobs') ?? 'Back to Open Positions'}
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href="/dashboard/jobs"
+          className="inline-flex items-center gap-2 text-brand-600 font-semibold hover:underline"
+        >
+          <ArrowLeft className="w-4 h-4" /> {t('jobs.backToJobs') ?? 'Back to Open Positions'}
+        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/dashboard/jobs/${job.id}/edit`}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-stone-200 bg-white text-stone-700 text-sm font-semibold hover:bg-stone-50"
+          >
+            <Edit3 className="w-4 h-4" /> Edit
+          </Link>
+          <Link
+            href={`/careers/${job.id}`}
+            target="_blank"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-teal-200 bg-teal-50 text-teal-700 text-sm font-semibold hover:bg-teal-100"
+          >
+            <ExternalLink className="w-4 h-4" /> Public page
+          </Link>
+        </div>
+      </div>
 
-      {/* Premium Job Header Card */}
       <div className="rounded-2xl border border-stone-200/80 bg-white overflow-hidden shadow-lg shadow-stone-200/50">
-        {/* Top gradient bar */}
         <div className="h-1.5 bg-gradient-to-r from-brand-500 via-teal-500 to-emerald-500" />
-        
+
         <div className="p-6 sm:p-8 border-b border-stone-100">
           <div className="flex flex-col lg:flex-row lg:items-start gap-6">
-            {/* Left: Icon & Title */}
-            <div className="flex items-start gap-4">
-              <motion.div 
-                whileHover={{ scale: 1.05 }}
-                className="w-16 h-16 rounded-2xl bg-gradient-to-br from-brand-100 to-teal-100 flex items-center justify-center flex-shrink-0 shadow-lg shadow-brand-100"
-              >
+            <div className="flex items-start gap-4 min-w-0">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-brand-100 to-teal-100 flex items-center justify-center flex-shrink-0 shadow-lg shadow-brand-100">
                 <Briefcase className="w-8 h-8 text-brand-600" />
-              </motion.div>
+              </div>
               <div className="flex-1 min-w-0">
-                <h1 className="text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">{job.title}</h1>
+                <h1 className="text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight truncate">
+                  {job.title}
+                </h1>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3 text-sm text-stone-600">
                   <span className="flex items-center gap-1.5">
-                    <div className="w-6 h-6 rounded-md bg-stone-100 flex items-center justify-center">
-                      <Building2 className="w-3.5 h-3.5 text-stone-500" />
-                    </div>
+                    <Building2 className="w-3.5 h-3.5 text-stone-400" />
                     {job.department}
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <div className="w-6 h-6 rounded-md bg-stone-100 flex items-center justify-center">
-                      <MapPin className="w-3.5 h-3.5 text-stone-500" />
-                    </div>
+                    <MapPin className="w-3.5 h-3.5 text-stone-400" />
                     {job.location}
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <div className="w-6 h-6 rounded-md bg-stone-100 flex items-center justify-center">
-                      <Calendar className="w-3.5 h-3.5 text-stone-500" />
-                    </div>
+                    <Calendar className="w-3.5 h-3.5 text-stone-400" />
                     {job.type}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Right: Stats */}
             <div className="flex flex-wrap gap-3 lg:ml-auto">
               <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-50 to-green-50 border border-emerald-200/50">
-                <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <div className="w-2 h-2 rounded-full bg-emerald-500" />
                 <span className="text-sm font-bold text-emerald-700">{job.status}</span>
               </div>
               <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-brand-50 to-blue-50 border border-brand-200/50">
                 <Users className="w-4 h-4 text-brand-600" />
-                <span className="text-sm font-bold text-brand-700">{job.applicants} Applicants</span>
+                <span className="text-sm font-bold text-brand-700">
+                  {job.applicants} Applicants
+                </span>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Premium Responsive Tabs */}
         <div className="border-b border-stone-100 bg-stone-50/50">
           <nav className="flex flex-col sm:flex-row gap-2 sm:gap-1 px-4 sm:px-8 py-2 sm:py-0">
-            <motion.button
-              whileHover={{ y: -1 }}
-              whileTap={{ scale: 0.98 }}
+            <button
+              type="button"
               onClick={() => setActiveTab('applicants')}
               className={`flex items-center justify-center sm:justify-start gap-2 px-4 sm:px-5 py-3 sm:py-4 text-sm font-semibold border-2 sm:border-b-2 sm:border-t-0 sm:border-x-0 rounded-xl sm:rounded-none transition-all ${
                 activeTab === 'applicants'
@@ -190,19 +276,14 @@ export default function JobDetailPage() {
                   : 'border-transparent text-stone-500 hover:text-stone-700 hover:bg-white/50'
               }`}
             >
-              <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                activeTab === 'applicants' ? 'bg-brand-100' : 'bg-stone-100'
-              }`}>
-                <Users className="w-4 h-4" />
-              </div>
+              <Users className="w-4 h-4" />
               <span>Applicants</span>
               <span className="ml-1 px-2 py-0.5 rounded-full text-xs bg-stone-100 text-stone-600">
                 {applications.length}
               </span>
-            </motion.button>
-            <motion.button
-              whileHover={{ y: -1 }}
-              whileTap={{ scale: 0.98 }}
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab('boards')}
               className={`flex items-center justify-center sm:justify-start gap-2 px-4 sm:px-5 py-3 sm:py-4 text-sm font-semibold border-2 sm:border-b-2 sm:border-t-0 sm:border-x-0 rounded-xl sm:rounded-none transition-all ${
                 activeTab === 'boards'
@@ -210,162 +291,211 @@ export default function JobDetailPage() {
                   : 'border-transparent text-stone-500 hover:text-stone-700 hover:bg-white/50'
               }`}
             >
-              <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                activeTab === 'boards' ? 'bg-brand-100' : 'bg-stone-100'
-              }`}>
-                <Globe className="w-4 h-4" />
-              </div>
+              <Globe className="w-4 h-4" />
               <span>Job Boards</span>
-            </motion.button>
+            </button>
           </nav>
         </div>
 
         <div className="p-4 sm:p-6">
           {activeTab === 'applicants' ? (
             applications.length === 0 ? (
-              <EmptyState
-                message={t('common.noRecordFound') ?? 'No record found.'}
-                subMessage={t('jobs.noApplicantsYet') ?? 'No applicants for this job yet.'}
-                icon={Users}
-              />
+              <div className="py-10 text-center space-y-4">
+                <EmptyState
+                  message={t('jobs.noApplicantsYet') ?? 'No applicants for this job yet.'}
+                  subMessage="Share the public careers page so candidates can apply."
+                  icon={Users}
+                />
+                <Link
+                  href={`/careers/${job.id}`}
+                  target="_blank"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-brand-600 to-teal-600 text-white text-sm font-semibold shadow-lg shadow-brand-500/20"
+                >
+                  <ExternalLink className="w-4 h-4" />
+                  Open careers apply page
+                </Link>
+              </div>
             ) : (
               <>
-                {/* Premium Stats Bar */}
-                <div className="flex flex-wrap gap-3 mb-6">
-                  {['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED'].map((stage) => {
-                    const count = applications.filter(a => a.stage === stage).length;
+                <div className="flex flex-col lg:flex-row gap-3 mb-4">
+                  <div className="relative flex-1 min-w-0">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search applicants…"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-stone-200 bg-stone-50/50 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 outline-none text-sm font-medium"
+                    />
+                  </div>
+                  <div className="w-full lg:w-56">
+                    <PremiumSelect
+                      value={stageFilter}
+                      onChange={setStageFilter}
+                      allowEmpty
+                      emptyLabel="All stages"
+                      placeholder="All stages"
+                      options={pipelineStages.map((s) => ({
+                        value: s,
+                        label: `${s}${stageCounts[s] ? ` (${stageCounts[s]})` : ''}`,
+                      }))}
+                    />
+                  </div>
+                </div>
+
+                <div
+                  className="flex gap-2 overflow-x-auto pb-3 mb-2 scrollbar-hide"
+                  style={{ WebkitOverflowScrolling: 'touch' }}
+                >
+                  {pipelineStages.map((stage) => {
+                    const count = stageCounts[stage] ?? 0;
                     if (count === 0) return null;
+                    const code = stage.toUpperCase().replace(/\s+/g, '_');
                     return (
-                      <motion.div 
+                      <button
                         key={stage}
-                        initial={{ opacity: 0, scale: 0.9 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold border ${statusColors[stage]}`}
+                        type="button"
+                        onClick={() =>
+                          setStageFilter(stageFilter === stage ? '' : stage)
+                        }
+                        className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition-all ${
+                          stageFilter === stage
+                            ? 'ring-2 ring-brand-400 ' +
+                              (statusColors[code] ?? 'bg-brand-50 text-brand-700 border-brand-200')
+                            : statusColors[code] ??
+                              'bg-stone-50 text-stone-600 border-stone-200'
+                        }`}
                       >
-                        {statusIcons[stage]}
-                        {count} {stageToDisplay(stage)}
-                      </motion.div>
+                        {statusIcons[code]}
+                        {count} {stage}
+                      </button>
                     );
                   })}
                 </div>
 
-                {/* Premium Applicants Table */}
-                <div className="overflow-x-auto -mx-1 px-1">
-                  <table className="w-full border-collapse">
+                <div
+                  ref={tableScrollRef}
+                  className="overflow-x-auto rounded-xl border border-stone-200"
+                  style={{ WebkitOverflowScrolling: 'touch' }}
+                >
+                  <table className="w-full border-collapse table-fixed" style={{ minWidth: '640px' }}>
+                    <colgroup>
+                      <col style={{ width: '32%' }} />
+                      <col style={{ width: '30%' }} />
+                      <col style={{ width: '22%' }} />
+                      <col style={{ width: '16%' }} />
+                    </colgroup>
                     <thead>
-                      <tr className="border-b-2 border-stone-200">
-                        <th className="text-left py-4 px-4 text-xs font-bold text-stone-500 uppercase tracking-wider">{t('candidates.candidate') ?? 'Candidate'}</th>
-                        <th className="text-left py-4 px-4 text-xs font-bold text-stone-500 uppercase tracking-wider hidden sm:table-cell">Email</th>
-                        <th className="text-left py-4 px-4 text-xs font-bold text-stone-500 uppercase tracking-wider">{t('candidates.status') ?? 'Stage'}</th>
-                        <th className="w-32 py-4 px-4 text-right" />
+                      <tr className="bg-stone-50 border-b border-stone-200">
+                        <th className="text-left py-3.5 px-4 text-xs font-bold text-stone-600 uppercase tracking-wider border-r border-stone-200/80">
+                          {t('candidates.candidate') ?? 'Candidate'}
+                        </th>
+                        <th className="text-left py-3.5 px-4 text-xs font-bold text-stone-600 uppercase tracking-wider border-r border-stone-200/80">
+                          Email
+                        </th>
+                        <th className="text-left py-3.5 px-4 text-xs font-bold text-stone-600 uppercase tracking-wider border-r border-stone-200/80">
+                          {t('candidates.status') ?? 'Stage'}
+                        </th>
+                        <th className="text-center py-3.5 px-4 text-xs font-bold text-stone-600 uppercase tracking-wider">
+                          Actions
+                        </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-stone-100">
+                    <tbody>
                       <AnimatePresence mode="wait">
-                        {pageApplications.map((app, idx) => (
-                          <motion.tr 
-                            key={app.id} 
-                            initial={{ opacity: 0, x: -10 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: idx * 0.03 }}
-                            className="hover:bg-stone-50/80 transition-colors group"
-                          >
-                            <td className="py-4 px-4">
-                              <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-100 to-teal-100 flex items-center justify-center text-brand-700 font-bold text-sm flex-shrink-0">
-                                  {app.candidateName.charAt(0)}
-                                </div>
-                                <span className="font-semibold text-stone-900">{app.candidateName}</span>
-                              </div>
+                        {pageApplications.length === 0 ? (
+                          <tr>
+                            <td colSpan={4} className="py-12 text-center text-sm text-stone-500">
+                              No applicants match your filters.
                             </td>
-                            <td className="py-4 px-4 hidden sm:table-cell">
-                              <div className="flex items-center gap-2 text-stone-600">
-                                <Mail className="w-4 h-4 text-stone-400" />
-                                <span className="text-sm">{app.candidateEmail}</span>
-                              </div>
-                            </td>
-                            <td className="py-4 px-4">
-                              <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border ${statusColors[app.stage] ?? 'bg-stone-50 text-stone-600 border-stone-200'}`}>
-                                {statusIcons[app.stage]}
-                                {stageToDisplay(app.stage)}
-                              </span>
-                            </td>
-                            <td className="py-4 px-4 text-right">
-                              <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-                                <Link
-                                  href={`/dashboard/candidates/${app.candidateId}`}
-                                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-brand-50 to-brand-100 text-brand-700 font-semibold text-sm hover:from-brand-100 hover:to-brand-200 transition-all shadow-sm border border-brand-200/50 group-hover:shadow-md"
-                                >
-                                  <UserCircle className="w-4 h-4" />
-                                  View
-                                </Link>
-                              </motion.div>
-                            </td>
-                          </motion.tr>
-                        ))}
+                          </tr>
+                        ) : (
+                          pageApplications.map((app, idx) => {
+                            const display = stageToDisplay(app.stage);
+                            const colorKey = app.stage.toUpperCase().replace(/\s+/g, '_');
+                            return (
+                              <motion.tr
+                                key={app.id}
+                                initial={{ opacity: 0, x: -8 }}
+                                animate={{ opacity: 1, x: 0 }}
+                                transition={{ delay: idx * 0.03 }}
+                                className="border-b border-stone-100 last:border-b-0 hover:bg-brand-50/30 transition-colors"
+                              >
+                                <td className="py-3.5 px-4 border-r border-stone-100 align-middle">
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-100 to-teal-100 flex items-center justify-center text-brand-700 font-bold text-sm flex-shrink-0">
+                                      {app.candidateName.charAt(0)}
+                                    </div>
+                                    <span className="font-semibold text-stone-900 truncate">
+                                      {app.candidateName}
+                                    </span>
+                                  </div>
+                                </td>
+                                <td className="py-3.5 px-4 border-r border-stone-100 align-middle">
+                                  <div className="flex items-center gap-2 text-stone-600 min-w-0">
+                                    <Mail className="w-4 h-4 text-stone-400 flex-shrink-0" />
+                                    <span className="text-sm truncate">{app.candidateEmail}</span>
+                                  </div>
+                                </td>
+                                <td className="py-3.5 px-4 border-r border-stone-100 align-middle">
+                                  <span
+                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border ${
+                                      statusColors[colorKey] ??
+                                      'bg-stone-50 text-stone-600 border-stone-200'
+                                    }`}
+                                  >
+                                    {statusIcons[colorKey]}
+                                    {display}
+                                  </span>
+                                </td>
+                                <td className="py-3.5 px-4 text-center align-middle">
+                                  <Link
+                                    href={`/dashboard/candidates/${app.candidateId}`}
+                                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-brand-50 to-brand-100 text-brand-700 font-semibold text-sm hover:from-brand-100 hover:to-brand-200 transition-all border border-brand-200/50"
+                                  >
+                                    <UserCircle className="w-4 h-4" />
+                                    View
+                                  </Link>
+                                </td>
+                              </motion.tr>
+                            );
+                          })
+                        )}
                       </AnimatePresence>
                     </tbody>
                   </table>
                 </div>
 
-                {/* Premium Pagination */}
                 {totalPages > 1 && (
-                  <div className="flex items-center justify-between gap-4 mt-6 pt-4 border-t border-stone-200">
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-6 pt-4 border-t border-stone-200">
                     <p className="text-sm text-stone-500">
-                      Showing <span className="font-semibold text-stone-700">{safePage * PER_PAGE + 1}–{Math.min((safePage + 1) * PER_PAGE, applications.length)}</span> of <span className="font-semibold text-stone-700">{applications.length}</span> applicants
+                      Showing{' '}
+                      <span className="font-semibold text-stone-700">
+                        {safePage * PER_PAGE + 1}–
+                        {Math.min((safePage + 1) * PER_PAGE, filteredApps.length)}
+                      </span>{' '}
+                      of{' '}
+                      <span className="font-semibold text-stone-700">{filteredApps.length}</span>
                     </p>
                     <div className="flex items-center gap-2">
-                      <motion.button
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.98 }}
+                      <button
                         type="button"
                         onClick={() => setPage((p) => Math.max(0, p - 1))}
                         disabled={safePage === 0}
-                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-stone-200 bg-white text-stone-700 font-medium text-sm hover:bg-stone-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-stone-200 bg-white text-stone-700 font-medium text-sm hover:bg-stone-50 disabled:opacity-50"
                       >
                         <ChevronLeft className="w-4 h-4" />
                         Previous
-                      </motion.button>
-                      
-                      <div className="flex items-center gap-1">
-                        {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                          let pageNum: number;
-                          if (totalPages <= 5) {
-                            pageNum = i + 1;
-                          } else if (safePage < 2) {
-                            pageNum = i + 1;
-                          } else if (safePage > totalPages - 3) {
-                            pageNum = totalPages - 4 + i;
-                          } else {
-                            pageNum = safePage - 1 + i;
-                          }
-                          return (
-                            <button
-                              key={pageNum}
-                              onClick={() => setPage(pageNum - 1)}
-                              className={`w-9 h-9 rounded-lg text-sm font-semibold transition-all ${
-                                pageNum === safePage + 1
-                                  ? 'bg-brand-500 text-white shadow-md shadow-brand-500/25'
-                                  : 'hover:bg-stone-100 text-stone-600'
-                              }`}
-                            >
-                              {pageNum}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      <motion.button
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.98 }}
+                      </button>
+                      <button
                         type="button"
                         onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
                         disabled={safePage >= totalPages - 1}
-                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-stone-200 bg-white text-stone-700 font-medium text-sm hover:bg-stone-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-stone-200 bg-white text-stone-700 font-medium text-sm hover:bg-stone-50 disabled:opacity-50"
                       >
                         Next
                         <ChevronRight className="w-4 h-4" />
-                      </motion.button>
+                      </button>
                     </div>
                   </div>
                 )}
@@ -379,4 +509,3 @@ export default function JobDetailPage() {
     </motion.div>
   );
 }
-

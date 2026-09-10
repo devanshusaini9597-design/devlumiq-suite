@@ -1,374 +1,252 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ExternalLink, Plug, RefreshCw, Search } from 'lucide-react';
+import {
+  PortalLoading,
+  PortalNoticeModal,
+  PortalShell,
+  usePortalSession,
+} from '@/components/portal/PortalShell';
+import { EntEmpty, EntSkeleton } from '@/components/enterprise/EntKit';
+import { usePortalT } from '@/lib/portal-i18n';
 
-interface Integration {
+interface AppConnection {
+  app: 'ATS' | 'HRMS';
+  status: 'connected' | 'disconnected' | 'error';
+  enabled: boolean;
+  hasToken: boolean;
+  updatedAt: string | null;
+  configureUrl: string;
+}
+
+interface HubItem {
   id: string;
   name: string;
   description: string;
   category: string;
-  icon: string;
-  website: string;
-  authType: string;
-  capabilities: string[];
-  webhookSupport: boolean;
-  bidirectionalSync: boolean;
-  status: 'available' | 'connected' | 'error' | 'coming_soon';
-  connected?: boolean;
+  website?: string;
+  status: string;
+  connected: boolean;
+  providerKey: string;
+  apps: Array<'ATS' | 'HRMS'>;
+  connections: AppConnection[];
+  primaryConfigureUrl: string | null;
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
-  job_board: 'Job Boards',
+  job_board: 'Job boards',
   calendar: 'Calendar',
   communication: 'Communication',
-  background_check: 'Background Checks',
+  background_check: 'Background checks',
   assessment: 'Assessments',
   payroll: 'Payroll',
   accounting: 'Accounting',
   storage: 'Storage',
-  analytics: 'Analytics & Automation',
-};
-
-const CATEGORY_ICONS: Record<string, string> = {
-  job_board: '💼',
-  calendar: '📅',
-  communication: '💬',
-  background_check: '🔍',
-  assessment: '📝',
-  payroll: '💰',
-  accounting: '📊',
-  storage: '📁',
-  analytics: '📈',
+  analytics: 'Analytics & automation',
 };
 
 export default function IntegrationsPage() {
-  const [integrations, setIntegrations] = useState<Integration[]>([]);
+  const { session, loading: sessionLoading, logout } = usePortalSession();
+  const pt = usePortalT();
+  const [integrations, setIntegrations] = useState<HubItem[]>([]);
+  const [connectedCount, setConnectedCount] = useState(0);
+  const [liveSynced, setLiveSynced] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [connecting, setConnecting] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [category, setCategory] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<'all' | 'connected' | 'available'>('all');
+  const [notice, setNotice] = useState<{ title: string; body: string } | null>(null);
 
-  useEffect(() => {
-    fetchIntegrations();
-  }, []);
-
-  const fetchIntegrations = async () => {
+  const load = useCallback(async () => {
+    setLoading(true);
     try {
-      // Get tenant ID from session (simplified for demo)
-      const tenantId = 'demo-tenant';
-      const response = await fetch(`/api/platform/integrations?tenantId=${tenantId}`);
-      const data = await response.json();
+      const res = await fetch('/api/platform/integrations');
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice({
+          title: 'Unable to load integrations',
+          body: data.error || 'Please refresh and try again.',
+        });
+        return;
+      }
       setIntegrations(data.integrations || []);
-    } catch (error) {
-      console.error('Failed to fetch integrations:', error);
+      setConnectedCount(data.connectedCount || 0);
+      setLiveSynced(!!data.liveSynced);
+    } catch {
+      setNotice({
+        title: 'Unable to load integrations',
+        body: 'The integrations hub could not be reached.',
+      });
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const handleConnect = async (integration: Integration) => {
-    setConnecting(integration.id);
-    
+  useEffect(() => {
+    if (session) void load();
+  }, [session, load]);
+
+  const refresh = async () => {
+    setSyncing(true);
     try {
-      if (integration.authType === 'oauth2') {
-        // Start OAuth flow
-        const response = await fetch('/api/platform/integrations', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'connect-oauth',
-            tenantId: 'demo-tenant',
-            integrationId: integration.id,
-          }),
-        });
-        const data = await response.json();
-        
-        if (data.redirectUrl) {
-          window.location.href = data.redirectUrl;
-        }
-      } else if (integration.authType === 'api_key') {
-        // Show API key input modal (simplified - show prompt)
-        const apiKey = prompt(`Enter your ${integration.name} API Key:`);
-        if (apiKey) {
-          const response = await fetch('/api/platform/integrations', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'connect-api-key',
-              tenantId: 'demo-tenant',
-              integrationId: integration.id,
-              apiKey,
-            }),
-          });
-          const data = await response.json();
-          
-          if (data.success) {
-            alert(`${integration.name} connected successfully!`);
-            fetchIntegrations();
-          } else {
-            alert(`Failed to connect: ${data.error}`);
-          }
-        }
-      }
-    } catch (error) {
-      console.error('Connection error:', error);
-      alert('Failed to connect. Please try again.');
-    } finally {
-      setConnecting(null);
-    }
-  };
-
-  const handleDisconnect = async (integration: Integration) => {
-    if (!confirm(`Disconnect ${integration.name}? This will stop syncing data.`)) {
-      return;
-    }
-
-    try {
-      const response = await fetch('/api/platform/integrations', {
+      await fetch('/api/platform/integrations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'disconnect',
-          tenantId: 'demo-tenant',
-          integrationId: integration.id,
-        }),
+        body: JSON.stringify({ action: 'refresh' }),
       });
-      const data = await response.json();
-      
-      if (data.success) {
-        fetchIntegrations();
-      }
-    } catch (error) {
-      console.error('Disconnect error:', error);
+      await load();
+    } finally {
+      setSyncing(false);
     }
   };
 
-  // Filter integrations
-  const filteredIntegrations = integrations.filter(i => {
-    if (selectedCategory && i.category !== selectedCategory) return false;
-    if (searchQuery && !i.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
-    return true;
+  const categories = useMemo(() => {
+    const set = new Set(integrations.map((i) => i.category));
+    return Array.from(set);
+  }, [integrations]);
+
+  const filtered = integrations.filter((i) => {
+    if (category && i.category !== category) return false;
+    if (filter === 'connected' && !i.connected) return false;
+    if (filter === 'available' && i.connected) return false;
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return i.name.toLowerCase().includes(q) || i.description.toLowerCase().includes(q);
   });
 
-  // Group by category
-  const groupedIntegrations = filteredIntegrations.reduce((acc, integration) => {
-    const category = integration.category;
-    if (!acc[category]) acc[category] = [];
-    acc[category].push(integration);
-    return acc;
-  }, {} as Record<string, Integration[]>);
+  if (sessionLoading || !session) return <PortalLoading />;
 
-  const categories = Object.keys(CATEGORY_LABELS);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-      </div>
-    );
-  }
+  const chip = (active: boolean) => (active ? 'ws-btn ws-btn-primary' : 'ws-btn');
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      {/* Header */}
-      <header className="bg-white dark:bg-gray-800 shadow">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <Link href="/portal" className="text-sm text-blue-600 hover:text-blue-700 mb-2 inline-block">
-                ← Back to Portal
-              </Link>
-              <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-                Integrations Marketplace
-              </h1>
-              <p className="mt-1 text-gray-600 dark:text-gray-400">
-                Integration catalog — SMTP, REST API, and webhooks are live in ATS/HRMS today. Third-party connectors below are stub or planned.
-              </p>
-            </div>
-          </div>
+    <PortalShell
+      title={pt('integrations.title')}
+      subtitle={pt('integrations.subtitle')}
+      session={session}
+      onLogout={logout}
+      actions={
+        <button type="button" onClick={() => void refresh()} disabled={syncing} className="ws-btn">
+          <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+          Sync status
+        </button>
+      }
+    >
+      <PortalNoticeModal
+        open={!!notice}
+        title={notice?.title || ''}
+        body={notice?.body || ''}
+        onClose={() => setNotice(null)}
+      />
 
-          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-900/20 px-4 py-3 text-sm text-amber-900 dark:text-amber-100">
-            This marketplace is a reference catalog, not a live connect flow. Configure built-in integrations in your ATS and HRMS dashboards.
-          </div>
+      <div className="mb-5 flex flex-wrap items-center gap-3 text-xs" style={{ color: 'var(--ws-fg-subtle)' }}>
+        <span className={`ws-status-pill ${liveSynced ? 'ws-status-ok' : 'ws-status-muted'}`}>
+          {liveSynced ? 'Live from ATS / HRMS' : 'Cached status'}
+        </span>
+        <span>{connectedCount} connected</span>
+      </div>
 
-          {/* Search and Filter */}
-          <div className="mt-6 flex flex-col sm:flex-row gap-4">
-            <div className="flex-1">
-              <input
-                type="text"
-                placeholder="Search integrations..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 
-                         bg-white dark:bg-gray-700 text-gray-900 dark:text-white
-                         focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-            <div className="flex gap-2 overflow-x-auto pb-2">
-              <button
-                onClick={() => setSelectedCategory(null)}
-                className={`px-4 py-2 rounded-lg whitespace-nowrap transition-colors
-                  ${!selectedCategory 
-                    ? 'bg-blue-600 text-white' 
-                    : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600'
-                  }`}
-              >
-                All
-              </button>
-              {categories.map(cat => (
-                <button
-                  key={cat}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`px-4 py-2 rounded-lg whitespace-nowrap transition-colors
-                    ${selectedCategory === cat
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600'
-                    }`}
-                >
-                  {CATEGORY_ICONS[cat]} {CATEGORY_LABELS[cat]}
-                </button>
-              ))}
-            </div>
-          </div>
+      <div className="flex flex-col lg:flex-row gap-3 mb-6">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -trany-1/2" style={{ color: 'var(--ws-fg-subtle)' }} />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search integrations…"
+            className="ws-input !pl-10"
+          />
         </div>
-      </header>
+        <div className="flex flex-wrap gap-2">
+          {(['all', 'connected', 'available'] as const).map((f) => (
+            <button key={f} type="button" onClick={() => setFilter(f)} className={`${chip(filter === f)} capitalize`}>
+              {f}
+            </button>
+          ))}
+        </div>
+      </div>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {Object.entries(groupedIntegrations).map(([category, categoryIntegrations]) => (
-          <div key={category} className="mb-12">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-              <span>{CATEGORY_ICONS[category]}</span>
-              {CATEGORY_LABELS[category]}
-              <span className="text-sm font-normal text-gray-500">
-                ({categoryIntegrations.length})
-              </span>
-            </h2>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {categoryIntegrations.map(integration => (
-                <div
-                  key={integration.id}
-                  className={`bg-white dark:bg-gray-800 rounded-xl shadow-sm border 
-                    ${integration.connected 
-                      ? 'border-green-500 dark:border-green-400' 
-                      : 'border-gray-200 dark:border-gray-700'
-                    }
-                    hover:shadow-md transition-shadow`}
-                >
-                  <div className="p-6">
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-2xl">
-                          {integration.name.charAt(0)}
-                        </div>
-                        <div>
-                          <h3 className="font-semibold text-gray-900 dark:text-white">
-                            {integration.name}
-                          </h3>
-                          {integration.connected && (
-                            <span className="text-xs text-green-600 dark:text-green-400 flex items-center gap-1">
-                              <span className="w-2 h-2 rounded-full bg-green-500"></span>
-                              Connected
-                            </span>
-                          )}
-                          {integration.status === 'coming_soon' && (
-                            <span className="text-xs text-amber-600 dark:text-amber-400">
-                              Planned
-                            </span>
-                          )}
-                          {integration.status === 'available' && !integration.connected && (
-                            <span className="text-xs text-gray-500 dark:text-gray-400">
-                              Catalog / stub
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
-                      {integration.description}
-                    </p>
-
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {integration.capabilities.slice(0, 3).map(cap => (
-                        <span
-                          key={cap}
-                          className="px-2 py-1 text-xs rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400"
-                        >
-                          {cap.replace(/_/g, ' ')}
-                        </span>
-                      ))}
-                      {integration.capabilities.length > 3 && (
-                        <span className="px-2 py-1 text-xs rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400">
-                          +{integration.capabilities.length - 3} more
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-4 flex items-center justify-between pt-4 border-t border-gray-100 dark:border-gray-700">
-                      <div className="flex items-center gap-3 text-xs text-gray-500">
-                        {integration.webhookSupport && (
-                          <span title="Webhook support">🔗 Webhooks</span>
-                        )}
-                        {integration.bidirectionalSync && (
-                          <span title="Two-way sync">↔️ 2-way sync</span>
-                        )}
-                      </div>
-                      
-                      <span className="text-xs text-gray-500 dark:text-gray-400">
-                        {integration.status === 'coming_soon'
-                          ? 'On roadmap'
-                          : 'Configure in ATS/HRMS — not connected here'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+      <div className="flex flex-wrap gap-2 mb-6">
+        <button type="button" onClick={() => setCategory(null)} className={chip(!category)}>
+          All categories
+        </button>
+        {categories.map((c) => (
+          <button key={c} type="button" onClick={() => setCategory(c)} className={chip(category === c)}>
+            {CATEGORY_LABELS[c] || c}
+          </button>
         ))}
+      </div>
 
-        {filteredIntegrations.length === 0 && (
-          <div className="text-center py-12">
-            <div className="text-4xl mb-4">🔌</div>
-            <h3 className="text-lg font-medium text-gray-900 dark:text-white">
-              No integrations found
-            </h3>
-            <p className="text-gray-600 dark:text-gray-400">
-              Try adjusting your search or filter
-            </p>
-          </div>
-        )}
-
-        {/* Custom Integration Request */}
-        <div className="mt-12 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl p-8 text-white">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-            <div>
-              <h3 className="text-xl font-bold">Need a custom integration?</h3>
-              <p className="mt-2 text-blue-100">
-                We can build custom integrations for enterprise customers. Connect any tool via our API or Zapier.
-              </p>
-            </div>
-            <div className="flex gap-4">
-              <a
-                href="/api/platform/gateway?action=docs"
-                target="_blank"
-                className="px-6 py-3 bg-white text-blue-600 rounded-lg font-medium hover:bg-blue-50 transition-colors"
-              >
-                View API Docs
-              </a>
-              <a
-                href="mailto:integrations@devlumiq.com"
-                className="px-6 py-3 border-2 border-white rounded-lg font-medium hover:bg-white/10 transition-colors"
-              >
-                Contact Us
-              </a>
-            </div>
-          </div>
+      {loading ? (
+        <EntSkeleton rows={8} />
+      ) : filtered.length === 0 ? (
+        <div className="ws-card px-6 py-8">
+          <EntEmpty
+            icon={<Plug className="w-5 h-5" />}
+            title="No integrations match"
+            body="Try another category or clear filters. Connect systems from ATS or HRMS to populate this hub."
+            action={
+              <button type="button" className="ws-btn" onClick={() => setCategory(null)}>
+                Clear filters
+              </button>
+            }
+          />
         </div>
-      </main>
-    </div>
+      ) : (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {filtered.map((item) => (
+            <div key={item.id} className="ws-card p-4 flex flex-col">
+              <div className="flex items-start justify-between gap-2 mb-3">
+                <div>
+                  <h3 className="text-sm font-semibold" style={{ color: 'var(--ws-fg)' }}>{item.name}</h3>
+                  <p className="text-[11px] mt-0.5" style={{ color: 'var(--ws-fg-subtle)' }}>
+                    {CATEGORY_LABELS[item.category] || item.category}
+                    {' · '}
+                    {item.apps.join(' + ')}
+                  </p>
+                </div>
+                <span className={`ws-badge ${item.connected ? 'ws-badge-ok' : 'ws-badge-muted'}`}>
+                  {item.connected ? 'Connected' : item.status === 'coming_soon' ? 'Soon' : 'Not connected'}
+                </span>
+              </div>
+              <p className="text-xs leading-relaxed flex-1" style={{ color: 'var(--ws-fg-muted)' }}>
+                {item.description}
+              </p>
+
+              <div className="mt-3 space-y-1.5">
+                {item.connections.map((c) => (
+                  <div key={c.app} className="ws-list-row text-[11px] !py-1.5">
+                    <span style={{ color: 'var(--ws-fg-subtle)' }}>{c.app}</span>
+                    <span
+                      className="ml-auto font-semibold"
+                      style={{ color: c.status === 'connected' ? 'var(--ws-ok)' : 'var(--ws-fg-subtle)' }}
+                    >
+                      {c.status === 'connected' ? 'Connected' : 'Not connected'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-4 flex items-center gap-2">
+                {item.status === 'coming_soon' ? (
+                  <button type="button" disabled className="ws-btn flex-1 justify-center opacity-60">
+                    Coming soon
+                  </button>
+                ) : item.primaryConfigureUrl ? (
+                  <a href={item.primaryConfigureUrl} className="ws-btn ws-btn-primary flex-1 justify-center">
+                    {item.connected ? 'Manage in app' : 'Configure in app'}
+                  </a>
+                ) : null}
+                {item.website && (
+                  <a href={item.website} target="_blank" rel="noreferrer" className="ws-icon-btn" aria-label="Open website">
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </PortalShell>
   );
 }

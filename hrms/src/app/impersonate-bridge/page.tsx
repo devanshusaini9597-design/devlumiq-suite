@@ -39,7 +39,9 @@ export default function ImpersonateBridgePage() {
       return;
     }
 
-    fetch(`/api/auth/impersonate?token=${encodeURIComponent(token)}`)
+    fetch(`/api/auth/impersonate?token=${encodeURIComponent(token)}`, {
+      credentials: 'include',
+    })
       .then(async (res) => {
         const data = await res.json();
         if (!res.ok) {

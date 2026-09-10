@@ -10,7 +10,10 @@ export function encryptSecret(plaintext: string): string {
   try {
     return ENC_PREFIX + encrypt(plaintext);
   } catch {
-    return plaintext;
+    // Never store credentials in plaintext. Surface a clear config error instead.
+    throw new Error(
+      'Credential encryption unavailable — set ENCRYPTION_KEY (64-char hex) on the server.',
+    );
   }
 }
 

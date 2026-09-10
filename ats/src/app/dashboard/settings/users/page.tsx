@@ -11,7 +11,9 @@ import {
 import PageHeader from '@/components/ui/PageHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { useLocale } from '@/components/providers/LocaleProvider';
-import { ROLE_DISPLAY_NAMES, ROLE_DESCRIPTIONS, ROLES, Role } from '@/lib/roles';
+import { ROLE_DISPLAY_NAMES, ROLE_DESCRIPTIONS, ROLES, Role, INVITABLE_ROLES } from '@/lib/roles';
+
+const ASSIGNABLE_ROLES = [...INVITABLE_ROLES] as Role[];
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 interface UserRow {
@@ -27,6 +29,7 @@ interface UserRow {
 // ─── Role config (color) ────────────────────────────────────────────────────
 const ROLE_STYLE: Record<Role, { bg: string; text: string; icon: React.ElementType }> = {
   SUPER_ADMIN:    { bg: 'bg-teal-100',   text: 'text-teal-700',   icon: Crown },
+  OWNER:          { bg: 'bg-amber-100',  text: 'text-amber-800',  icon: Crown },
   ADMIN:          { bg: 'bg-red-100',    text: 'text-red-700',    icon: Crown },
   RECRUITER:      { bg: 'bg-brand-100',  text: 'text-brand-700',  icon: Briefcase },
   HIRING_MANAGER: { bg: 'bg-violet-100', text: 'text-violet-700', icon: UserCog },
@@ -108,7 +111,7 @@ function InviteModal({ onClose, onCreated }: { onClose: () => void; onCreated: (
                 value={role}
                 onChange={e => setRole(e.target.value as Role)}
               >
-                {(Object.keys(ROLES) as Role[]).map(r => (
+                {ASSIGNABLE_ROLES.map(r => (
                   <option key={r} value={r}>{ROLE_DISPLAY_NAMES[r]}</option>
                 ))}
               </select>
@@ -184,8 +187,8 @@ function RoleSelect({ userId, current, onUpdated }: { userId: string; current: R
             exit={{ opacity: 0, y: 4, scale: 0.97 }}
             className="absolute left-0 top-full mt-1 z-20 bg-white border border-stone-200 rounded-xl shadow-xl min-w-[180px] overflow-hidden"
           >
-            {(Object.keys(ROLES) as Role[]).map(r => {
-              const s = ROLE_STYLE[r];
+            {ASSIGNABLE_ROLES.map(r => {
+              const s = ROLE_STYLE[r] || ROLE_STYLE.VIEWER;
               const Icon = s.icon;
               return (
                 <button

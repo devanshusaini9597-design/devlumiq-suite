@@ -45,10 +45,101 @@ const timelineColors: Record<string, { dot: string; bg: string }> = {
   Rejected: { dot: 'bg-red-500', bg: 'bg-red-50' },
 };
 
-function getSmartMatchScore(id: string): number {
-  let n = 0;
-  for (let i = 0; i < id.length; i++) n += id.charCodeAt(i);
-  return 65 + (n % 34);
+/** Avoid date-fns RangeError on invalid / missing values during render. */
+function parseValidDate(value: unknown): Date | null {
+  if (value == null || value === '') return null;
+  const d = value instanceof Date ? value : new Date(value as string | number);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function safeFormatDate(value: unknown, pattern: string, fallback = '—'): string {
+  const d = parseValidDate(value);
+  if (!d) return fallback;
+  try {
+    return format(d, pattern);
+  } catch {
+    return fallback;
+  }
+}
+
+function safeFormatDistance(value: unknown, fallback = '—'): string {
+  const d = parseValidDate(value);
+  if (!d) return fallback;
+  try {
+    return formatDistanceToNow(d, { addSuffix: true });
+  } catch {
+    return fallback;
+  }
+}
+
+/** Coerce Prisma Json skills/tags (string | object[] | string[]) into display strings. */
+function normalizeStringList(value: unknown): string[] {
+  if (value == null) return [];
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith('[')) {
+      try {
+        return normalizeStringList(JSON.parse(trimmed));
+      } catch {
+        /* fall through to split */
+      }
+    }
+    return trimmed.split(/[,;|]+/).map((s) => s.trim()).filter(Boolean);
+  }
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => {
+      if (typeof item === 'string') return item.trim();
+      if (item && typeof item === 'object') {
+        const o = item as Record<string, unknown>;
+        const label = o.name ?? o.label ?? o.skill ?? o.value;
+        return typeof label === 'string' ? label.trim() : '';
+      }
+      return '';
+    })
+    .filter(Boolean);
+}
+
+function nameInitial(name: unknown): string {
+  const s = typeof name === 'string' ? name.trim() : '';
+  return s ? s[0]!.toUpperCase() : '?';
+}
+
+/** Profile completeness 0–100 — same basis as the Candidates list Fit score. */
+function getFitScore(c: {
+  email?: string;
+  phone?: string;
+  experience?: number | null;
+  source?: string;
+  position?: string;
+  currentTitle?: string;
+  skills?: string[];
+}): number {
+  const hasSkillsField = Array.isArray(c.skills);
+  const checks: { ok: boolean; weight: number }[] = [
+    { ok: !!(c.email && String(c.email).trim()), weight: 10 },
+    { ok: !!(c.phone && String(c.phone).replace(/\D/g, '').length >= 7), weight: 15 },
+    { ok: c.experience !== null && c.experience !== undefined && Number(c.experience) >= 0, weight: 15 },
+    { ok: !!(c.source && String(c.source).trim()), weight: 10 },
+    {
+      ok: !!(
+        (c.position && String(c.position).trim()) ||
+        (c.currentTitle && String(c.currentTitle).trim())
+      ),
+      weight: 20,
+    },
+  ];
+  if (hasSkillsField) {
+    checks.push({ ok: (c.skills as string[]).length > 0, weight: 30 });
+  } else {
+    const sum = checks.reduce((s, x) => s + x.weight, 0);
+    for (const ch of checks) {
+      ch.weight = (ch.weight / sum) * 100;
+    }
+  }
+  const score = checks.reduce((s, ch) => s + (ch.ok ? ch.weight : 0), 0);
+  return Math.round(Math.min(100, Math.max(0, score)));
 }
 
 type AppItem = { id: string; jobId?: string; jobTitle: string; stage: string; createdAt?: string };
@@ -87,6 +178,7 @@ export default function CandidateProfilePage() {
   const [interviewEvents, setInterviewEvents] = useState<Array<{ id: string; title: string; start: string }>>([]);
   const [selectedInterviewId, setSelectedInterviewId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'overview' | 'resume' | 'timeline' | 'comments' | 'score' | 'assessments' | 'offer'>('overview');
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState({ name: '', email: '', phone: '', source: '' });
@@ -96,19 +188,49 @@ export default function CandidateProfilePage() {
   const [scoreModalOpen, setScoreModalOpen] = useState(false);
 
   useEffect(() => {
-    if (!id) { setLoading(false); return; }
+    if (!id) {
+      setLoading(false);
+      setLoadError('Missing candidate id.');
+      return;
+    }
     let cancelled = false;
-    fetch(`/api/candidates/${id}`, { credentials: 'include', cache: 'no-store' })
-      .then(r => r.ok ? r.json() : null)
-      .then((data: CandidateData | null) => {
-        if (!cancelled && data) {
-          setCandidate(data);
-          setEditForm({ name: data.name, email: data.email, phone: data.phone || '', source: data.source || '' });
-        }
+    setLoading(true);
+    setLoadError(null);
+    fetch(`/api/candidates/${encodeURIComponent(id)}`, { credentials: 'include', cache: 'no-store' })
+      .then(async (r) => {
+        if (r.ok) return r.json() as Promise<CandidateData>;
+        const body = await r.json().catch(() => ({}));
+        throw new Error((body as { error?: string }).error || `Unable to load candidate (${r.status})`);
       })
-      .catch(() => {})
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+      .then((data) => {
+        if (cancelled || !data) return;
+        const normalized: CandidateData = {
+          ...data,
+          name: typeof data.name === 'string' ? data.name : String(data.name ?? ''),
+          email: typeof data.email === 'string' ? data.email : String(data.email ?? ''),
+          skills: normalizeStringList(data.skills),
+          tags: normalizeStringList(data.tags),
+          applications: Array.isArray(data.applications) ? data.applications : [],
+        };
+        setCandidate(normalized);
+        setEditForm({
+          name: normalized.name,
+          email: normalized.email,
+          phone: normalized.phone || '',
+          source: normalized.source || '',
+        });
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setCandidate(null);
+        setLoadError(err instanceof Error ? err.message : 'Unable to load candidate profile.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   useEffect(() => {
@@ -196,40 +318,46 @@ export default function CandidateProfilePage() {
         id: a.id,
         type: a.stage,
         label: `Stage: ${a.stage}`,
-        date: a.createdAt ? formatDistanceToNow(new Date(a.createdAt), { addSuffix: true }) : '—',
+        date: safeFormatDistance(a.createdAt),
         rawDate: a.createdAt || '',
-        desc: `Applied for ${a.jobTitle}`,
+        desc: `Applied for ${a.jobTitle || 'role'}`,
         icon: a.stage,
       });
     });
 
     // Notes as timeline events
     notes.forEach(n => {
+      const body = typeof n.body === 'string' ? n.body : String(n.body ?? '');
       events.push({
         id: `note-${n.id}`,
         type: 'comment',
-        label: `Comment by ${n.authorName}`,
-        date: formatDistanceToNow(new Date(n.createdAt), { addSuffix: true }),
-        rawDate: n.createdAt,
-        desc: n.body.length > 80 ? n.body.slice(0, 80) + '...' : n.body,
+        label: `Comment by ${n.authorName || 'Recruiter'}`,
+        date: safeFormatDistance(n.createdAt),
+        rawDate: n.createdAt || '',
+        desc: body.length > 80 ? body.slice(0, 80) + '...' : body,
         icon: 'comment',
       });
     });
 
     // Scores as timeline events
     scores.forEach(s => {
+      const max = Number(s.maxScore) || 0;
       events.push({
         id: `score-${s.id}`,
         type: 'score',
-        label: `Scored: ${s.criteria}`,
-        date: formatDistanceToNow(new Date(s.createdAt), { addSuffix: true }),
-        rawDate: s.createdAt,
-        desc: `${s.score}/${s.maxScore} — ${s.notes || 'No notes'}`,
+        label: `Scored: ${s.criteria || 'Criteria'}`,
+        date: safeFormatDistance(s.createdAt),
+        rawDate: s.createdAt || '',
+        desc: `${s.score ?? 0}/${max || '—'} — ${s.notes || 'No notes'}`,
         icon: 'score',
       });
     });
 
-    return events.sort((a, b) => new Date(b.rawDate || 0).getTime() - new Date(a.rawDate || 0).getTime());
+    return events.sort((a, b) => {
+      const tb = parseValidDate(b.rawDate)?.getTime() ?? 0;
+      const ta = parseValidDate(a.rawDate)?.getTime() ?? 0;
+      return tb - ta;
+    });
   }, [candidate?.applications, notes, scores]);
 
   const aiInsights = useMemo(() => {
@@ -246,7 +374,13 @@ export default function CandidateProfilePage() {
   }, [candidate]);
 
   const averageScore = scores.length > 0
-    ? Math.round(scores.reduce((sum, s) => sum + (s.score / s.maxScore) * 100, 0) / scores.length)
+    ? Math.round(
+        scores.reduce((sum, s) => {
+          const max = Number(s.maxScore);
+          if (!max) return sum;
+          return sum + (Number(s.score) / max) * 100;
+        }, 0) / scores.length,
+      )
     : 0;
 
   // Loading skeleton
@@ -287,13 +421,23 @@ export default function CandidateProfilePage() {
         <div className="text-center py-16">
           <User className="w-12 h-12 text-stone-300 mx-auto mb-4" />
           <p className="text-stone-600 font-semibold">{t('profile.notFound')}</p>
-          <p className="text-sm text-stone-500 mt-1">This candidate may have been removed.</p>
+          <p className="text-sm text-stone-500 mt-1">
+            {loadError || 'This candidate may have been removed, or you may not have access.'}
+          </p>
+          <Link
+            href="/dashboard/candidates"
+            className="inline-flex mt-6 px-5 py-2.5 rounded-xl font-semibold bg-brand-600 text-white hover:bg-brand-700 transition-colors"
+          >
+            Return to candidates
+          </Link>
         </div>
       </motion.div>
     );
   }
 
-  const smartMatch = getSmartMatchScore(candidate.id);
+  const skillList = normalizeStringList(candidate.skills);
+  const tagList = normalizeStringList(candidate.tags);
+  const fitScore = getFitScore({ ...candidate, skills: skillList });
   const showOfferTab = candidate.status === 'Offer' || candidate.status === 'Hired';
 
   const tabs = [
@@ -331,7 +475,7 @@ export default function CandidateProfilePage() {
         <div className="p-5 sm:p-8 border-b border-stone-100">
           <div className="flex flex-col sm:flex-row sm:items-start gap-5">
             <motion.div whileHover={{ scale: 1.03 }} className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-brand-100 to-teal-100 flex items-center justify-center text-xl sm:text-2xl font-bold text-brand-700 border-2 border-brand-200/50 flex-shrink-0">
-              {candidate.name[0]}
+              {nameInitial(candidate.name)}
             </motion.div>
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -342,8 +486,11 @@ export default function CandidateProfilePage() {
                 <span className={`inline-flex px-2.5 py-1 rounded-lg text-xs font-bold ${(candidate.status && statusColors[candidate.status]) || 'bg-stone-100 text-stone-700'}`}>
                   {candidate.status}
                 </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-700">
-                  <Sparkles className="w-3 h-3" /> Smart Match {smartMatch}%
+                <span
+                  title="Estimated from profile completeness. Job skill match appears separately when a role is linked."
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-700 cursor-help"
+                >
+                  <Sparkles className="w-3 h-3" /> Fit score {fitScore}%
                 </span>
                 {candidate.applications?.[0]?.jobId && (
                   <SkillMatchBadge jobId={candidate.applications[0].jobId} candidateId={candidate.id} />
@@ -408,9 +555,9 @@ export default function CandidateProfilePage() {
                     <Briefcase className="w-3 h-3 text-brand-500" /> {pos}
                   </span>
                 ))}
-                {aiInsights?.appliedDate && (
+                {aiInsights?.appliedDate && parseValidDate(aiInsights.appliedDate) && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/80 border border-stone-100 text-xs font-medium text-stone-700">
-                    <Calendar className="w-3 h-3 text-brand-500" /> Applied {format(new Date(aiInsights.appliedDate), 'MMM d, yyyy')}
+                    <Calendar className="w-3 h-3 text-brand-500" /> Applied {safeFormatDate(aiInsights.appliedDate, 'MMM d, yyyy')}
                   </span>
                 )}
               </div>
@@ -493,7 +640,7 @@ export default function CandidateProfilePage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   <InfoCard icon={Briefcase} label="Position" value={candidate.position || '—'} />
                   <InfoCard icon={Building2} label="Source" value={candidate.source || '—'} />
-                  <InfoCard icon={Calendar} label="Applied" value={candidate.createdAt ? format(new Date(candidate.createdAt), 'MMM d, yyyy') : '—'} />
+                  <InfoCard icon={Calendar} label="Applied" value={safeFormatDate(candidate.createdAt, 'MMM d, yyyy')} />
                   <InfoCard icon={TrendingUp} label="Experience" value={candidate.experience ? `${candidate.experience} years` : '—'} />
                   <InfoCard icon={MapPin} label="Location" value={[candidate.city, candidate.country].filter(Boolean).join(', ') || candidate.location || '—'} />
                   <InfoCard icon={Building2} label={t('dashboard.currentCompany')} value={candidate.currentCompany || '—'} />
@@ -522,9 +669,9 @@ export default function CandidateProfilePage() {
                 {/* Skills */}
                 <div>
                   <p className="text-xs font-bold text-stone-500 uppercase tracking-wider mb-2 flex items-center gap-1.5"><Hash className="w-3.5 h-3.5" /> Skills & Technologies</p>
-                  {(candidate.skills && candidate.skills.length > 0) ? (
+                  {skillList.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5 mb-3">
-                      {candidate.skills.map((s, i) => (
+                      {skillList.map((s, i) => (
                         <span key={i} className="px-2.5 py-1 bg-brand-50 text-brand-700 rounded-lg text-xs font-medium border border-brand-200">{s}</span>
                       ))}
                     </div>
@@ -535,11 +682,11 @@ export default function CandidateProfilePage() {
                 </div>
 
                 {/* Tags */}
-                {candidate.tags && candidate.tags.length > 0 && (
+                {tagList.length > 0 && (
                   <div>
                     <p className="text-xs font-bold text-stone-500 uppercase tracking-wider mb-2 flex items-center gap-1.5"><Tag className="w-3.5 h-3.5" /> Tags</p>
                     <div className="flex flex-wrap gap-1.5">
-                      {candidate.tags.map((tag, i) => (
+                      {tagList.map((tag, i) => (
                         <span key={i} className="px-2.5 py-1 bg-stone-100 text-stone-600 rounded-lg text-xs font-medium">{tag}</span>
                       ))}
                     </div>
@@ -573,7 +720,7 @@ export default function CandidateProfilePage() {
                             <div className="min-w-0">
                               <p className="font-semibold text-stone-900 text-sm truncate">{app.jobTitle}</p>
                               <div className="flex flex-wrap items-center gap-2 mt-0.5">
-                                <p className="text-xs text-stone-500">{app.createdAt ? format(new Date(app.createdAt), 'MMM d, yyyy') : ''}</p>
+                                <p className="text-xs text-stone-500">{safeFormatDate(app.createdAt, 'MMM d, yyyy', '')}</p>
                                 {app.jobId && <SkillMatchBadge jobId={app.jobId} candidateId={candidate.id} />}
                               </div>
                             </div>
@@ -683,7 +830,7 @@ export default function CandidateProfilePage() {
                         >
                           {interviewEvents.map((ev) => (
                             <option key={ev.id} value={ev.id}>
-                              {ev.title} · {ev.start ? format(new Date(ev.start), 'MMM d, yyyy') : ''}
+                              {ev.title} · {safeFormatDate(ev.start, 'MMM d, yyyy', '')}
                             </option>
                           ))}
                         </select>
@@ -729,10 +876,10 @@ export default function CandidateProfilePage() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="font-semibold text-stone-900 truncate">{a.template.name}</p>
+                          <p className="font-semibold text-stone-900 truncate">{a.template?.name || 'Assessment'}</p>
                           <p className="text-xs text-stone-500 mt-0.5 capitalize">
-                            {a.template.category} · {a.status.replace('_', ' ')}
-                            {a.submittedAt ? ` · submitted ${format(new Date(a.submittedAt), 'MMM d, yyyy')}` : ''}
+                            {a.template?.category || 'general'} · {(a.status || '').replace('_', ' ') || 'pending'}
+                            {a.submittedAt ? ` · submitted ${safeFormatDate(a.submittedAt, 'MMM d, yyyy')}` : ''}
                           </p>
                         </div>
                         <div className="text-right shrink-0">
@@ -750,7 +897,7 @@ export default function CandidateProfilePage() {
                               </p>
                             </>
                           ) : (
-                            <p className="text-sm text-stone-400 capitalize">{a.status.replace('_', ' ')}</p>
+                            <p className="text-sm text-stone-400 capitalize">{(a.status || '').replace('_', ' ') || 'pending'}</p>
                           )}
                         </div>
                       </div>

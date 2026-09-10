@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { withOrgPermission } from '@/lib/with-permission';
 import type { SessionUser } from '@/lib/auth';
+import { assertSafeOutboundUrl } from '@/lib/safe-outbound-url';
 
 export const GET = withOrgPermission('MANAGE_INTEGRATIONS', async (_req, _ctx, session: SessionUser) => {
   try {
@@ -26,10 +27,18 @@ export const POST = withOrgPermission('MANAGE_INTEGRATIONS', async (request: Nex
   try {
     const { name, url, secret, events, headers, retryCount, timeout } = await request.json();
 
+    if (!url || typeof url !== 'string') {
+      return NextResponse.json({ error: 'url is required' }, { status: 400 });
+    }
+    const safe = await assertSafeOutboundUrl(url);
+    if (!safe.ok) {
+      return NextResponse.json({ error: `Unsafe webhook URL: ${safe.error}` }, { status: 400 });
+    }
+
     const webhook = await prisma.webhook.create({
       data: {
         name,
-        url,
+        url: safe.url.toString(),
         secret,
         events,
         headers,

@@ -35,6 +35,11 @@ interface DisbursementInfo {
   currency?: string;
   label?: string;
   live?: boolean;
+  accountingProvider?: string;
+  accountingOk?: boolean;
+  accountingError?: string;
+  accountingFileName?: string;
+  accountingFileContentBase64?: string;
 }
 
 interface ApiPayrollRun {
@@ -466,6 +471,42 @@ export default function RunPayrollPage() {
               >
                 Download {disbursement.fileName || 'bank file'}
               </Button>
+            )}
+            {disbursement.accountingFileContentBase64 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  const bin = atob(disbursement.accountingFileContentBase64!);
+                  const bytes = new Uint8Array(bin.length);
+                  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                  const blob = new Blob([bytes], { type: 'application/xml' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download =
+                    disbursement.accountingFileName ||
+                    `payroll-journal-${disbursement.accountingProvider || 'tally'}.xml`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+              >
+                Download {disbursement.accountingProvider || 'Tally'} journal
+              </Button>
+            )}
+            {disbursement.accountingProvider && disbursement.accountingProvider !== 'none' && (
+              <span
+                className={
+                  disbursement.accountingOk ? 'text-emerald-700' : 'text-amber-700'
+                }
+              >
+                Accounting · {disbursement.accountingProvider}
+                {disbursement.accountingOk
+                  ? ' synced'
+                  : disbursement.accountingError
+                    ? `: ${disbursement.accountingError}`
+                    : ' pending'}
+              </span>
             )}
           </div>
         </SectionCard>

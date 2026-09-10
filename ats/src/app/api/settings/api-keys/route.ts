@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { encrypt, decrypt, maskKey } from '@/lib/encryption';
 import { VAULT_PROVIDERS } from '@/lib/org-credentials';
+import { getPlanContext } from '@/lib/with-plan';
+import { hasFeature } from '@/lib/plan-limits';
 
 const ALLOWED_PROVIDERS = [...VAULT_PROVIDERS];
 
@@ -67,6 +69,15 @@ export async function POST(req: NextRequest) {
 
   const orgId = session.organizationId;
   if (!orgId) return NextResponse.json({ error: 'No organization' }, { status: 400 });
+
+  // Plan gate: bring-your-own-key credentials require STARTER or higher.
+  const { plan } = await getPlanContext(orgId);
+  if (!hasFeature(plan, 'byok')) {
+    return NextResponse.json(
+      { error: 'Bring-your-own-key credentials require a STARTER or higher plan.', code: 'PLAN_UPGRADE_REQUIRED' },
+      { status: 403 },
+    );
+  }
 
   // Check if ENCRYPTION_KEY is set
   if (!process.env.ENCRYPTION_KEY || process.env.ENCRYPTION_KEY.length !== 64) {

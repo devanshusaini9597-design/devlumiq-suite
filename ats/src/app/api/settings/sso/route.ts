@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
+import { getPlanContext } from '@/lib/with-plan';
+import { hasFeature } from '@/lib/plan-limits';
 
 async function requireAdmin() {
   const session = await getSession();
@@ -44,6 +46,15 @@ export async function PUT(request: NextRequest) {
   const auth = await requireAdmin();
   if ('error' in auth && auth.error) return auth.error;
   const session = auth.session!;
+
+  // Plan gate: single sign-on is an ENTERPRISE feature.
+  const { plan } = await getPlanContext(session.organizationId!);
+  if (!hasFeature(plan, 'sso')) {
+    return NextResponse.json(
+      { error: 'Single sign-on (SSO) requires the ENTERPRISE plan.', code: 'PLAN_UPGRADE_REQUIRED' },
+      { status: 403 },
+    );
+  }
 
   const body = await request.json();
   const provider = String(body.provider || 'oidc').toLowerCase();

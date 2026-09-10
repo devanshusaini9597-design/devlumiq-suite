@@ -56,6 +56,11 @@ export async function POST(request: Request) {
       });
 
       if (users.length === 0) {
+        try {
+          await bcrypt.compare(password, '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy');
+        } catch {
+          /* ignore */
+        }
         return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
       }
 
@@ -71,6 +76,12 @@ export async function POST(request: Request) {
     }
 
     if (!user || !user.isActive) {
+      // Same generic response — do not reveal whether the email exists or is inactive.
+      try {
+        await bcrypt.compare(password, '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy');
+      } catch {
+        /* ignore */
+      }
       return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
     }
 
@@ -143,7 +154,7 @@ export async function POST(request: Request) {
       response.cookies.set(MFA_PENDING_COOKIE, pending, { ...cookieOpts, maxAge: 15 * 60 });
       response.cookies.set('mfa_enroll_required', '1', {
         ...cookieOptsBase,
-        httpOnly: false,
+        httpOnly: true,
         maxAge: 60 * 60 * 24,
       });
       return response;

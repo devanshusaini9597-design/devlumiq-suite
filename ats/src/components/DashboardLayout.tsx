@@ -19,7 +19,7 @@ import {
   LayoutGrid, Mail, MessageCircle, Calendar, ChevronRight,
   Sparkles, Crown, Star, Zap, FileCheck, MessageSquare, Upload, Share2, Briefcase, Shield,
   Building, Building2, Puzzle, Info, CheckCircle2, AlertTriangle, Inbox, Clock, Lock, BarChart2,
-  ExternalLink, Loader2, Tags
+  Loader2, Tags, Layers
 } from 'lucide-react';
 import { ROLE_PERMISSIONS, Role } from '@/lib/roles';
 import LocaleSwitcher from './LocaleSwitcher';
@@ -28,6 +28,9 @@ import { useToast } from '@/components/ui/Toast';
 import Breadcrumbs from './Breadcrumbs';
 import FloatingChat from './FloatingChat';
 import Logo from './Logo';
+import { clientPortalUrl } from '@/lib/platform-urls';
+
+const SUITE_PORTAL_URL = clientPortalUrl('/portal');
 import { ConfirmModal } from './ui/ConfirmModal';
 
 export default function DashboardLayout({
@@ -260,7 +263,8 @@ export default function DashboardLayout({
     }
     setFlyoutGroupKey((prev) => (prev === key ? null : key));
   };
-  const isGroupActive = (items: NavItem[]) => items.some((it) => pathname === it.path);
+  const isGroupActive = (items: NavItem[]) =>
+    items.some((it) => pathname === it.path || pathname.startsWith(`${it.path}/`));
 
   // Client-side fast-redirect — server middleware already guards the route;
   // we only redirect here when both localStorage flags are absent (e.g. cookies
@@ -308,7 +312,13 @@ export default function DashboardLayout({
       '/dashboard/company': 'premium', '/dashboard/integrations': 'premium',
       '/dashboard/assessments': 'tools', '/dashboard/skills': 'tools', '/dashboard/talent-pools': 'tools', '/dashboard/dei': 'tools', '/dashboard/referrals': 'tools', '/dashboard/esignature': 'tools', '/dashboard/background-checks': 'tools',
     };
-    const key = groupForPath[pathname];
+    let key = groupForPath[pathname];
+    if (!key) {
+      if (pathname.startsWith('/dashboard/candidates')) key = 'recruitment';
+      else if (pathname.startsWith('/dashboard/jobs')) key = 'recruitment';
+      else if (pathname.startsWith('/dashboard/assessments')) key = 'tools';
+      else if (pathname.startsWith('/dashboard/settings')) key = 'settings';
+    }
     if (key) setOpenNavGroups((prev) => new Set(prev).add(key));
     // Also expand premium group for any /dashboard/premium/* path
     if (pathname.startsWith('/dashboard/premium')) {
@@ -525,7 +535,7 @@ export default function DashboardLayout({
                             <div className="mt-0.5 ml-3 pl-3 pb-1 space-y-0.5 border-l border-stone-800">
                               {group.items.map((item) => {
                                 const ItemIcon = item.icon;
-                                const active = pathname === item.path;
+                                const active = pathname === item.path || pathname.startsWith(`${item.path}/`);
                                 const locked = !canAccessItem(item.requiredPermission);
                                 if (locked) {
                                   return (
@@ -595,25 +605,6 @@ export default function DashboardLayout({
                 {!sidebarCollapsed && <span className="text-sm">{t('dashboard.calendar')}</span>}
               </div>
             </Link>
-          </motion.div>
-
-          {/* HRMS cross-app link — uses SSO to open in new tab */}
-          <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.22 }}>
-            <button
-              type="button"
-              onClick={() => {
-                setSidebarOpen(false);
-                handleOpenHrms();
-              }}
-              disabled={ssoLoading}
-              title={sidebarCollapsed ? 'HRMS' : undefined}
-              className={`relative flex items-center gap-3 w-full ${sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2.5'} rounded-xl font-medium transition-all duration-200 text-stone-400 hover:bg-teal-500/10 hover:text-teal-300 disabled:opacity-60`}
-            >
-              <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-teal-500/10`}>
-                {ssoLoading ? <Loader2 className="w-4 h-4 text-teal-400 animate-spin" /> : <Building2 className={`w-4 h-4 text-teal-400`} />}
-              </div>
-              {!sidebarCollapsed && <span className="text-sm">HRMS</span>}
-            </button>
           </motion.div>
 
           {/* Settings group (Settings + role-gated links) */}
@@ -708,19 +699,39 @@ export default function DashboardLayout({
             );
           })()}
 
-          {/* Open HRMS — cross-app SSO launch */}
-          <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.06 }}>
+          {/* Suite apps — single SSO door into HRMS (no duplicate) */}
+          <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.24 }} className="pt-2 mt-1 border-t border-stone-800/50">
+            {!sidebarCollapsed && (
+              <p className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-stone-600">
+                Suite apps
+              </p>
+            )}
             <button
               type="button"
-              onClick={handleOpenHrms}
+              onClick={() => {
+                setSidebarOpen(false);
+                void handleOpenHrms();
+              }}
               disabled={ssoLoading}
-              title={sidebarCollapsed ? 'Open HRMS' : undefined}
+              title={sidebarCollapsed ? 'Open HRMS' : 'Open HRMS in a new tab (SSO)'}
+              aria-label="Open HRMS"
               className={`relative flex items-center gap-3 w-full ${sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2.5'} rounded-xl font-medium transition-all duration-200 text-stone-400 hover:bg-teal-500/10 hover:text-teal-300 disabled:opacity-60`}
             >
               <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-teal-500/10">
-                {ssoLoading ? <Loader2 className="w-4 h-4 text-teal-400 animate-spin" /> : <ExternalLink className="w-4 h-4 text-teal-400" />}
+                {ssoLoading ? (
+                  <Loader2 className="w-4 h-4 text-teal-400 animate-spin" />
+                ) : (
+                  <Building2 className="w-4 h-4 text-teal-400" />
+                )}
               </div>
-              {!sidebarCollapsed && <span className="text-sm">Open HRMS</span>}
+              {!sidebarCollapsed && (
+                <span className="flex-1 text-left text-sm">HRMS</span>
+              )}
+              {!sidebarCollapsed && !ssoLoading && (
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-stone-600 group-hover:text-teal-500">
+                  SSO
+                </span>
+              )}
             </button>
           </motion.div>
 
@@ -732,6 +743,14 @@ export default function DashboardLayout({
         </div>
 
         <div className="relative border-t border-stone-800/40 p-3 flex-shrink-0 space-y-1">
+          <a
+            href={SUITE_PORTAL_URL}
+            className={`flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-teal-300/90 hover:bg-teal-500/10 hover:text-teal-200 transition-colors ${sidebarCollapsed ? 'justify-center' : ''}`}
+            title="Suite workspace portal"
+          >
+            <Layers className="w-4 h-4 flex-shrink-0" />
+            {!sidebarCollapsed && <span>Suite portal</span>}
+          </a>
           <div className={`flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-stone-800/40 transition-colors ${sidebarCollapsed ? 'justify-center' : ''}`}>
             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center text-white text-xs font-bold flex-shrink-0 shadow-lg shadow-brand-500/20 select-none">
               {initials}
@@ -797,7 +816,7 @@ export default function DashboardLayout({
                 <div className="py-1">
                   {fg.items.map((item) => {
                     const ItemIcon = item.icon;
-                    const active = pathname === item.path;
+                    const active = pathname === item.path || pathname.startsWith(`${item.path}/`);
                     const flyoutLocked = !canAccessItem(item.requiredPermission);
                     if (flyoutLocked) {
                       return (

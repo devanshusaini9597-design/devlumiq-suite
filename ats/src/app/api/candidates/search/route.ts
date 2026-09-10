@@ -24,6 +24,7 @@ export const GET = withPermission('VIEW_CANDIDATES', async (req: NextRequest, _c
     const stage = searchParams.get('stage');
 
     const where: any = {
+      deletedAt: null,
       ...(session.organizationId ? { organizationId: session.organizationId } : {}),
     };
 
@@ -71,8 +72,12 @@ export const GET = withPermission('VIEW_CANDIDATES', async (req: NextRequest, _c
     // Application-level filtering for skills/tags (Json fields don't support hasSome in all DBs)
     if (skills.length > 0) {
       candidates = candidates.filter((c) => {
-        const cSkills = (c.skills as unknown as string[]) ?? [];
-        return skills.some((s: string) => cSkills.includes(s));
+        const cSkills = ((c.skills as unknown as string[]) ?? []).map((s) => String(s).toLowerCase());
+        return skills.some((s: string) => {
+          const needle = s.trim().toLowerCase();
+          if (!needle) return false;
+          return cSkills.some((cs) => cs.includes(needle) || needle.includes(cs));
+        });
       });
     }
     if (tags.length > 0) {

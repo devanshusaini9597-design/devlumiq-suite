@@ -426,15 +426,28 @@ export class UnifiedBillingManager {
   }
 
   /**
-   * Sync bundle subscription to ATS and HRMS
+   * Apply a bundle plan to the tenant's real ATS + HRMS subscriptions.
+   *
+   * Resolves the platform tenant to each app's org id and calls the
+   * service-secret internal plan endpoints (the authoritative, DB-backed
+   * per-app billing state). Also mirrors the plan onto the platform registry.
+   *
+   * `tenantId` is the PlatformTenant id.
    */
   async syncToApps(tenantId: string, plan: BundlePlan): Promise<void> {
-    const atsUrl = process.env.ATS_INTERNAL_URL || process.env.NEXT_PUBLIC_ATS_URL;
-    const hrmsUrl = process.env.HRMS_INTERNAL_URL || process.env.NEXT_PUBLIC_HRMS_URL;
     const secret = process.env.PLATFORM_SERVICE_SECRET;
-
     if (!secret) {
       console.warn('PLATFORM_SERVICE_SECRET not set, skipping app sync');
+      return;
+    }
+
+    // Lazy imports keep this class usable in edge/webhook contexts.
+    const { prisma } = await import('./blog-db');
+    const { getAtsUrl, getHrmsUrl } = await import('./platform-urls');
+
+    const tenant = await prisma.platformTenant.findUnique({ where: { id: tenantId } });
+    if (!tenant) {
+      console.warn(`[unified-billing] tenant ${tenantId} not found, skipping sync`);
       return;
     }
 
@@ -443,23 +456,30 @@ export class UnifiedBillingManager {
       'x-platform-service-secret': secret,
     };
 
-    // Sync to ATS
-    if (atsUrl) {
-      await fetch(`${atsUrl}/api/platform/internal/subscription`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ tenantId, plan, source: 'bundle' }),
-      }).catch(err => console.error('ATS sync failed:', err));
+    const calls: Promise<unknown>[] = [];
+    if (tenant.atsOrgId) {
+      calls.push(
+        fetch(`${getAtsUrl()}/api/platform/internal/tenants/${tenant.atsOrgId}/plan`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ plan }),
+        }).catch((err) => console.error('ATS sync failed:', err)),
+      );
     }
+    if (tenant.hrmsCompanyId) {
+      calls.push(
+        fetch(`${getHrmsUrl()}/api/platform/internal/tenants/${tenant.hrmsCompanyId}/plan`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ plan }),
+        }).catch((err) => console.error('HRMS sync failed:', err)),
+      );
+    }
+    await Promise.all(calls);
 
-    // Sync to HRMS
-    if (hrmsUrl) {
-      await fetch(`${hrmsUrl}/api/platform/internal/subscription`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ tenantId, plan, source: 'bundle' }),
-      }).catch(err => console.error('HRMS sync failed:', err));
-    }
+    await prisma.platformTenant
+      .update({ where: { id: tenantId }, data: { atsPlan: plan, hrmsPlan: plan } })
+      .catch(() => {});
   }
 }
 

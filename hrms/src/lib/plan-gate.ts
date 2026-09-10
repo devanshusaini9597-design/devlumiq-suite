@@ -16,6 +16,7 @@ import {
   minimumPlanForFeature,
   normalizeBillingMode,
   normalizePlan,
+  parseDisabledModules,
   planHasFeature,
   planMaxHrAdmins,
   planMaxStorageMb,
@@ -37,6 +38,8 @@ export interface CompanyPlanContext {
   gracePeriodEndsAt: Date | null;
   /** True when SAAS + PAST_DUE and grace window has expired */
   accessLocked: boolean;
+  /** Operator per-tenant module kill-switch (blocks even if plan allows) */
+  disabledModules: PlanFeature[];
 }
 
 export async function getCompanyPlanContext(companyId: string): Promise<CompanyPlanContext | null> {
@@ -51,6 +54,7 @@ export async function getCompanyPlanContext(companyId: string): Promise<CompanyP
       maxStorageMb: true,
       storageUsedMb: true,
       gracePeriodEndsAt: true,
+      disabledModulesJson: true,
     },
   });
   if (!company) return null;
@@ -92,6 +96,7 @@ export async function getCompanyPlanContext(companyId: string): Promise<CompanyP
     storageUsedMb: company.storageUsedMb ?? 0,
     gracePeriodEndsAt: graceEnds,
     accessLocked,
+    disabledModules: parseDisabledModules(company.disabledModulesJson),
   };
 }
 
@@ -133,6 +138,17 @@ export async function enforcePlanFeature(
   const ctx = await getCompanyPlanContext(companyId);
   if (!ctx) {
     return NextResponse.json({ error: 'Company not found' }, { status: 404 });
+  }
+  // Operator kill-switch takes precedence over everything, including SELF_HOSTED.
+  if (feature !== 'core' && ctx.disabledModules.includes(feature)) {
+    return NextResponse.json(
+      {
+        error: 'This module has been disabled for your organization by the platform administrator.',
+        code: 'MODULE_DISABLED',
+        feature,
+      },
+      { status: 403 },
+    );
   }
   if (ctx.entitlementsUnlocked) {
     return null;

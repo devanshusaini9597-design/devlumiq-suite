@@ -5,11 +5,12 @@ import { requireAuth } from "@/lib/server-auth";
 import { assertHrAdminSeatAvailable } from "@/lib/plan-gate";
 import { writeServerAudit } from "@/lib/server-audit";
 
-const WRITE_ROLES = ["SUPER_ADMIN", "HR_ADMIN"];
+const WRITE_ROLES = ["SUPER_ADMIN", "OWNER", "HR_ADMIN"];
 
 const INACTIVE_STATUSES = new Set(["SUSPENDED", "TERMINATED", "INACTIVE"]);
 const ROLE_VALUES = [
   "SUPER_ADMIN",
+  "OWNER",
   "HR_ADMIN",
   "HR_MANAGER",
   "PAYROLL_ADMIN",
@@ -69,7 +70,25 @@ export async function PATCH(
           { status: 403 },
         );
       }
-      if (body.role === "HR_ADMIN" && existing.role !== "HR_ADMIN") {
+      if (body.role === "OWNER") {
+        return NextResponse.json(
+          { error: "Ownership can only be transferred from Suite portal → Team." },
+          { status: 403 },
+        );
+      }
+      if (existing.role === "OWNER") {
+        return NextResponse.json(
+          { error: "Cannot change the Owner role here. Transfer ownership from Suite portal → Team." },
+          { status: 403 },
+        );
+      }
+      if (body.role === "HR_ADMIN" && existing.role !== "HR_ADMIN" && existing.role !== "OWNER") {
+        if (role !== "OWNER" && role !== "SUPER_ADMIN") {
+          return NextResponse.json(
+            { error: "Only the Owner can promote users to HR Administrator." },
+            { status: 403 },
+          );
+        }
         const seatBlocked = await assertHrAdminSeatAvailable(companyId);
         if (seatBlocked) return seatBlocked;
       }
@@ -81,6 +100,12 @@ export async function PATCH(
         return NextResponse.json(
           { error: `Invalid status: ${body.employmentStatus}` },
           { status: 400 },
+        );
+      }
+      if (existing.role === "OWNER" && INACTIVE_STATUSES.has(body.employmentStatus)) {
+        return NextResponse.json(
+          { error: "The Owner account cannot be deactivated. Transfer ownership first." },
+          { status: 403 },
         );
       }
       data.employmentStatus = body.employmentStatus;
@@ -187,10 +212,10 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const auth = await requireAuth(request, ["SUPER_ADMIN"]);
+    const auth = await requireAuth(request, ["SUPER_ADMIN", "OWNER"]);
     if (!auth) {
       return NextResponse.json(
-        { error: "Only SUPER_ADMIN can deactivate users" },
+        { error: "Only Owner or SUPER_ADMIN can deactivate users" },
         { status: 403 },
       );
     }
@@ -205,6 +230,12 @@ export async function DELETE(
       return NextResponse.json(
         { error: "User not found" },
         { status: 404 },
+      );
+    }
+    if (existing.role === "OWNER") {
+      return NextResponse.json(
+        { error: "The Owner account cannot be removed. Transfer ownership first." },
+        { status: 403 },
       );
     }
 

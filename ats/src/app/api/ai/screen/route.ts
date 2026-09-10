@@ -5,6 +5,7 @@ import { isAIEnabledForOrg, screenCandidateWithAI } from '@/lib/ai';
 import { hasFeature } from '@/lib/plan-limits';
 import { getPlanContext } from '@/lib/with-plan';
 import { requireMeterQuota, recordMeteredSuccess } from '@/lib/meter-gate';
+import { assertModuleEnabled } from '@/lib/tenant-modules';
 
 // POST /api/ai/screen — Screen a candidate against a job using AI
 // Falls back to simple skill-matching if AI is not configured
@@ -15,6 +16,8 @@ export const POST = withPermission('VIEW_CANDIDATES', async (request: NextReques
       if (!hasFeature(plan, 'ai')) {
         return NextResponse.json({ error: 'AI features require a STARTER or higher plan.', code: 'PLAN_UPGRADE_REQUIRED' }, { status: 403 });
       }
+      const moduleGate = await assertModuleEnabled(session.organizationId, 'PREMIUM_AI');
+      if (moduleGate) return moduleGate;
       const quotaError = await requireMeterQuota(session.organizationId, 'ai_calls');
       if (quotaError) return quotaError;
     }

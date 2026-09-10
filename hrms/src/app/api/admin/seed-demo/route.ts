@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { main as seedHrmsDemo } from '../../../../../prisma/seed';
+import { timingSafeEqual } from 'crypto';
 
 export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
@@ -15,13 +16,23 @@ function cleanSecret(value: string | undefined): string {
 
 /**
  * Seeds full HRMS demo workspace (~200 employees, payroll, leave, etc.).
+ * Header: x-bootstrap-secret (query secrets are rejected — they leak in logs).
  * Requires ALLOW_PROD_SEED=true on the deployment.
  */
 export async function POST(request: NextRequest) {
   const bootstrapSecret = cleanSecret(process.env.SUPER_ADMIN_BOOTSTRAP_SECRET);
-  const secret = cleanSecret(request.nextUrl.searchParams.get('secret') ?? undefined);
+  const headerSecret = cleanSecret(request.headers.get('x-bootstrap-secret') ?? undefined);
 
-  if (!bootstrapSecret || secret !== bootstrapSecret) {
+  if (!bootstrapSecret || !headerSecret) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+  try {
+    const a = Buffer.from(headerSecret);
+    const b = Buffer.from(bootstrapSecret);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+  } catch {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
   if (!allowProdSeed()) {

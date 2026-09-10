@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DevLumiq Suite — Product Listing Copy</title>
+</head>
+<body>
+
+<!-- ========== PRODUCT NAME ========== -->
+<h1>Product Name</h1>
+<p>DevLumiq Suite — ATS + HRMS (v1.1.0)</p>
+
+<!-- ========== SHORT DESCRIPTION (≤120 characters) ========== -->
+<h2>Short Description</h2>
+<p>All-in-one HR suite: ATS hiring + HRMS payroll, attendance, leaves &amp; performance in one platform.</p>
+<!-- Character count: 98 (under 120) -->
+
+<!-- ========== TAGS / KEYWORDS ========== -->
+<h2>Tags</h2>
+<p>
+  ATS, HRMS, HR Software, Recruitment, Applicant Tracking, Payroll, Attendance,
+  Leave Management, Performance Reviews, Multi-tenant SaaS, Next.js, React,
+  TypeScript, PostgreSQL, Prisma, Stripe Billing, Self-hosted, White Label,
+  Employee Management, Onboarding, Job Portal, Chrome Extension, AI Screening
+</p>
+
+<!-- ========== FULL DESCRIPTION ========== -->
+<h2>Full Description</h2>
+
+<p>
+  <strong>DevLumiq Suite</strong> is a unified HR technology platform sold as one bundle:
+  a marketing/landing site, a full <strong>Applicant Tracking System (ATS)</strong>,
+  and a complete <strong>Human Resource Management System (HRMS)</strong>.
+  Customers register once on the landing site; that provisions linked ATS + HRMS tenants
+  with shared login language, suite app switching (SSO), hire sync, and a super-admin command center.
+</p>
+
+<p>
+  Built with <strong>Next.js 15</strong>, <strong>React 19</strong>, <strong>TypeScript</strong>,
+  <strong>Prisma</strong>, and <strong>PostgreSQL</strong>. Deploy on Vercel, any Node host,
+  or self-host with Docker. Optional AI (OpenAI) enhances resume parsing, ranking, screening,
+  JD generation, and email drafting — with rule-based fallbacks when no API key is set.
+</p>
+
+<p>
+  Version <strong>1.1.0</strong> includes multi-tenant SaaS billing readiness (Stripe Checkout,
+  Customer Portal, plan gating, dunning), MFA/TOTP hardening, safer release packaging,
+  and a consistent suite design shell across ATS and HRMS.
+</p>
+
+<!-- ========== FEATURES ========== -->
+<h2>Features</h2>
+
+<h3>Platform / Landing</h3>
+<ul>
+  <li>Unified customer signup at <code>/register</code> — provisions linked ATS + HRMS tenants</li>
+  <li>Marketing site: features, pricing, FAQ, blog, contact</li>
+  <li>Super Admin command center &amp; customer portal</li>
+  <li>Multi-tenant company isolation</li>
+  <li>Stripe Checkout + Customer Portal (FREE / STARTER / PRO / ENTERPRISE)</li>
+  <li>Feature gating by plan (Payroll, Performance, Compensation, Recruitment)</li>
+  <li>Dunning / PAST_DUE grace, invoices &amp; receipts</li>
+  <li>GDPR-oriented data export for tenant admins</li>
+  <li>10-language i18n (EN, ES, AR, FR, DE, PT, HI, ZH, JA, RU)</li>
+</ul>
+
+<h3>ATS — Recruitment</h3>
+<ul>
+  <li>Live recruitment dashboard &amp; pipeline analytics</li>
+  <li>Candidate CRUD, filters, pagination, PDF/Excel export</li>
+  <li>Drag-and-drop Kanban pipeline with persisted stage changes</li>
+  <li>Job postings + public careers portal</li>
+  <li>Interview calendar (FullCalendar; optional OAuth sync)</li>
+  <li>Inbox / messaging threads</li>
+  <li>Email Studio with template variables</li>
+  <li>Interview scoring (5 criteria), offer letters, team comments with @mentions</li>
+  <li>Resume parser (AI or rule-based)</li>
+  <li>AI ranking, screening, JD generator, email drafting (optional OpenAI)</li>
+  <li>Assessments, referrals, talent pools, DEI analytics, e-signature hooks</li>
+  <li>Chrome extension for LinkedIn candidate import</li>
+  <li>JWT auth, email verification, RBAC</li>
+  <li>Suite apps SSO door into HRMS</li>
+</ul>
+
+<h3>HRMS — People Operations</h3>
+<ul>
+  <li>Employee directory, org chart, departments &amp; designations</li>
+  <li>Attendance check-in/out &amp; status tracking</li>
+  <li>Timesheets with approval workflow</li>
+  <li>Leave types, balances, multi-level approvals, calendar</li>
+  <li>Payroll: salary structures, CTC, payslips; India tax declarations (80C / HRA / LTA / TDS)</li>
+  <li>Performance reviews &amp; goals; compensation reviews</li>
+  <li>Onboarding / offboarding checklists</li>
+  <li>Training, assets, expenses, benefits</li>
+  <li>Help desk, surveys, announcements, document templates</li>
+  <li>Company calendar &amp; holidays</li>
+  <li>Audit logs &amp; 7 built-in roles (Super Admin → Employee)</li>
+  <li>Optional MFA / SSO; Suite apps SSO door into ATS</li>
+  <li>Bank file exports (NACHA / SEPA / BACS / WPS, etc.)</li>
+</ul>
+
+<!-- ========== REQUIREMENTS ========== -->
+<h2>Requirements</h2>
+<ul>
+  <li><strong>Node.js</strong> 20+ (recommended; required for Next.js 15 / current sanitizer stack)</li>
+  <li><strong>npm</strong> 9+</li>
+  <li><strong>PostgreSQL</strong> for production (Neon, Supabase, Railway, or self-hosted). SQLite usable for local/demo only where configured</li>
+  <li>Optional: SMTP (Nodemailer), OpenAI API key, Stripe keys, SAML IdP</li>
+  <li>Modern browser for the admin dashboards</li>
+  <li>Chrome for the LinkedIn import extension</li>
+</ul>
+
+<!-- ========== INSTALLATION / INSTRUCTIONS ========== -->
+<h2>Instructions (Installation)</h2>
+
+<ol>
+  <li>Extract the package and open a terminal in the project root.</li>
+  <li>Install and run the unified setup:
+    <pre><code>npm install
+npm run setup</code></pre>
+    This creates <code>suite.config.json</code>, shared secrets, <code>.env</code> files for Landing / ATS / HRMS, installs deps, and links demo orgs.
+  </li>
+  <li>Start all three apps on different ports:
+    <pre><code>npm run dev:landing   # http://localhost:3000
+npm run dev:ats       # http://localhost:3001
+npm run dev:hrms      # http://localhost:3002</code></pre>
+  </li>
+  <li>Customer signup (production): use <code>{LANDING_URL}/register</code> only — standalone ATS/HRMS signup is disabled by design.</li>
+  <li>Production: deploy three Vercel (or Node) projects — Landing root <code>.</code>, ATS <code>ats/</code>, HRMS <code>hrms/</code>. Set unique secrets (<code>JWT_SECRET</code>, <code>SESSION_SECRET</code>, <code>SSO_SHARED_SECRET</code>, <code>HRMS_SYNC_SECRET</code>, DB URL, etc.). See <code>PRODUCTION_DEPLOY.md</code>.</li>
+  <li>After first production deploy, run each app’s production DB setup against the live <code>DATABASE_URL</code>.</li>
+  <li>Optional AI: add <code>OPENAI_API_KEY</code> to ATS <code>.env</code> — features activate automatically; without a key, rule-based fallbacks still work.</li>
+</ol>
+
+<p>
+  Full guides: <code>README.md</code>, <code>INSTALLATION.md</code>, <code>INSTALL_CHECKLIST.md</code>,
+  <code>PRODUCTION_DEPLOY.md</code>, <code>DEPLOYMENT_CHECKLIST.md</code>.
+</p>
+
+<!-- ========== DEMO ========== -->
+<h2>Live Demo</h2>
+<ul>
+  <li>Landing: <a href="https://devlumiq-suite.vercel.app">https://devlumiq-suite.vercel.app</a></li>
+  <li>ATS: <a href="https://devlumiq-ats-suite.vercel.app">https://devlumiq-ats-suite.vercel.app</a></li>
+  <li>HRMS: <a href="https://devlumiq-hrms-suite.vercel.app">https://devlumiq-hrms-suite.vercel.app</a></li>
+  <li>Pricing: <a href="https://devlumiq-hrms-suite.vercel.app/pricing">https://devlumiq-hrms-suite.vercel.app/pricing</a></li>
+</ul>
+
+<p><strong>Demo logins</strong> (password for all: <code>Demo@1234</code>)</p>
+<ul>
+  <li>ATS: <code>recruiter@demo.devlumiq.com</code></li>
+  <li>HRMS: <code>hradmin@demo.devlumiq.com</code></li>
+</ul>
+<p>Demo workspaces are <strong>read-only</strong> (mutating APIs return <code>DEMO_READONLY</code>).</p>
+
+<!-- ========== TECH STACK ========== -->
+<h2>Tech Stack</h2>
+<ul>
+  <li>Next.js 15 (App Router), React 19, TypeScript</li>
+  <li>Tailwind CSS, Framer Motion, Lucide Icons</li>
+  <li>Prisma 6 + PostgreSQL</li>
+  <li>JWT / cookie sessions, optional MFA &amp; SAML SSO</li>
+  <li>Stripe billing, Nodemailer SMTP</li>
+  <li>Chart.js, TanStack Table, Tiptap, jsPDF, SheetJS</li>
+</ul>
+
+<!-- ========== WHAT YOU GET ========== -->
+<h2>What You Get</h2>
+<ul>
+  <li>Full source: Landing + ATS + HRMS + Chrome extension</li>
+  <li>Prisma schemas &amp; migrations</li>
+  <li><code>.env.example</code> files (no live secrets)</li>
+  <li>Setup scripts, seed data, documentation &amp; changelog</li>
+  <li>License — see <code>LICENSE</code></li>
+</ul>
+
+<!-- ========== SUPPORT ========== -->
+<h2>Support</h2>
+<p>Email: <a href="mailto:support@devlumiq.com">support@devlumiq.com</a></p>
+
+<!-- ========== CHANGELOG HIGHLIGHT (v1.1.0) ========== -->
+<h2>Latest Version Notes (v1.1.0)</h2>
+<ul>
+  <li>MFA/TOTP hardening — no silent guessable secret fallbacks</li>
+  <li>Safer Codester zip via <code>npm run release:zip</code> (git archive only)</li>
+  <li>CSP nonce for scripts; Nodemailer &amp; spreadsheet dependency upgrades</li>
+  <li>Suite UI alignment: shared shell, PageHeader, buttons, inputs, toasts</li>
+  <li><code>npm audit</code>: 0 vulnerabilities across landing, ATS, and HRMS after this release</li>
+</ul>
+
+</body>
+</html>

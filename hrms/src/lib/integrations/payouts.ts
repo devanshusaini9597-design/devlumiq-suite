@@ -459,7 +459,26 @@ export async function disbursePayrollRun(opts: {
   switch (fileProvider) {
     case 'nacha': {
       const nachaCfg = await load(opts.companyId, 'nacha');
-      void nachaCfg;
+      if (!nachaCfg?.enabled) {
+        return {
+          mode: 'nacha',
+          countryCode: opts.countryCode,
+          currency,
+          label: 'ACH / Direct Deposit (NACHA)',
+          results: [
+            {
+              ok: false,
+              provider: 'nacha',
+              error:
+                'NACHA export is not enabled. Activate it under Settings → Integrations → NACHA.',
+            },
+          ],
+          disbursedCount: 0,
+          live: false,
+          fileContent: '',
+          fileName: '',
+        };
+      }
       const entries = normalized
         .map((s) => ({
           routing: (s.bank.routing || '').replace(/\D/g, ''),
@@ -497,6 +516,26 @@ export async function disbursePayrollRun(opts: {
       const sepaCfg = await load(opts.companyId, 'sepa');
       const meta = (sepaCfg?.metadata || {}) as { debtorIban?: string };
       const debtorIban = (meta.debtorIban || '').replace(/\s/g, '');
+      if (!sepaCfg?.enabled) {
+        return {
+          mode: 'sepa',
+          countryCode: opts.countryCode,
+          currency,
+          label: 'SEPA Credit Transfer (XML)',
+          results: [
+            {
+              ok: false,
+              provider: 'sepa',
+              error:
+                'SEPA is not enabled. Configure debtor IBAN under Settings → Integrations → SEPA and save.',
+            },
+          ],
+          disbursedCount: 0,
+          live: false,
+          fileContent: '',
+          fileName: '',
+        };
+      }
       if (!debtorIban || debtorIban.includes('00000000000000')) {
         return {
           mode: 'sepa',

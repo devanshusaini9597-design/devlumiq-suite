@@ -26,6 +26,13 @@ export const ROLE_UI: Record<
     barFrom: 'from-fuchsia-500',
     barTo: 'to-fuchsia-300',
   },
+  OWNER: {
+    label: ROLE_DISPLAY_NAMES.OWNER,
+    badge: 'bg-amber-100 text-amber-800 border-amber-200',
+    icon: Crown,
+    barFrom: 'from-amber-500',
+    barTo: 'to-amber-300',
+  },
   ADMIN: {
     label: ROLE_DISPLAY_NAMES.ADMIN,
     badge: 'bg-violet-100 text-violet-700 border-violet-200',

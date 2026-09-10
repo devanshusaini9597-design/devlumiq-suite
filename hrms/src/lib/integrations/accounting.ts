@@ -102,6 +102,40 @@ export async function syncXeroJournal(
   return { ok: true, provider: 'xero' };
 }
 
+/** Renew a Zoho access token using the optional refresh credentials saved in metadata. */
+async function refreshZohoAccessToken(config: {
+  id: string;
+  metadata: unknown;
+}): Promise<string | null> {
+  const { revealSecret, encryptSecret } = await import('@/lib/company-credentials');
+  const meta = (config.metadata || {}) as Record<string, string | undefined>;
+  const refreshToken = revealSecret(meta.refreshToken);
+  const clientSecret = revealSecret(meta.clientSecret);
+  const clientId = meta.clientId;
+  if (!refreshToken || !clientId || !clientSecret) return null;
+
+  try {
+    const params = new URLSearchParams({
+      refresh_token: refreshToken,
+      client_id: clientId,
+      client_secret: clientSecret,
+      grant_type: 'refresh_token',
+    });
+    const res = await fetch(`https://accounts.zoho.com/oauth/v2/token?${params.toString()}`, {
+      method: 'POST',
+    });
+    const data = (await res.json().catch(() => ({}))) as { access_token?: string };
+    if (!res.ok || !data.access_token) return null;
+    await prisma.integrationConfig.update({
+      where: { id: config.id },
+      data: { accessToken: encryptSecret(data.access_token) },
+    });
+    return data.access_token;
+  } catch {
+    return null;
+  }
+}
+
 export async function syncZohoBooksJournal(
   companyId: string,
   lines: JournalLine[],
@@ -114,12 +148,12 @@ export async function syncZohoBooksJournal(
     return { ok: false, provider: 'zoho_books', stub: true, error: 'Zoho Books not connected' };
   }
   const meta = (config.metadata || {}) as { organizationId?: string };
-  const res = await fetch(
-    `https://www.zohoapis.com/books/v3/journals?organization_id=${meta.organizationId || ''}`,
-    {
+
+  const postJournal = (accessToken: string) =>
+    fetch(`https://www.zohoapis.com/books/v3/journals?organization_id=${meta.organizationId || ''}`, {
       method: 'POST',
       headers: {
-        Authorization: `Zoho-oauthtoken ${token}`,
+        Authorization: `Zoho-oauthtoken ${accessToken}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -133,8 +167,13 @@ export async function syncZohoBooksJournal(
           amount: l.debit || l.credit || 0,
         })),
       }),
-    },
-  );
+    });
+
+  let res = await postJournal(token);
+  if (res.status === 401) {
+    const renewed = await refreshZohoAccessToken(config);
+    if (renewed) res = await postJournal(renewed);
+  }
   if (!res.ok) {
     return { ok: false, provider: 'zoho_books', error: await res.text().catch(() => `HTTP ${res.status}`) };
   }
@@ -213,25 +252,27 @@ export async function syncPayrollToAccounting(opts: {
     totalDeductions: opts.totalDeductions,
   };
 
+  let lastError: SyncResult | null = null;
+
   for (const provider of ['quickbooks', 'xero', 'zoho_books'] as const) {
     const cfg = await load(opts.companyId, provider);
     if (!cfg?.enabled) continue;
 
     const linesOrErr = await journalLinesForProvider(opts.companyId, provider, amounts);
     if ('error' in linesOrErr) {
-      return { ok: false, provider, error: linesOrErr.error };
+      lastError = { ok: false, provider, error: linesOrErr.error };
+      continue;
     }
 
-    if (provider === 'quickbooks') {
-      const qb = await syncQuickBooksJournal(opts.companyId, linesOrErr, memo);
-      return qb;
-    }
-    if (provider === 'xero') {
-      const xero = await syncXeroJournal(opts.companyId, linesOrErr, memo);
-      return xero;
-    }
-    const zoho = await syncZohoBooksJournal(opts.companyId, linesOrErr, memo);
-    return zoho;
+    const result =
+      provider === 'quickbooks'
+        ? await syncQuickBooksJournal(opts.companyId, linesOrErr, memo)
+        : provider === 'xero'
+          ? await syncXeroJournal(opts.companyId, linesOrErr, memo)
+          : await syncZohoBooksJournal(opts.companyId, linesOrErr, memo);
+
+    if (result.ok) return result;
+    lastError = result;
   }
 
   const tally = await load(opts.companyId, 'tally');
@@ -265,5 +306,6 @@ export async function syncPayrollToAccounting(opts: {
     };
   }
 
+  if (lastError) return lastError;
   return { ok: false, provider: 'none', stub: true, error: 'No accounting integration configured' };
 }

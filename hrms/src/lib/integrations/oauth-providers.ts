@@ -19,6 +19,8 @@ export interface OAuthProviderDef {
   scopes: string[];
   clientIdEnv: string;
   clientSecretEnv: string;
+  /** Providers that require HTTP Basic client authentication at the token endpoint. */
+  tokenAuth?: 'body' | 'basic';
   /** Extra token exchange params */
   extraAuthParams?: Record<string, string>;
   extraTokenParams?: Record<string, string>;
@@ -52,7 +54,9 @@ export const OAUTH_PROVIDERS: Record<OrgOAuthProvider, OAuthProviderDef> = {
     name: 'Slack',
     authUrl: 'https://slack.com/oauth/v2/authorize',
     tokenUrl: 'https://slack.com/api/oauth.v2.access',
-    scopes: ['chat:write', 'channels:read', 'users:read'],
+    // incoming-webhook makes Slack return a concrete channel/webhook during OAuth,
+    // so HR notifications work immediately after connecting.
+    scopes: ['chat:write', 'channels:read', 'users:read', 'incoming-webhook'],
     clientIdEnv: 'SLACK_CLIENT_ID',
     clientSecretEnv: 'SLACK_CLIENT_SECRET',
   },
@@ -64,6 +68,7 @@ export const OAUTH_PROVIDERS: Record<OrgOAuthProvider, OAuthProviderDef> = {
     scopes: ['com.intuit.quickbooks.accounting'],
     clientIdEnv: 'QUICKBOOKS_CLIENT_ID',
     clientSecretEnv: 'QUICKBOOKS_CLIENT_SECRET',
+    tokenAuth: 'basic',
   },
   xero: {
     id: 'xero',
@@ -73,6 +78,7 @@ export const OAUTH_PROVIDERS: Record<OrgOAuthProvider, OAuthProviderDef> = {
     scopes: ['openid', 'profile', 'email', 'accounting.transactions', 'offline_access'],
     clientIdEnv: 'XERO_CLIENT_ID',
     clientSecretEnv: 'XERO_CLIENT_SECRET',
+    tokenAuth: 'basic',
   },
 };
 

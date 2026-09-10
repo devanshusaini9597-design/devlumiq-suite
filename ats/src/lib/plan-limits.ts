@@ -129,7 +129,14 @@ export async function checkOrgLimit(
   if (resource === 'seats') {
     current = await prisma.user.count({ where: { organizationId: orgId, isActive: true } });
   } else if (resource === 'candidates') {
-    current = await prisma.candidate.count({ where: { organizationId: orgId, deletedAt: null } });
+    // Candidate limits are metered per calendar month (see PLAN_LIMITS comment):
+    // count candidates ADDED since the first of the current month, not the
+    // lifetime total, so accumulated history never permanently blocks a tenant.
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    current = await prisma.candidate.count({
+      where: { organizationId: orgId, deletedAt: null, createdAt: { gte: monthStart } },
+    });
   } else if (resource === 'jobs') {
     current = await prisma.job.count({
       where: { companyId: orgId, status: { not: 'Closed' }, deletedAt: null },

@@ -9,9 +9,11 @@
 import { useState, useEffect, Suspense, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { clientBundleRegisterUrl } from '@/lib/platform-urls';
+import { clientBundleRegisterUrl, clientPortalUrl, clientLandingUrl } from '@/lib/platform-urls';
 
 const REGISTER_URL = clientBundleRegisterUrl();
+const PORTAL_URL = clientPortalUrl('/portal');
+const LANDING_URL = clientLandingUrl();
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight,
@@ -36,6 +38,8 @@ import {
 } from "lucide-react";
 import Logo from "@/components/Logo";
 import { useToast } from "@/components/ui/Toast";
+import { useLocale } from "@/components/providers/LocaleProvider";
+import { safeInternalPath } from "@/lib/safe-redirect";
 import { email as validateEmail } from "@/lib/validation";
 import { HrmsRole, HRMS_ROLES } from "@/lib/hrms-db";
 import { writeHrmsSession } from "@/lib/authSession";
@@ -51,6 +55,7 @@ const DEMO_ROLE_UI: Record<
   { icon: React.ElementType; tone: string; short: string }
 > = {
   SUPER_ADMIN: { icon: Crown, tone: "from-amber-500 to-orange-600", short: "Super Admin" },
+  OWNER: { icon: Crown, tone: "from-amber-500 to-yellow-600", short: "Owner" },
   HR_ADMIN: { icon: Shield, tone: "from-brand-500 to-teal-600", short: "HR Admin" },
   HR_MANAGER: { icon: Users, tone: "from-violet-500 to-fuchsia-600", short: "HR Manager" },
   PAYROLL_ADMIN: { icon: Wallet, tone: "from-emerald-500 to-green-600", short: "Payroll" },
@@ -241,8 +246,8 @@ const DEMO_ROLE_ALIASES: Record<string, HrmsRole> = {
   HR_MANAGER: "HR_MANAGER",
   employee: "EMPLOYEE",
   EMPLOYEE: "EMPLOYEE",
-  super_admin: "HR_ADMIN",
-  SUPER_ADMIN: "HR_ADMIN",
+  super_admin: "SUPER_ADMIN",
+  SUPER_ADMIN: "SUPER_ADMIN",
 };
 
 function getDemoTargetRoute(role: HrmsRole): string {
@@ -250,9 +255,37 @@ function getDemoTargetRoute(role: HrmsRole): string {
   return getRoleDefaultRoute(role);
 }
 
+function GoogleIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" width="20" height="20" fill="none">
+      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4" />
+      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
+      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+    </svg>
+  );
+}
+
+function LinkedInIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+      <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
+    </svg>
+  );
+}
+
+function GitHubIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+      <path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0 1 12 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z" />
+    </svg>
+  );
+}
+
 function LoginForm() {
   const searchParams = useSearchParams();
   const toast = useToast();
+  const { t } = useLocale();
   const demoParam = searchParams.get("demo");
   const emailParam = searchParams.get("email");
   const redirectPath = searchParams.get("redirect");
@@ -260,6 +293,7 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
+  const [demoLoadingRole, setDemoLoadingRole] = useState<HrmsRole | null>(null);
   const [error, setError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
@@ -430,46 +464,90 @@ function LoginForm() {
     setFieldErrors({});
     setError("");
     setDemoLoading(true);
+    setDemoLoadingRole(role);
     const demoUser = demoUsers.find((u) => u.role === role) ?? demoUsers.find((u) => u.role === "HR_ADMIN");
     if (!demoUser) {
       setError("Demo login unavailable.");
       setDemoLoading(false);
+      setDemoLoadingRole(null);
       return;
     }
     try {
-      const res = await fetch("/api/auth/demo", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: demoUser.role }),
-        credentials: "include",
-      });
-      const data = await res.json();
+      // Neon sleeps when idle. Retry across separate requests (not inside one
+      // serverless function) so we don't hit Vercel's time budget → hard 500.
+      let res: Response | null = null;
+      let data: Record<string, unknown> = {};
+      for (let attempt = 0; attempt < 6; attempt++) {
+        try {
+          res = await fetch("/api/auth/demo", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ role: demoUser.role }),
+            credentials: "include",
+          });
+          data = await res.json().catch(() => ({}));
+          // Success or a non-retryable client error → stop.
+          if (res.ok || (res.status >= 400 && res.status < 500 && data?.code !== "DB_WAKING")) {
+            break;
+          }
+        } catch {
+          res = null;
+          data = {};
+        }
+        if (attempt < 5) {
+          setError("Waking up the demo environment, one moment…");
+          await new Promise((r) => setTimeout(r, 2000 + attempt * 1000));
+        }
+      }
+      if (!res) throw new Error("network");
+      setError("");
       if (!res.ok) {
+        const code = typeof data?.code === "string" ? data.code : "";
         const msg =
-          data?.code === "DEMO_NOT_SEEDED"
+          code === "DEMO_NOT_SEEDED"
             ? "Demo could not connect to the database. Run npm run prod:setup on the server."
-            : (data.error ?? "Demo login failed. Please try again.");
+            : code === "DB_WAKING" || res.status >= 500
+              ? "The demo database is waking up. Please click again in a few seconds."
+              : (typeof data.error === "string" ? data.error : "Demo login failed. Please try again.");
         setError(msg);
         toast.error("Demo login failed", msg);
         return;
       }
       writeHrmsSession({
-        email: data.email, name: data.name, role: data.role as HrmsRole,
-        userId: data.id, companyId: data.companyId, companyName: data.companyName,
-        isDemo: data.isDemo ?? true,
+        email: String(data.email ?? ""),
+        name: String(data.name ?? ""),
+        role: data.role as HrmsRole,
+        userId: String(data.id ?? ""),
+        companyId: String(data.companyId ?? ""),
+        companyName: String(data.companyName ?? ""),
+        isDemo: Boolean(data.isDemo ?? true),
       });
-      const target =
-        redirectPath && redirectPath.startsWith("/")
-          ? redirectPath
-          : getDemoTargetRoute(data.role as HrmsRole);
+      const target = safeInternalPath(
+        redirectPath,
+        getDemoTargetRoute(data.role as HrmsRole),
+      );
       window.location.href = target;
     } catch {
       setError("Demo login failed. Please try again.");
       toast.error("Demo login failed", "Network error");
     } finally {
       setDemoLoading(false);
+      setDemoLoadingRole(null);
     }
   }, [redirectPath, toast, demoUsers]);
+
+  const handleSsoLogin = () => {
+    const org = window.prompt(t("login.ssoPrompt"));
+    if (!org?.trim()) return;
+    window.location.href = `/api/auth/sso/start?org=${encodeURIComponent(org.trim())}`;
+  };
+
+  const handleSocialLogin = (provider: string) => {
+    toast.info(
+      `${provider} Sign-In`,
+      "Social authentication can be configured in your environment settings.",
+    );
+  };
 
   const isSubmitting = loading || demoLoading;
 
@@ -486,7 +564,7 @@ function LoginForm() {
         <div className="absolute bottom-0 left-0 right-0 h-1/2 bg-gradient-to-t from-brand-500/10 to-transparent" />
         <div className="absolute top-20 right-20 w-72 h-72 bg-brand-500/20 rounded-full blur-3xl" />
         <div className="absolute bottom-20 left-20 w-48 h-48 bg-warm-500/10 rounded-full blur-3xl" />
-        <div className="relative flex items-center justify-between">
+        <div className="relative flex items-center justify-between gap-3">
           <Link href="/" className="inline-flex items-center gap-2">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center shadow-lg shadow-brand-500/30">
               <Logo className="w-5 h-5 text-white" />
@@ -495,6 +573,21 @@ function LoginForm() {
               DevLumiq <span className="text-brand-300">Suite</span>
             </span>
           </Link>
+          <div className="flex items-center gap-2">
+            <a
+              href={PORTAL_URL}
+              className="group inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-500/20 hover:bg-brand-500/30 border border-brand-400/30 hover:border-brand-400/50 transition-all duration-300 backdrop-blur-sm"
+            >
+              <ArrowLeft className="w-4 h-4 text-brand-200 group-hover:-translate-x-1 transition-transform duration-300" />
+              <span className="text-sm font-semibold text-brand-100 group-hover:text-white">Back to portal</span>
+            </a>
+            <a
+              href={LANDING_URL}
+              className="group inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 hover:border-white/20 transition-all duration-300 backdrop-blur-sm"
+            >
+              <span className="text-xs font-semibold text-stone-300 group-hover:text-white">Website</span>
+            </a>
+          </div>
         </div>
         <div className="relative max-w-md">
           <motion.h1
@@ -693,22 +786,28 @@ function LoginForm() {
                 DevLumiq <span className="text-brand-600">Suite</span>
               </span>
             </div>
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-500 hover:text-stone-800 transition-colors"
+            <a
+              href={PORTAL_URL}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:text-brand-800 transition-colors"
             >
-              <ArrowLeft className="w-4 h-4" /> Back
-            </Link>
+              <ArrowLeft className="w-4 h-4" /> Back to portal
+            </a>
           </div>
 
           {/* Desktop back button */}
-          <div className="hidden lg:flex items-center justify-end mb-4">
-            <Link
-              href="/"
+          <div className="hidden lg:flex items-center justify-end gap-3 mb-4">
+            <a
+              href={PORTAL_URL}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:text-brand-800 transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" /> Back to portal
+            </a>
+            <a
+              href={LANDING_URL}
               className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-500 hover:text-stone-800 transition-colors"
             >
-              <ArrowLeft className="w-4 h-4" /> Back to home
-            </Link>
+              Website
+            </a>
           </div>
 
           <motion.div
@@ -717,20 +816,102 @@ function LoginForm() {
             transition={{ delay: 0.25 }}
             className="rounded-2xl p-5 sm:p-8 lg:p-10 bg-white shadow-[var(--shadow-elevated)] border border-stone-200/80"
           >
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-stone-900 mb-1">
-              Welcome back
-            </h2>
-            <p className="text-stone-500 mb-7 font-medium text-sm">
-              Sign in to your HRMS workspace
-            </p>
+            <div className="mb-8">
+              <h2 className="text-2xl sm:text-[1.75rem] font-extrabold tracking-tight text-stone-900">
+                {t("login.welcomeBack")}
+              </h2>
+              <p className="mt-1.5 text-stone-500 font-medium text-sm">
+                {t("login.signInSubtitle")}
+              </p>
+            </div>
+
+            {!mfaStep && (
+              <>
+                {/* Social sign-in */}
+                <div className="grid grid-cols-4 gap-2 sm:gap-2.5 mb-7">
+                  <button
+                    type="button"
+                    title="Continue with Google"
+                    aria-label="Continue with Google"
+                    onClick={() => handleSocialLogin("Google")}
+                    disabled={isSubmitting}
+                    className="group flex flex-col items-center justify-center gap-1.5 min-w-0 h-[4.5rem] px-1 rounded-2xl border border-stone-200/90 bg-stone-50/60 hover:bg-white hover:border-stone-300 hover:shadow-[0_8px_20px_-8px_rgba(0,0,0,0.12)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
+                  >
+                    <span className="w-9 h-9 rounded-xl bg-white border border-stone-200/80 shadow-sm flex items-center justify-center group-hover:scale-105 transition-transform">
+                      <GoogleIcon className="w-5 h-5" />
+                    </span>
+                    <span className="text-[10px] sm:text-[11px] font-semibold text-stone-600 truncate w-full text-center leading-none">
+                      Google
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    title="Continue with LinkedIn"
+                    aria-label="Continue with LinkedIn"
+                    onClick={() => handleSocialLogin("LinkedIn")}
+                    disabled={isSubmitting}
+                    className="group flex flex-col items-center justify-center gap-1.5 min-w-0 h-[4.5rem] px-1 rounded-2xl border border-stone-200/90 bg-stone-50/60 hover:bg-white hover:border-[#0A66C2]/30 hover:shadow-[0_8px_20px_-8px_rgba(10,102,194,0.25)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
+                  >
+                    <span className="w-9 h-9 rounded-xl bg-white border border-stone-200/80 shadow-sm flex items-center justify-center group-hover:scale-105 transition-transform">
+                      <LinkedInIcon className="w-5 h-5 text-[#0A66C2]" />
+                    </span>
+                    <span className="text-[10px] sm:text-[11px] font-semibold text-stone-600 truncate w-full text-center leading-none">
+                      LinkedIn
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    title="Continue with GitHub"
+                    aria-label="Continue with GitHub"
+                    onClick={() => handleSocialLogin("GitHub")}
+                    disabled={isSubmitting}
+                    className="group flex flex-col items-center justify-center gap-1.5 min-w-0 h-[4.5rem] px-1 rounded-2xl border border-stone-200/90 bg-stone-50/60 hover:bg-white hover:border-stone-400 hover:shadow-[0_8px_20px_-8px_rgba(0,0,0,0.18)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
+                  >
+                    <span className="w-9 h-9 rounded-xl bg-white border border-stone-200/80 shadow-sm flex items-center justify-center group-hover:scale-105 transition-transform">
+                      <GitHubIcon className="w-5 h-5 text-stone-900" />
+                    </span>
+                    <span className="text-[10px] sm:text-[11px] font-semibold text-stone-600 truncate w-full text-center leading-none">
+                      GitHub
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    title="Continue with SSO"
+                    aria-label="Continue with SSO"
+                    onClick={handleSsoLogin}
+                    disabled={isSubmitting}
+                    className="group flex flex-col items-center justify-center gap-1.5 min-w-0 h-[4.5rem] px-1 rounded-2xl border border-stone-200/90 bg-stone-50/60 hover:bg-white hover:border-brand-300 hover:shadow-[0_8px_20px_-8px_rgba(13,148,136,0.28)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
+                  >
+                    <span className="w-9 h-9 rounded-xl bg-brand-50 border border-brand-100 shadow-sm flex items-center justify-center group-hover:scale-105 transition-transform">
+                      <Shield className="w-5 h-5 text-brand-600" />
+                    </span>
+                    <span className="text-[10px] sm:text-[11px] font-semibold text-stone-600 truncate w-full text-center leading-none">
+                      {t("login.ssoLabel")}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Divider */}
+                <div className="relative mb-7">
+                  <div className="absolute inset-0 flex items-center" aria-hidden>
+                    <div className="w-full border-t border-stone-200" />
+                  </div>
+                  <div className="relative flex justify-center">
+                    <span className="bg-white px-3 text-[10px] sm:text-[11px] font-bold text-stone-400 uppercase tracking-[0.14em]">
+                      {t("login.orContinueEmail")}
+                    </span>
+                  </div>
+                </div>
+              </>
+            )}
 
             {mfaStep ? (
             <form onSubmit={verifyMfa} className="space-y-4">
               <div className="rounded-xl border border-brand-100 bg-brand-50/40 p-4 text-sm text-stone-700">
                 <p className="font-semibold text-stone-900 mb-1 flex items-center gap-2">
-                  <Shield className="w-4 h-4 text-brand-600" /> Authenticator code
+                  <Shield className="w-4 h-4 text-brand-600" /> {t("login.mfaTitle")}
                 </p>
-                <p>Enter the code from your authenticator app to finish signing in.</p>
+                <p>{t("login.mfaDesc")}</p>
               </div>
               <input
                 type="text"
@@ -747,7 +928,7 @@ function LoginForm() {
                 onClick={() => { setUseBackupCode((v) => !v); setMfaCode(""); setError(""); }}
                 className="text-xs font-semibold text-brand-600"
               >
-                {useBackupCode ? "Use authenticator code" : "Use a backup code instead"}
+                {useBackupCode ? t("login.mfaUseAuth") : t("login.mfaUseBackup")}
               </button>
               <button
                 type="submit"
@@ -755,21 +936,21 @@ function LoginForm() {
                 className="btn-cta-primary w-full py-4 rounded-xl font-bold text-base flex items-center justify-center gap-2 disabled:opacity-70"
               >
                 {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Shield className="w-4 h-4" />}
-                Verify and continue
+                {t("login.verifyContinue")}
               </button>
               <button
                 type="button"
                 onClick={() => { setMfaStep(false); setMfaCode(""); setError(""); }}
                 className="w-full text-sm font-semibold text-stone-500"
               >
-                Back to sign in
+                {t("login.backToSignIn")}
               </button>
             </form>
             ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-sm font-semibold text-stone-700 mb-2">
-                  Work email
+                  {t("login.workEmail")}
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
@@ -800,13 +981,13 @@ function LoginForm() {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="block text-sm font-semibold text-stone-700">
-                    Password
+                    {t("login.password")}
                   </label>
                   <Link
                     href="/forgot-password"
                     className="text-xs font-semibold text-brand-600 hover:text-brand-700"
                   >
-                    Forgot password?
+                    {t("login.forgotPassword")}
                   </Link>
                 </div>
                 <div className="relative">
@@ -861,7 +1042,7 @@ function LoginForm() {
                   htmlFor="remember"
                   className="ml-2 text-sm font-medium text-stone-600"
                 >
-                  Remember me on this device
+                  {t("login.rememberDevice")}
                 </label>
               </div>
               {error && (
@@ -878,100 +1059,95 @@ function LoginForm() {
                 {loading ? (
                   <>
                     <Loader2 className="w-5 h-5 animate-spin" />
-                    Signing in…
+                    {t("login.signingIn")}
                   </>
                 ) : (
                   <>
-                    Sign in to HRMS
+                    {t("login.signInToHrms")}
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
               </motion.button>
-              <button
-                type="button"
-                onClick={() => {
-                  const org = window.prompt("Enter your company slug or ID for SSO:");
-                  if (!org?.trim()) return;
-                  window.location.href = `/api/auth/sso/start?org=${encodeURIComponent(org.trim())}`;
-                }}
-                className="w-full py-3 rounded-xl border border-stone-200 bg-white text-sm font-semibold text-stone-700 hover:bg-stone-50 flex items-center justify-center gap-2"
-              >
-                <Shield className="w-4 h-4 text-brand-600" />
-                Sign in with SSO (Okta / Azure AD / Google)
-              </button>
             </form>
             )}
 
-            {/* Demo Access — instant preview for buyers */}
-            <div className="mt-5 pt-5 border-t border-stone-100">
-                <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50/60 border border-amber-200/60 p-3.5 sm:p-4">
-                  <div className="flex flex-col xs:flex-row xs:items-center xs:justify-between gap-2 mb-3">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-100 to-orange-100 flex items-center justify-center flex-shrink-0">
-                        <Sparkles className="w-4 h-4 text-amber-600" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold text-stone-900 leading-tight">
-                          Live Demo Access
-                        </p>
-                        <p className="text-[11px] text-stone-500 leading-tight">
-                          Tap a role — no sign-up needed
-                        </p>
-                      </div>
+            {/* Live Demo Access — standalone-matched layout */}
+            <div className="mt-6 pt-6 border-t border-stone-100">
+              <div className="rounded-2xl bg-gradient-to-br from-amber-50 via-orange-50/50 to-yellow-50 border border-amber-200/60 shadow-sm p-4 sm:p-5 overflow-hidden">
+                <div className="flex flex-col gap-3 mb-4">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="p-2 sm:p-2.5 bg-gradient-to-br from-amber-100 to-orange-100 rounded-xl shadow-sm flex-shrink-0">
+                      <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600" />
                     </div>
-                    <code className="text-[10px] font-mono text-amber-700 bg-white/70 px-2 py-1 rounded-md border border-amber-100/60 w-fit flex-shrink-0">
-                      pw: {DEMO_PASSWORD}
-                    </code>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="font-bold text-stone-900 text-sm">{t("login.demoTitle")}</h4>
+                      <p className="text-xs text-stone-500 mt-0.5 leading-snug">
+                        {t("login.demoSubtitle")}
+                      </p>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-2 min-[380px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-                    {demoUsers.map(({ role, icon: Icon, tone, short }) => (
-                      <button
+                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-amber-100 font-mono text-[11px] sm:text-xs w-fit max-w-full">
+                    <span className="text-stone-400 flex-shrink-0">pw:</span>
+                    <span className="font-semibold text-amber-700 truncate">{DEMO_PASSWORD}</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 xs:grid-cols-3 gap-2 sm:gap-2.5">
+                  {demoUsers.map(({ role, icon: Icon, tone, short }) => {
+                    const isLoadingThis = demoLoadingRole === role;
+                    return (
+                      <motion.button
                         key={role}
                         type="button"
-                        onClick={() => handleDemoLogin(role === "SUPER_ADMIN" ? "HR_ADMIN" : role)}
+                        onClick={() => handleDemoLogin(role)}
                         disabled={isSubmitting}
+                        whileTap={{ scale: isSubmitting ? 1 : 0.95 }}
+                        whileHover={{ scale: isSubmitting ? 1 : 1.02 }}
                         title={`Sign in as ${HRMS_ROLES[role].name} — ${HRMS_ROLES[role].description}`}
-                        className="group relative flex flex-col items-center justify-start gap-1.5 py-2.5 px-1.5 min-h-[76px] rounded-xl border border-white/60 bg-white hover:bg-stone-50 hover:border-stone-200 hover:shadow-sm transition-all disabled:opacity-50"
+                        className={`flex flex-col items-center justify-center gap-1.5 sm:gap-2 py-2.5 sm:py-3 px-1.5 sm:px-2 rounded-xl border-2 transition-all duration-200 min-w-0 ${
+                          isSubmitting && !isLoadingThis
+                            ? "opacity-40 cursor-not-allowed border-transparent"
+                            : "cursor-pointer border-transparent hover:border-white/60 hover:shadow-md hover:ring-2 ring-amber-400/40"
+                        }`}
                       >
-                        <span
-                          className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-gradient-to-br ${tone} flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform flex-shrink-0`}
+                        <div
+                          className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br ${tone} flex items-center justify-center shadow-sm flex-shrink-0`}
                         >
-                          <Icon className="w-4 h-4 text-white" />
-                        </span>
-                        <span className="text-[10px] sm:text-[11px] font-semibold text-stone-600 leading-snug text-center line-clamp-2 w-full px-0.5">
+                          {isLoadingThis ? (
+                            <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 text-white animate-spin" />
+                          ) : (
+                            <Icon className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
+                          )}
+                        </div>
+                        <span className="text-[10px] sm:text-[11px] font-semibold text-stone-700 text-center leading-tight truncate w-full px-0.5">
                           {short}
                         </span>
-                      </button>
-                    ))}
-                  </div>
-                  {demoLoading && (
-                    <div className="flex items-center justify-center gap-2 mt-3 text-xs font-semibold text-amber-700">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> Launching
-                      demo…
-                    </div>
-                  )}
+                      </motion.button>
+                    );
+                  })}
                 </div>
               </div>
+            </div>
 
             <p className="text-center mt-6 text-sm text-stone-500">
-              Don&apos;t have an account?{" "}
+              {t("login.noAccount")}{" "}
               <Link
                 href={REGISTER_URL}
                 className="font-bold text-brand-600 hover:text-brand-700"
               >
-                Create one free
+                {t("login.createFree")}
               </Link>
             </p>
           </motion.div>
 
           <p className="text-center text-xs text-stone-400 mt-6">
-            By signing in, you agree to our{" "}
+            {t("login.agreePrefix")}{" "}
             <Link href="/terms" className="underline hover:text-stone-600">
-              Terms of Service
+              {t("login.termsOfService")}
             </Link>{" "}
-            and{" "}
+            {t("login.and")}{" "}
             <Link href="/privacy" className="underline hover:text-stone-600">
-              Privacy Policy
+              {t("login.privacyPolicy")}
             </Link>
           </p>
         </div>

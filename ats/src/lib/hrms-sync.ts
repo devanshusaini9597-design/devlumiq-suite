@@ -35,6 +35,76 @@ export interface SyncResult {
   error?: string;
 }
 
+export function isHrmsSyncConfigured(): boolean {
+  return Boolean(process.env.HRMS_INTERNAL_URL && process.env.HRMS_SYNC_SECRET);
+}
+
+/**
+ * Shape of an application row (with the includes below) used to build the
+ * HRMS sync payload. Kept loose to avoid coupling to generated Prisma types.
+ */
+interface ApplicationForSync {
+  jobId: string;
+  candidate: {
+    name: string;
+    email: string;
+    phone?: string | null;
+    skills?: unknown;
+    candidateSkills?: Array<{ skill?: { name?: string | null } | null }> | null;
+    offerLetters?: Array<{ startDate?: Date | null; status?: string | null; jobId?: string | null }> | null;
+  };
+  job: { title: string };
+}
+
+/**
+ * Derives the HiredPayload from a loaded application. Shared by the live
+ * stage-change path and the manual backfill/retry endpoint so both produce
+ * identical payloads (skills merge + best-offer joining-date resolution).
+ */
+export function buildHiredPayload(
+  application: ApplicationForSync,
+  organizationId: string,
+): HiredPayload {
+  const rawSkills = application.candidate.skills as unknown;
+  const resumeSkills = Array.isArray(rawSkills)
+    ? rawSkills.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+    : [];
+  const taxonomySkills = (application.candidate.candidateSkills ?? [])
+    .map((cs) => cs.skill?.name)
+    .filter((n): n is string => Boolean(n));
+  const skillsTags = [...new Set([...resumeSkills, ...taxonomySkills])];
+
+  const offers = application.candidate.offerLetters ?? [];
+  const jobOffers = offers.filter((o) => o.jobId === application.jobId);
+  const preferred =
+    jobOffers.find((o) => o.status === 'accepted') ||
+    jobOffers.find((o) => o.status === 'sent' || o.status === 'viewed') ||
+    jobOffers[0] ||
+    offers.find((o) => o.status === 'accepted') ||
+    offers[0];
+
+  const startISO = (() => {
+    const d = preferred?.startDate;
+    if (!d) return null;
+    try {
+      return d.toISOString().split('T')[0] ?? null;
+    } catch {
+      return null;
+    }
+  })();
+  const joiningDate = startISO || new Date().toISOString().split('T')[0]!;
+
+  return {
+    name: application.candidate.name,
+    email: application.candidate.email,
+    phone: application.candidate.phone ?? null,
+    jobTitle: application.job.title,
+    organizationId,
+    joiningDate,
+    skillsTags,
+  };
+}
+
 /**
  * Pushes a newly-hired candidate to HRMS as a draft employee (+ onboarding).
  * Returns { ok: true, employeeId } on success, { ok: false, error } on failure.

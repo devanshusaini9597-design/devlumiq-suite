@@ -4,22 +4,41 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import AuditLogger, { AUDIT_ACTIONS, AuditCategory, AuditSeverity, AuditResult } from '@/lib/audit-logging';
+import { getPlatformSession } from '@/lib/platform-auth';
+import { jsonWithRequestId, withRequestId } from '@/lib/request-id';
 
-// Shared audit logger instance
 const auditLogger = new AuditLogger('landing');
+
+async function assertAuditAccess(request: NextRequest, tenantId: string | null) {
+  const platformSecret = request.headers.get('x-platform-service-secret');
+  const expectedSecret = process.env.PLATFORM_SERVICE_SECRET;
+  if (platformSecret && expectedSecret && platformSecret === expectedSecret && expectedSecret.length >= 16) {
+    return { ok: true as const, role: 'SERVICE' as const };
+  }
+
+  const user = await getPlatformSession();
+  if (!user) {
+    return { ok: false as const, response: jsonWithRequestId(request, { error: 'Unauthorized' }, { status: 401 }) };
+  }
+
+  if (user.role === 'SUPER_ADMIN') {
+    return { ok: true as const, role: 'SUPER_ADMIN' as const, user };
+  }
+
+  if (!tenantId || user.platformTenantId !== tenantId) {
+    return { ok: false as const, response: jsonWithRequestId(request, { error: 'Forbidden' }, { status: 403 }) };
+  }
+
+  return { ok: true as const, role: 'TENANT' as const, user };
+}
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const action = searchParams.get('action');
   const tenantId = searchParams.get('tenantId');
 
-  // Require authentication for audit access
-  const platformSecret = request.headers.get('x-platform-service-secret');
-  const sessionAuth = request.cookies.get('platform_session');
-  
-  if (!platformSecret && !sessionAuth) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const access = await assertAuditAccess(request, tenantId);
+  if (!access.ok) return access.response;
 
   switch (action) {
     case 'query': {
@@ -46,7 +65,7 @@ export async function GET(request: NextRequest) {
         offset,
       });
 
-      return NextResponse.json(queryResult);
+      return jsonWithRequestId(request, queryResult);
     }
 
     case 'stats': {
@@ -56,14 +75,18 @@ export async function GET(request: NextRequest) {
       const stats = await auditLogger.getStats(
         tenantId || undefined,
         startDate ? new Date(startDate) : undefined,
-        endDate ? new Date(endDate) : undefined
+        endDate ? new Date(endDate) : undefined,
       );
 
-      return NextResponse.json(stats);
+      return jsonWithRequestId(request, stats);
     }
 
     case 'export': {
-      const format = searchParams.get('format') as 'json' | 'csv' || 'json';
+      if (!tenantId && access.role === 'TENANT') {
+        return jsonWithRequestId(request, { error: 'tenantId required' }, { status: 400 });
+      }
+
+      const format = (searchParams.get('format') as 'json' | 'csv') || 'json';
       const category = searchParams.get('category') as AuditCategory | null;
       const startDate = searchParams.get('startDate');
       const endDate = searchParams.get('endDate');
@@ -75,26 +98,24 @@ export async function GET(request: NextRequest) {
           startDate: startDate ? new Date(startDate) : undefined,
           endDate: endDate ? new Date(endDate) : undefined,
         },
-        format
+        format,
       );
 
       const contentType = format === 'csv' ? 'text/csv' : 'application/json';
       const filename = `audit-log-${tenantId || 'all'}-${new Date().toISOString().split('T')[0]}.${format}`;
+      const { headers } = withRequestId(request);
+      headers.set('Content-Type', contentType);
+      headers.set('Content-Disposition', `attachment; filename="${filename}"`);
 
-      return new NextResponse(exported, {
-        headers: {
-          'Content-Type': contentType,
-          'Content-Disposition': `attachment; filename="${filename}"`,
-        },
-      });
+      return new NextResponse(exported, { headers });
     }
 
     case 'actions': {
-      return NextResponse.json({ actions: AUDIT_ACTIONS });
+      return jsonWithRequestId(request, { actions: AUDIT_ACTIONS });
     }
 
     default:
-      return NextResponse.json({
+      return jsonWithRequestId(request, {
         message: 'Audit API',
         actions: ['query', 'stats', 'export', 'actions'],
       });
@@ -106,22 +127,24 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { action } = body;
 
-    // Require authentication
     const platformSecret = request.headers.get('x-platform-service-secret');
     const expectedSecret = process.env.PLATFORM_SERVICE_SECRET;
-    
-    if (platformSecret !== expectedSecret) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!expectedSecret || expectedSecret.length < 16) {
+      return jsonWithRequestId(request, { error: 'Platform service secret not configured' }, { status: 503 });
+    }
+    if (!platformSecret || platformSecret !== expectedSecret) {
+      return jsonWithRequestId(request, { error: 'Unauthorized' }, { status: 401 });
     }
 
     switch (action) {
       case 'log': {
         const { category, actionName, severity, result, actor, target, tenantId, metadata, changes, gdprRelevant, piiAccessed } = body;
-        
+
         if (!category || !actionName || !actor) {
-          return NextResponse.json(
+          return jsonWithRequestId(
+            request,
             { error: 'category, actionName, and actor required' },
-            { status: 400 }
+            { status: 400 },
           );
         }
 
@@ -139,63 +162,59 @@ export async function POST(request: NextRequest) {
           piiAccessed,
         });
 
-        return NextResponse.json({ success: true, entryId: entry.id });
+        return jsonWithRequestId(request, { success: true, entryId: entry.id });
       }
 
       case 'log-auth': {
         const { actionName, actor, result, metadata } = body;
-        
         const entry = await auditLogger.logAuth(actionName, actor, result || 'success', metadata);
-        return NextResponse.json({ success: true, entryId: entry.id });
+        return jsonWithRequestId(request, { success: true, entryId: entry.id });
       }
 
       case 'log-security': {
         const { actionName, actor, severity, metadata } = body;
-        
         const entry = await auditLogger.logSecurityEvent(actionName, actor, severity || 'warning', metadata);
-        return NextResponse.json({ success: true, entryId: entry.id });
+        return jsonWithRequestId(request, { success: true, entryId: entry.id });
       }
 
       case 'log-admin': {
         const { actionName, actor, target, metadata } = body;
-        
         const entry = await auditLogger.logAdminAction(actionName, actor, target, metadata);
-        return NextResponse.json({ success: true, entryId: entry.id });
+        return jsonWithRequestId(request, { success: true, entryId: entry.id });
       }
 
       case 'gdpr-export': {
         const { userId } = body;
         if (!userId) {
-          return NextResponse.json({ error: 'userId required' }, { status: 400 });
+          return jsonWithRequestId(request, { error: 'userId required' }, { status: 400 });
         }
-
         const entries = await auditLogger.getEntriesForUser(userId);
-        return NextResponse.json({ entries });
+        return jsonWithRequestId(request, { entries });
       }
 
       case 'gdpr-anonymize': {
         const { userId } = body;
         if (!userId) {
-          return NextResponse.json({ error: 'userId required' }, { status: 400 });
+          return jsonWithRequestId(request, { error: 'userId required' }, { status: 400 });
         }
-
         const count = await auditLogger.anonymizeForUser(userId);
-        return NextResponse.json({ success: true, entriesAnonymized: count });
+        return jsonWithRequestId(request, { success: true, entriesAnonymized: count });
       }
 
       case 'cleanup': {
         const deleted = await auditLogger.cleanup();
-        return NextResponse.json({ success: true, entriesDeleted: deleted });
+        return jsonWithRequestId(request, { success: true, entriesDeleted: deleted });
       }
 
       default:
-        return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+        return jsonWithRequestId(request, { error: 'Invalid action' }, { status: 400 });
     }
   } catch (error) {
-    console.error('Audit error:', error);
-    return NextResponse.json(
+    console.error('Audit POST error:', error);
+    return jsonWithRequestId(
+      request,
       { error: error instanceof Error ? error.message : 'Audit operation failed' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/server-auth';
 import { encryptSecret } from '@/lib/company-credentials';
+import { OAUTH_PROVIDERS, getOAuthCredentials } from '@/lib/integrations/oauth-providers';
 
 const PROVIDERS = [
   'slack',
@@ -53,6 +54,11 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     providers: PROVIDERS,
+    oauthProviders: Object.values(OAUTH_PROVIDERS).map((provider) => ({
+      provider: provider.id,
+      configured: Boolean(getOAuthCredentials(provider)),
+      callbackPath: `/api/integrations/oauth/${provider.id}/callback`,
+    })),
     integrations: rows.map((r) => ({
       provider: r.provider,
       enabled: r.enabled,
@@ -66,6 +72,15 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
+  try {
+    return await handlePut(request);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : 'Failed to save integration';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+async function handlePut(request: NextRequest) {
   const result = await requireAdmin(request);
   if ('error' in result && result.error) return result.error;
   const { auth } = result;
@@ -104,6 +119,38 @@ export async function PUT(request: NextRequest) {
     }
   }
 
+  const hasToken = Boolean(
+    (typeof body.accessToken === 'string' && body.accessToken.trim()) || existing?.accessToken,
+  );
+  const hasWebhook = Boolean(
+    (typeof body.webhookUrl === 'string' && body.webhookUrl.trim()) || existing?.webhookUrl,
+  );
+  const meta = nextMeta || prevMeta;
+  const requiredMeta: Partial<Record<(typeof PROVIDERS)[number], string[]>> = {
+    razorpayx: ['keySecret', 'accountNumber'],
+    cashfree: ['clientId'],
+    zoho_books: ['organizationId', 'expenseAccountId', 'liabilityAccountId', 'bankAccountId'],
+    sepa: ['debtorIban'],
+  };
+
+  if (body.enabled !== false) {
+    if (provider === 'teams' && !hasWebhook) {
+      return NextResponse.json({ error: 'Microsoft Teams webhook URL is required' }, { status: 400 });
+    }
+    if (['razorpayx', 'cashfree', 'zoho_books', 'scim'].includes(provider) && !hasToken) {
+      return NextResponse.json({ error: `${provider} access credential is required` }, { status: 400 });
+    }
+    const missing = (requiredMeta[provider as (typeof PROVIDERS)[number]] || []).filter(
+      (key) => !meta[key],
+    );
+    if (missing.length) {
+      return NextResponse.json(
+        { error: `Missing required fields: ${missing.join(', ')}` },
+        { status: 400 },
+      );
+    }
+  }
+
   const data: Record<string, unknown> = {
     enabled: body.enabled !== false,
     webhookUrl: body.webhookUrl ?? undefined,
@@ -136,6 +183,20 @@ export async function PUT(request: NextRequest) {
     },
     update: data as import('@prisma/client').Prisma.IntegrationConfigUpdateInput,
   });
+
+  try {
+    const { notifyPlatformIntegrationSync } = await import('@/lib/platform-integration-sync');
+    notifyPlatformIntegrationSync({
+      app: 'HRMS',
+      companyId: auth!.companyId,
+      provider: saved.provider,
+      enabled: saved.enabled,
+      hasToken: !!saved.accessToken,
+      externalId: saved.externalId,
+    });
+  } catch {
+    /* non-blocking */
+  }
 
   return NextResponse.json({
     provider: saved.provider,

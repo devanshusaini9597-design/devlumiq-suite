@@ -7,7 +7,11 @@
  */
 
 export function createCspNonce(): string {
-  return Buffer.from(crypto.randomUUID()).toString('base64');
+  // Edge-safe — avoid Node Buffer (can crash middleware on some Vercel regions).
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]!);
+  return btoa(binary);
 }
 
 export function buildContentSecurityPolicy(

@@ -81,6 +81,8 @@ interface ProcessingState {
     accountingProvider: string;
     accountingOk: boolean;
     accountingError?: string;
+    accountingFileName?: string;
+    accountingFileContentBase64?: string;
   };
 }
 
@@ -202,6 +204,8 @@ function serializeRun(run: Record<string, any>, state: ProcessingState) {
           accountingProvider: state.disbursement.accountingProvider,
           accountingOk: state.disbursement.accountingOk,
           accountingError: state.disbursement.accountingError,
+          accountingFileName: state.disbursement.accountingFileName,
+          accountingFileContentBase64: state.disbursement.accountingFileContentBase64,
         }
       : undefined,
   };
@@ -527,6 +531,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             accountingProvider: accounting.provider,
             accountingOk: accounting.ok,
             accountingError: accounting.error,
+            accountingFileName: accounting.fileContent
+              ? `payroll-journal-${accounting.provider}-${new Date().toISOString().slice(0, 10)}.xml`
+              : undefined,
+            accountingFileContentBase64: accounting.fileContent
+              ? Buffer.from(accounting.fileContent, 'utf8').toString('base64')
+              : undefined,
           },
         };
 

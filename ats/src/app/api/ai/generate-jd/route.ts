@@ -4,6 +4,7 @@ import { isAIEnabledForOrg, generateJobDescriptionWithAI } from '@/lib/ai';
 import { hasFeature } from '@/lib/plan-limits';
 import { getPlanContext } from '@/lib/with-plan';
 import { requireMeterQuota, recordMeteredSuccess } from '@/lib/meter-gate';
+import { assertModuleEnabled } from '@/lib/tenant-modules';
 
 // POST /api/ai/generate-jd — Generate a job description using AI
 // Falls back to a structured template if AI is not configured
@@ -15,6 +16,8 @@ export const POST = withPermission('CREATE_JOB', async (request: NextRequest, _c
       if (!hasFeature(plan, 'ai')) {
         return NextResponse.json({ error: 'AI features require a STARTER or higher plan.', code: 'PLAN_UPGRADE_REQUIRED' }, { status: 403 });
       }
+      const moduleGate = await assertModuleEnabled(session.organizationId, 'PREMIUM_AI');
+      if (moduleGate) return moduleGate;
       const quotaError = await requireMeterQuota(session.organizationId, 'ai_calls');
       if (quotaError) return quotaError;
     }

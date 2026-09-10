@@ -903,6 +903,7 @@ export interface AuditLog {
 
 export type HrmsRole = 
   | 'SUPER_ADMIN'
+  | 'OWNER'
   | 'HR_ADMIN' 
   | 'HR_MANAGER'
   | 'PAYROLL_ADMIN'
@@ -914,6 +915,11 @@ export const HRMS_ROLES: Record<HrmsRole, { name: string; description: string; l
   SUPER_ADMIN: {
     name: 'Super Admin',
     description: 'Full system access. Can manage all modules, users, and settings.',
+    level: 1
+  },
+  OWNER: {
+    name: 'Owner',
+    description: 'Company founder. Full access, billing authority, and ownership transfer. Cannot be removed.',
     level: 1
   },
   HR_ADMIN: {

@@ -1,13 +1,15 @@
 /**
  * Content-Security-Policy helpers (Edge-safe).
  *
- * Static / prerendered Next.js pages inject inline Flight/hydration scripts without
- * a matching per-request nonce. Nonce-only script-src blanks those pages in production.
- * Keep 'self' + 'unsafe-inline' for App Router scripts; still blocks third-party script origins.
+ * Do not use Node `Buffer` here — middleware runs on the Edge runtime and
+ * `Buffer` has caused MIDDLEWARE_INVOCATION_FAILED on some Vercel regions.
  */
 
 export function createCspNonce(): string {
-  return Buffer.from(crypto.randomUUID()).toString('base64');
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]!);
+  return btoa(binary);
 }
 
 export function buildContentSecurityPolicy(_nonce?: string): string {

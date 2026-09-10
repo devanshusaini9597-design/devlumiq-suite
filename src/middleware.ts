@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildContentSecurityPolicy, createCspNonce } from '@/lib/csp';
+import { safeInternalPath } from '@/lib/safe-redirect';
 
 const PLATFORM_SESSION = 'platform_session';
 
@@ -31,13 +32,29 @@ export function middleware(request: NextRequest) {
   if (pathname.startsWith('/portal') || pathname.startsWith('/super-admin')) {
     if (!hasPlatformSession(request)) {
       const login = new URL('/login', request.url);
-      login.searchParams.set('redirect', pathname);
+      login.searchParams.set('redirect', safeInternalPath(pathname, '/portal'));
       return applyCsp(NextResponse.redirect(login), nonce);
     }
   }
 
+  // Already signed in: only auto-skip the login form for matching destinations.
+  // Never bounce Workspace login → /portal → /super-admin for Platform Operators.
   if (pathname === '/login' && hasPlatformSession(request)) {
-    const redirect = request.nextUrl.searchParams.get('redirect') || '/portal';
+    const roleParam = request.nextUrl.searchParams.get('role');
+    const redirect = safeInternalPath(
+      request.nextUrl.searchParams.get('redirect'),
+      '/portal',
+    );
+    const wantsOperator =
+      roleParam === 'operator' || redirect.includes('super-admin');
+    const wantsWorkspace =
+      !wantsOperator && (redirect.startsWith('/portal') || redirect === '/');
+
+    if (wantsWorkspace) {
+      // Let the login page decide (operator session must not open Command Center here).
+      return nextWithCsp(request, nonce);
+    }
+
     return applyCsp(NextResponse.redirect(new URL(redirect, request.url)), nonce);
   }
 

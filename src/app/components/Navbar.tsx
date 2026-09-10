@@ -86,7 +86,7 @@ export default function Navbar() {
             {t('nav.liveDemo')}
           </a>
           <a
-            href="/login"
+            href="/login?redirect=/portal"
             className="text-sm font-medium text-white/70 hover:text-white px-2 xl:px-3 py-2 transition-colors whitespace-nowrap"
           >
             {t('nav.login')}
@@ -146,7 +146,7 @@ export default function Navbar() {
                   {t('nav.liveDemo')}
                 </a>
                 <a
-                  href="/login"
+                  href="/login?redirect=/portal"
                   className="block px-3 py-2.5 rounded-lg text-sm font-medium text-white/60 hover:text-white hover:bg-white/5 transition-colors"
                 >
                   {t('nav.login')}

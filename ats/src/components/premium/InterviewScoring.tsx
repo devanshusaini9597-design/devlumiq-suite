@@ -22,7 +22,13 @@ interface InterviewScoringProps {
 
 export function InterviewScoringPanel({ scores, loading }: InterviewScoringProps) {
   const averageScore = scores.length > 0 
-    ? Math.round(scores.reduce((sum, s) => sum + (s.score / s.maxScore) * 100, 0) / scores.length)
+    ? Math.round(
+        scores.reduce((sum, s) => {
+          const max = Number(s.maxScore);
+          if (!max) return sum;
+          return sum + (Number(s.score) / max) * 100;
+        }, 0) / scores.length,
+      )
     : 0;
 
   if (loading) {
@@ -84,7 +90,7 @@ export function InterviewScoringPanel({ scores, loading }: InterviewScoringProps
             <div className="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
               <div 
                 className="h-full bg-gradient-to-r from-brand-500 to-teal-500 rounded-full transition-all duration-500"
-                style={{ width: `${(score.score / score.maxScore) * 100}%` }}
+                style={{ width: `${score.maxScore ? Math.min(100, (score.score / score.maxScore) * 100) : 0}%` }}
               />
             </div>
             {score.notes && (
