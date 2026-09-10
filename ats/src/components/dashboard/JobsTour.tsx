@@ -10,30 +10,30 @@ const STEPS: Step[] = [
   {
     id: 'welcome',
     title: 'Open Positions',
-    body: 'This is your job requisition hub. Create roles, publish them, share the careers link, review applicants, and advance them on Pipeline — all live from your database.',
+    body: 'Manage job requisitions in one place. Create roles, publish them, share the careers link, review applicants, and advance them on the hiring pipeline.',
   },
   {
     id: 'stats',
-    title: 'Live metrics',
-    body: 'Active roles, total applicants, and average per role update whenever jobs or applications change.',
+    title: 'Hiring metrics',
+    body: 'Active roles, total applicants, and average applicants per role update from your live jobs and applications data.',
     target: '[data-tour="jobs-stats"]',
   },
   {
     id: 'filters',
-    title: 'Enterprise filters',
-    body: 'Search, status tabs, and advanced filters for department, type, and location. Everything filters the live job list.',
+    title: 'Search and filters',
+    body: 'Search by title, then refine by status, department, employment type, and location.',
     target: '[data-tour="jobs-filters"]',
   },
   {
     id: 'list',
-    title: 'Job cards & table',
-    body: 'Each job shows applicants and pipeline stage funnel. Open Applicants, Public page, Pipeline, Edit, or More actions — all wired to real APIs.',
+    title: 'Positions list',
+    body: 'Each role shows applicant volume and stage progress. Open applicants, the public careers page, pipeline, edit, or more actions — all connected to live data.',
     target: '[data-tour="jobs-list"]',
   },
   {
     id: 'create',
-    title: 'Create job',
-    body: 'Post New Job opens a modal. Publish Active to show on careers; Draft/Paused stay internal until you go live.',
+    title: 'Create a position',
+    body: 'Use Create to open the job form. Publish as Active to appear on Careers; Draft or Paused remain internal until you go live.',
     target: '[data-tour="jobs-create"]',
   },
 ];
@@ -144,15 +144,6 @@ export function JobsTour() {
 
   return createPortal(
     <>
-      <button
-        type="button"
-        onClick={openTour}
-        className="fixed top-[4.75rem] right-5 z-[70] w-10 h-10 rounded-full border border-brand-200 bg-white text-brand-700 shadow-lg flex items-center justify-center hover:bg-brand-50 hover:scale-105 transition-all"
-        aria-label="Take a tour"
-        title="Take a tour"
-      >
-        <HelpCircle className="w-5 h-5" />
-      </button>
       <button
         type="button"
         onClick={openTour}

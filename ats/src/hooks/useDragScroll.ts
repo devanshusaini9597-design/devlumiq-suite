@@ -85,13 +85,16 @@ export function useDragScroll<T extends HTMLElement>(axis: Axis = 'x') {
     el.addEventListener('pointermove', onPointerMove);
     el.addEventListener('pointerup', endDrag);
     el.addEventListener('pointercancel', endDrag);
-    el.addEventListener('pointerleave', endDrag);
+    // End on window so drag continues if pointer leaves the element
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
     return () => {
       el.removeEventListener('pointerdown', onPointerDown);
       el.removeEventListener('pointermove', onPointerMove);
       el.removeEventListener('pointerup', endDrag);
       el.removeEventListener('pointercancel', endDrag);
-      el.removeEventListener('pointerleave', endDrag);
+      window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', endDrag);
       el.classList.remove('cursor-grab', 'cursor-grabbing');
     };
   }, [onPointerDown, onPointerMove, endDrag]);

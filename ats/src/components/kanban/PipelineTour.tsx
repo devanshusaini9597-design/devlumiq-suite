@@ -14,31 +14,31 @@ export type PipelineTourStep = {
 const DEFAULT_STEPS: PipelineTourStep[] = [
   {
     id: 'welcome',
-    title: 'Pipeline board',
-    body: 'Each candidate has their own horizontal stage board. Past stages lock, the current stage holds their card, and future stages are Place here drop targets.',
+    title: 'Hiring pipeline',
+    body: 'Each candidate appears as one horizontal board. Completed stages are locked, the current stage shows their card, and later stages let you advance them in one click.',
   },
   {
     id: 'filters',
     title: 'Filters',
-    body: 'Filter by open position or stage. Density controls how many candidate boards show per page.',
+    body: 'Narrow the board by open position or stage. Use rows per page to control how many candidates you see at once.',
     target: '[data-tour="pipeline-filters"]',
   },
   {
     id: 'stats',
-    title: 'Stage counts',
-    body: 'Live counts per stage. Click a chip to filter the list to that stage.',
+    title: 'Stage overview',
+    body: 'Live candidate counts by stage. Select a stage chip to filter the list to that stage.',
     target: '[data-tour="pipeline-stats"]',
   },
   {
     id: 'rows',
     title: 'Candidate boards',
-    body: 'One board row per candidate. Click Place here on a future stage to move them forward.',
+    body: 'Drag or use the side arrows to scroll stages. Click Move to… on a later stage to advance the candidate.',
     target: '[data-tour="pipeline-rows"]',
   },
   {
     id: 'add',
     title: 'Add to pipeline',
-    body: 'Add an existing candidate to a job at a starting stage — a new board row appears instantly.',
+    body: 'Assign an existing candidate to a job and starting stage. A new board row appears immediately.',
     target: '[data-tour="pipeline-add"]',
   },
 ];
@@ -166,16 +166,6 @@ export function PipelineTour({ steps = DEFAULT_STEPS }: { steps?: PipelineTourSt
 
   return createPortal(
     <>
-      {/* Icon-only FABs — top & bottom */}
-      <button
-        type="button"
-        onClick={openTour}
-        className="fixed top-[4.75rem] right-5 z-[70] w-10 h-10 rounded-full border border-brand-200 bg-white text-brand-700 shadow-lg flex items-center justify-center hover:bg-brand-50 hover:scale-105 transition-all"
-        aria-label="Take a tour"
-        title="Take a tour"
-      >
-        <HelpCircle className="w-5 h-5" />
-      </button>
       <button
         type="button"
         onClick={openTour}

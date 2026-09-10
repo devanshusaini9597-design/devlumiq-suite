@@ -445,7 +445,7 @@ export default function KanbanPage() {
         setAdding(false);
         return;
       }
-      toast.success('Added to pipeline', 'Candidate row created on the board');
+      toast.success('Added to pipeline', 'Candidate is now on the board');
       setAddOpen(false);
       setAddCandidateId('');
       setAddJobId('');
@@ -469,25 +469,25 @@ export default function KanbanPage() {
   const densityOptions = [
     {
       value: '5',
-      label: '5 rows',
+      label: '5 candidates',
       description: 'Fewer per page',
       icon: <Layers className="w-3.5 h-3.5" />,
     },
     {
       value: '8',
-      label: '8 rows',
-      description: 'Default',
+      label: '8 candidates',
+      description: 'Recommended',
       icon: <Rows3 className="w-3.5 h-3.5" />,
     },
     {
       value: '12',
-      label: '12 rows',
+      label: '12 candidates',
       description: 'More per page',
       icon: <Grid3X3 className="w-3.5 h-3.5" />,
     },
     {
       value: '20',
-      label: '20 rows',
+      label: '20 candidates',
       description: 'Dense list',
       icon: <LayoutGrid className="w-3.5 h-3.5" />,
     },
@@ -499,12 +499,12 @@ export default function KanbanPage() {
     <div className="space-y-3 overflow-x-hidden pb-16">
       <PageHeader icon={LayoutGrid} title={t('kanban.title')} subtitle={t('kanban.subtitle')}>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="w-[160px]" data-tour="pipeline-density">
+          <div className="w-[180px]" data-tour="pipeline-density">
             <PremiumSelect
               value={String(rowsPerPage)}
               onChange={(v) => setRowsPerPage(Number(v) || ROWS_PER_PAGE)}
               options={densityOptions}
-              placeholder="Rows per page"
+              placeholder="Candidates per page"
             />
           </div>
           <PermissionGate permission="CREATE_CANDIDATE">
@@ -537,7 +537,7 @@ export default function KanbanPage() {
             onChange={setJobFilter}
             allowEmpty
             emptyLabel="All open positions"
-            placeholder="Filter by job"
+            placeholder="Filter by position"
             options={jobOptions.map((b) => ({
               value: b.id,
               label: b.title,
@@ -567,8 +567,8 @@ export default function KanbanPage() {
         </div>
         <div className="flex items-center gap-2 text-xs text-stone-500 lg:ml-auto">
           <Users className="w-3.5 h-3.5" />
-          <span className="font-semibold text-stone-700">{filteredRows.length}</span> candidate
-          {filteredRows.length === 1 ? '' : 's'} · one row each
+          <span className="font-semibold text-stone-700">{filteredRows.length}</span>
+          {filteredRows.length === 1 ? ' candidate' : ' candidates'} on the board
         </div>
       </div>
 
@@ -600,7 +600,7 @@ export default function KanbanPage() {
                 <span className={`text-lg font-bold flex-shrink-0 ${config.color}`}>{count}</span>
               </div>
               <p className="text-[10px] text-stone-500 mt-1 truncate">
-                {config.descriptionKey ? t(config.descriptionKey) : 'Live count'}
+                {config.descriptionKey ? t(config.descriptionKey) : 'In this stage'}
               </p>
             </button>
           );
@@ -621,10 +621,10 @@ export default function KanbanPage() {
               <LayoutGrid className="w-7 h-7 text-brand-600" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-stone-900">No candidates on the pipeline</h3>
+              <h3 className="text-lg font-bold text-stone-900">No candidates in the pipeline</h3>
               <p className="text-sm text-stone-500 mt-1 max-w-md mx-auto">
-                Rows appear when a candidate is linked to a job — careers apply, Add Candidate with a
-                job, or Add to pipeline below.
+                Candidates appear here when they apply through Careers, when you add them with a job
+                selected, or when you use Add to pipeline.
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-2">
@@ -632,7 +632,7 @@ export default function KanbanPage() {
                 href="/dashboard/jobs?create=1"
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-brand-600 to-teal-600 text-white text-sm font-semibold"
               >
-                <Briefcase className="w-4 h-4" /> Post a job
+                <Briefcase className="w-4 h-4" /> Create a position
               </Link>
               <button
                 type="button"
@@ -719,7 +719,7 @@ export default function KanbanPage() {
         open={addOpen}
         onClose={() => !adding && setAddOpen(false)}
         title="Add to pipeline"
-        description="Creates one candidate row on the board for a job + starting stage."
+        description="Assign a candidate to an open position and choose their starting stage."
         size="md"
       >
         <form onSubmit={handleAddToPipeline} className="space-y-4">
@@ -734,7 +734,7 @@ export default function KanbanPage() {
                 description: c.email,
                 icon: <Users className="w-3.5 h-3.5" />,
               }))}
-              placeholder="Select candidate"
+              placeholder="Select a candidate"
             />
           </div>
           <div>
@@ -748,11 +748,11 @@ export default function KanbanPage() {
                 description: j.department,
                 icon: <Briefcase className="w-3.5 h-3.5" />,
               }))}
-              placeholder="Select job"
+              placeholder="Select a position"
             />
           </div>
           <div>
-            <label className="block text-sm font-semibold text-stone-700 mb-1.5">Start stage</label>
+            <label className="block text-sm font-semibold text-stone-700 mb-1.5">Starting stage</label>
             <PremiumSelect
               value={addStage}
               onChange={setAddStage}
@@ -785,7 +785,7 @@ export default function KanbanPage() {
                 'Adding…'
               ) : (
                 <>
-                  <Check className="w-4 h-4" /> Add row
+                  <Check className="w-4 h-4" /> Add to pipeline
                 </>
               )}
             </button>
