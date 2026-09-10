@@ -27,29 +27,35 @@ const STEPS: Step[] = [
   {
     id: 'list',
     title: 'Positions list',
-    body: 'Each role shows applicant volume and stage progress. Open applicants, the public careers page, pipeline, edit, or more actions — all connected to live data.',
+    body: 'Each role shows applicant volume and stage progress. Use View or More actions for pipeline, careers page, edit, and status changes.',
     target: '[data-tour="jobs-list"]',
   },
   {
     id: 'create',
     title: 'Create a position',
-    body: 'Use Create to open the job form. Publish as Active to appear on Careers; Draft or Paused remain internal until you go live.',
+    body: 'Open the job form to publish. Active roles appear on Careers; Draft or Paused stay internal until you go live.',
     target: '[data-tour="jobs-create"]',
   },
 ];
 
-const STORAGE_SEEN = 'ats-jobs-tour-seen-v1';
+const STORAGE_SEEN = 'ats-jobs-tour-seen-v2';
 const PAD = 10;
 type Rect = { top: number; left: number; width: number; height: number };
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export function JobsTour() {
+  const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
   const liveEl = useRef<Element | null>(null);
   const runId = useRef(0);
+  const focusing = useRef(false);
   const current = STEPS[step];
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const clearLive = useCallback(() => {
     if (liveEl.current) {
@@ -74,34 +80,46 @@ export function JobsTour() {
     [clearLive],
   );
 
-  const openTour = () => {
+  const openTour = useCallback(() => {
     setStep(0);
+    setRect(null);
     setOpen(true);
-  };
+  }, []);
 
   const focusTarget = useCallback(async () => {
     const id = ++runId.current;
     clearLive();
-    setRect(null);
-    if (!open) return;
+    if (!open) {
+      setRect(null);
+      return;
+    }
     const cur = STEPS[step];
-    if (!cur?.target) return;
-    await wait(60);
+    if (!cur?.target) {
+      setRect(null);
+      return;
+    }
+    focusing.current = true;
+    await wait(80);
     if (id !== runId.current) return;
     const el = document.querySelector(cur.target);
-    if (!el) return;
+    if (!el) {
+      setRect(null);
+      focusing.current = false;
+      return;
+    }
     el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
-    await wait(380);
+    await wait(420);
     if (id !== runId.current) return;
     const r = el.getBoundingClientRect();
     setRect({
-      top: Math.max(4, r.top - PAD),
-      left: Math.max(4, r.left - PAD),
-      width: Math.min(window.innerWidth - 8, r.width + PAD * 2),
-      height: Math.min(window.innerHeight - 8, r.height + PAD * 2),
+      top: Math.max(8, r.top - PAD),
+      left: Math.max(8, r.left - PAD),
+      width: Math.min(window.innerWidth - 16, r.width + PAD * 2),
+      height: Math.min(window.innerHeight - 16, r.height + PAD * 2),
     });
     el.classList.add('pipeline-tour-target-live');
     liveEl.current = el;
+    focusing.current = false;
   }, [open, step, clearLive]);
 
   useEffect(() => {
@@ -118,7 +136,10 @@ export function JobsTour() {
   useEffect(() => {
     void focusTarget();
     if (!open) return;
-    const onResize = () => void focusTarget();
+    const onResize = () => {
+      if (focusing.current) return;
+      void focusTarget();
+    };
     window.addEventListener('resize', onResize);
     window.addEventListener('scroll', onResize, true);
     return () => {
@@ -139,35 +160,37 @@ export function JobsTour() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open, close]);
 
-  if (typeof document === 'undefined') return null;
+  if (!mounted) return null;
   const hole = rect;
 
   return createPortal(
     <>
-      <button
-        type="button"
-        onClick={openTour}
-        className="fixed bottom-6 right-6 z-[80] w-12 h-12 rounded-full bg-gradient-to-br from-brand-600 to-teal-600 text-white shadow-xl shadow-brand-500/30 flex items-center justify-center hover:scale-105 transition-transform"
-        aria-label="Take a tour"
-        title="Take a tour"
-      >
-        <HelpCircle className="w-5 h-5" />
-      </button>
+      {!open && (
+        <button
+          type="button"
+          onClick={openTour}
+          className="fixed bottom-6 right-6 z-[200] w-12 h-12 rounded-full bg-gradient-to-br from-brand-600 to-teal-600 text-white shadow-xl shadow-brand-500/30 flex items-center justify-center hover:scale-105 transition-transform"
+          aria-label="Take a tour"
+          title="Take a tour"
+        >
+          <HelpCircle className="w-5 h-5" />
+        </button>
+      )}
 
       {open && (
-        <div className="fixed inset-0 z-[90]" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-[220]" role="dialog" aria-modal="true">
           {hole ? (
             <>
-              <div className="absolute left-0 right-0 top-0 bg-stone-900/55" style={{ height: Math.max(0, hole.top) }} onClick={() => close(true)} aria-hidden />
-              <div className="absolute left-0 right-0 bottom-0 bg-stone-900/55" style={{ top: hole.top + hole.height }} onClick={() => close(true)} aria-hidden />
-              <div className="absolute bg-stone-900/55" style={{ top: hole.top, left: 0, width: Math.max(0, hole.left), height: hole.height }} onClick={() => close(true)} aria-hidden />
-              <div className="absolute bg-stone-900/55" style={{ top: hole.top, left: hole.left + hole.width, right: 0, height: hole.height }} onClick={() => close(true)} aria-hidden />
+              <div className="absolute left-0 right-0 top-0 bg-stone-900/60" style={{ height: Math.max(0, hole.top) }} onClick={() => close(true)} aria-hidden />
+              <div className="absolute left-0 right-0 bottom-0 bg-stone-900/60" style={{ top: hole.top + hole.height }} onClick={() => close(true)} aria-hidden />
+              <div className="absolute bg-stone-900/60" style={{ top: hole.top, left: 0, width: Math.max(0, hole.left), height: hole.height }} onClick={() => close(true)} aria-hidden />
+              <div className="absolute bg-stone-900/60" style={{ top: hole.top, left: hole.left + hole.width, right: 0, height: hole.height }} onClick={() => close(true)} aria-hidden />
               <div className="absolute rounded-2xl ring-2 ring-brand-400 pointer-events-none" style={{ top: hole.top, left: hole.left, width: hole.width, height: hole.height }} />
             </>
           ) : (
-            <button type="button" className="absolute inset-0 bg-stone-900/50" aria-label="Close tour" onClick={() => close(true)} />
+            <button type="button" className="absolute inset-0 bg-stone-900/55" aria-label="Close tour" onClick={() => close(true)} />
           )}
-          <aside className="absolute bottom-6 right-6 z-[95] w-[min(100%-2rem,22rem)] rounded-2xl border border-stone-200 bg-white shadow-2xl overflow-hidden">
+          <aside className="absolute bottom-6 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-6 z-[230] w-[min(100%-1.5rem,22rem)] rounded-2xl border border-stone-200 bg-white shadow-2xl overflow-hidden pointer-events-auto">
             <div className="px-4 py-3 bg-gradient-to-r from-brand-600 to-teal-600 flex items-start justify-between gap-2">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-wider text-white/70">

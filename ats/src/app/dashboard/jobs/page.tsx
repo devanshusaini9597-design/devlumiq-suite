@@ -309,6 +309,15 @@ type JobFunnel = {
 const JOBS_PER_PAGE = 10;
 const FUNNEL_STAGES = ['Applied', 'Screening', 'Interview', 'Offer', 'Hired'] as const;
 
+function titleCase(value: string) {
+  if (!value) return '';
+  return value
+    .trim()
+    .split(/\s+/)
+    .map((w) => (w.length <= 2 && w === w.toLowerCase() ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(' ');
+}
+
 export default function JobsPage() {
   const router = useRouter();
   const { t } = useLocale();
@@ -622,11 +631,11 @@ export default function JobsPage() {
     setActiveLocation('');
   };
 
-  const renderFunnel = (jobId: string) => {
+  const renderFunnel = (jobId: string, compact = false) => {
     const f = funnels[jobId];
     const total = f?.total ?? 0;
     if (!total) {
-      return (
+      return compact ? null : (
         <p className="text-[10px] text-stone-400 font-medium">No applicants yet</p>
       );
     }
@@ -644,8 +653,8 @@ export default function JobsPage() {
       'bg-rose-400',
     ];
     return (
-      <div className="space-y-1 min-w-0">
-        <div className="flex h-1.5 rounded-full overflow-hidden bg-stone-100">
+      <div className="space-y-1 min-w-0 w-full">
+        <div className="flex h-1.5 rounded-full overflow-hidden bg-stone-100 w-full">
           {stages.map((stage, idx) => {
             const n = f?.byStage[stage] ?? 0;
             const pct = Math.max(4, Math.round((n / total) * 100));
@@ -659,13 +668,15 @@ export default function JobsPage() {
             );
           })}
         </div>
-        <div className="flex flex-wrap gap-x-2 gap-y-0.5">
-          {stages.map((stage) => (
-            <span key={stage} className="text-[10px] font-semibold text-stone-500">
-              {stage.length > 8 ? `${stage.slice(0, 7)}…` : stage} {f?.byStage[stage] ?? 0}
-            </span>
-          ))}
-        </div>
+        {!compact && (
+          <div className="flex flex-wrap gap-x-2 gap-y-0.5">
+            {stages.map((stage) => (
+              <span key={stage} className="text-[10px] font-semibold text-stone-500">
+                {stage.length > 8 ? `${stage.slice(0, 7)}…` : stage} {f?.byStage[stage] ?? 0}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     );
   };
@@ -1148,46 +1159,29 @@ export default function JobsPage() {
         ) : (
         <div
           ref={tableScrollRef}
-          className="hidden md:block overflow-x-auto scrollbar-thin"
+          className="hidden md:block overflow-x-auto"
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
-          <table className="w-full border-collapse table-fixed" style={{ minWidth: '980px' }}>
-            <colgroup>
-              <col style={{ width: '24%' }} />
-              <col style={{ width: '12%' }} />
-              <col style={{ width: '12%' }} />
-              <col style={{ width: '18%' }} />
-              <col style={{ width: '10%' }} />
-              <col style={{ width: '10%' }} />
-              <col style={{ width: '14%' }} />
-            </colgroup>
+          <table className="w-full border-collapse" style={{ minWidth: '960px' }}>
             <thead>
-              <tr className="bg-stone-50/90 border-b border-stone-200">
+              <tr className="bg-stone-50 border-b border-stone-200">
                 {[
-                  { icon: Briefcase, label: 'Job Title', align: 'left' as const },
-                  { icon: Building2, label: 'Department', align: 'left' as const },
-                  { icon: MapPin, label: 'Location', align: 'left' as const },
-                  { icon: Users, label: 'Pipeline', align: 'left' as const },
-                  { icon: CheckCircle2, label: 'Status', align: 'center' as const },
-                  { icon: Clock, label: 'Posted', align: 'center' as const },
-                  { icon: MoreHorizontal, label: 'Actions', align: 'center' as const },
-                ].map(({ icon: Icon, label, align }) => (
+                  { label: 'Position', align: 'left' as const, w: '28%' },
+                  { label: 'Department', align: 'left' as const, w: '14%' },
+                  { label: 'Location', align: 'left' as const, w: '14%' },
+                  { label: 'Applicants', align: 'left' as const, w: '16%' },
+                  { label: 'Status', align: 'left' as const, w: '10%' },
+                  { label: 'Posted', align: 'left' as const, w: '10%' },
+                  { label: 'Actions', align: 'right' as const, w: '8%' },
+                ].map(({ label, align, w }) => (
                   <th
                     key={label}
-                    className={`py-3.5 px-4 text-xs font-bold text-stone-600 uppercase tracking-wider border-r border-stone-200/80 last:border-r-0 ${
-                      align === 'center' ? 'text-center' : 'text-left'
+                    style={{ width: w }}
+                    className={`py-3 px-4 text-[11px] font-semibold text-stone-500 uppercase tracking-wider border-r border-stone-200/60 last:border-r-0 ${
+                      align === 'right' ? 'text-right' : 'text-left'
                     }`}
                   >
-                    <span
-                      className={`inline-flex items-center gap-2 ${
-                        align === 'center' ? 'justify-center w-full' : ''
-                      }`}
-                    >
-                      <span className="flex items-center justify-center w-5 h-5 rounded-md bg-brand-50 border border-brand-200/70 flex-shrink-0">
-                        <Icon className="w-3 h-3 text-brand-600" />
-                      </span>
-                      {label}
-                    </span>
+                    {label}
                   </th>
                 ))}
               </tr>
@@ -1198,7 +1192,7 @@ export default function JobsPage() {
                   <td colSpan={7} className="p-6">
                     <div className="space-y-3">
                       {[1, 2, 3, 4, 5].map((i) => (
-                        <div key={i} className="h-14 bg-stone-50 rounded-lg w-full animate-pulse" />
+                        <div key={i} className="h-12 bg-stone-50 rounded-lg w-full animate-pulse" />
                       ))}
                     </div>
                   </td>
@@ -1213,7 +1207,7 @@ export default function JobsPage() {
                   </td>
                 </tr>
               ) : (
-                pageJobs.map((job, i) => {
+                pageJobs.map((job) => {
                   const tc =
                     TYPE_CONFIG[job.type] ?? {
                       bg: 'bg-stone-50',
@@ -1222,39 +1216,55 @@ export default function JobsPage() {
                     };
                   const sc = STATUS_CONFIG[job.status] ?? STATUS_CONFIG.Draft;
                   return (
-                    <motion.tr
+                    <tr
                       key={job.id}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ delay: 0.03 + i * 0.02 }}
                       onClick={() => router.push(`/dashboard/jobs/${job.id}`)}
-                      className="border-b border-stone-100 last:border-b-0 hover:bg-brand-50/30 transition-colors cursor-pointer"
+                      className="border-b border-stone-100 last:border-b-0 hover:bg-stone-50/80 transition-colors cursor-pointer"
                     >
                       <td className="py-3.5 px-4 border-r border-stone-100 align-middle">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-brand-100 to-teal-100 flex items-center justify-center flex-shrink-0">
+                          <div className="w-9 h-9 rounded-lg bg-brand-50 border border-brand-100 flex items-center justify-center flex-shrink-0">
                             <Briefcase className="w-4 h-4 text-brand-600" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <h3 className="font-bold text-stone-900 text-sm truncate" title={job.title}>
+                            <p className="font-semibold text-stone-900 text-sm truncate" title={job.title}>
                               {job.title}
-                            </h3>
+                            </p>
                             <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border mt-0.5 ${tc.bg} ${tc.text} ${tc.border}`}
+                              className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border mt-1 ${tc.bg} ${tc.text} ${tc.border}`}
                             >
                               {job.type}
                             </span>
                           </div>
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 text-sm text-stone-600 font-medium border-r border-stone-100 align-middle truncate">
-                        {job.department || '—'}
-                      </td>
-                      <td className="py-3.5 px-4 text-sm text-stone-500 border-r border-stone-100 align-middle">
-                        <span className="flex items-center gap-1 min-w-0">
-                          <MapPin className="w-3.5 h-3.5 flex-shrink-0 text-stone-400" />
-                          <span className="truncate">{job.location || '—'}</span>
+                      <td className="py-3.5 px-4 text-sm text-stone-700 border-r border-stone-100 align-middle">
+                        <span className="block truncate" title={job.department}>
+                          {titleCase(job.department) || '—'}
                         </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-sm text-stone-600 border-r border-stone-100 align-middle">
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <MapPin className="w-3.5 h-3.5 flex-shrink-0 text-stone-400" />
+                          <span className="truncate" title={job.location}>
+                            {titleCase(job.location) || '—'}
+                          </span>
+                        </span>
+                      </td>
+                      <td
+                        className="py-3.5 px-4 border-r border-stone-100 align-middle"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="space-y-1.5 max-w-[160px]">
+                          <button
+                            type="button"
+                            onClick={() => router.push(`/dashboard/jobs/${job.id}`)}
+                            className="text-sm font-semibold text-brand-700 hover:underline tabular-nums"
+                          >
+                            {job.applicants ?? 0} applicant{(job.applicants ?? 0) === 1 ? '' : 's'}
+                          </button>
+                          {renderFunnel(job.id, true)}
+                        </div>
                       </td>
                       <td
                         className="py-3.5 px-4 border-r border-stone-100 align-middle"
@@ -1262,62 +1272,29 @@ export default function JobsPage() {
                       >
                         <button
                           type="button"
-                          onClick={() => router.push(`/dashboard/jobs/${job.id}`)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 text-xs font-bold hover:bg-brand-100 transition-colors mb-1.5"
-                        >
-                          <Users className="w-3.5 h-3.5" />
-                          {job.applicants ?? 0}
-                        </button>
-                        {renderFunnel(job.id)}
-                      </td>
-                      <td
-                        className="py-3.5 px-4 text-center border-r border-stone-100 align-middle"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          type="button"
                           onClick={() => handleToggleStatus(job)}
-                          title="Click to toggle status"
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-all hover:opacity-80 ${sc.bg} ${sc.text}`}
+                          title="Toggle status"
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold ${sc.bg} ${sc.text}`}
                         >
                           <span className={`w-1.5 h-1.5 rounded-full ${sc.dot}`} />
                           {job.status}
                         </button>
                       </td>
-                      <td className="py-3.5 px-4 text-center border-r border-stone-100 align-middle">
-                        <span className="inline-flex items-center justify-center gap-1 text-xs text-stone-400 whitespace-nowrap">
-                          <Clock className="w-3 h-3" />
-                          {relativeDate(job.postedAt, t)}
-                        </span>
+                      <td className="py-3.5 px-4 text-sm text-stone-500 border-r border-stone-100 align-middle whitespace-nowrap">
+                        {relativeDate(job.postedAt, t)}
                       </td>
                       <td
                         className="py-3.5 px-4 align-middle"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openInPipeline(job.id)}
-                            className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-50 to-violet-100 hover:from-violet-100 hover:to-violet-200 text-violet-600 flex items-center justify-center transition-all border border-violet-200/50"
-                            title="Open in Pipeline"
-                          >
-                            <ArrowRightLeft className="w-4 h-4" />
-                          </button>
+                        <div className="flex items-center justify-end gap-1">
                           <button
                             type="button"
                             onClick={() => router.push(`/dashboard/jobs/${job.id}`)}
-                            className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-50 to-brand-100 hover:from-brand-100 hover:to-brand-200 text-brand-600 flex items-center justify-center transition-all border border-brand-200/50"
-                            title="View"
+                            className="w-8 h-8 rounded-lg border border-stone-200 bg-white text-stone-600 hover:bg-stone-50 hover:text-brand-700 flex items-center justify-center"
+                            title="View details"
                           >
                             <Eye className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => router.push(`/dashboard/jobs/${job.id}/edit`)}
-                            className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-50 to-amber-100 hover:from-amber-100 hover:to-amber-200 text-amber-600 flex items-center justify-center transition-all border border-amber-200/50"
-                            title="Edit"
-                          >
-                            <Edit3 className="w-4 h-4" />
                           </button>
                           <div className="relative">
                             <button
@@ -1327,10 +1304,10 @@ export default function JobsPage() {
                                 e.stopPropagation();
                                 setActionMenuOpen(actionMenuOpen === job.id ? null : job.id);
                               }}
-                              className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all border ${
+                              className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors ${
                                 actionMenuOpen === job.id
                                   ? 'bg-stone-800 text-white border-stone-700'
-                                  : 'bg-gradient-to-br from-stone-50 to-stone-100 text-stone-500 border-stone-200/50 hover:from-stone-100'
+                                  : 'border-stone-200 bg-white text-stone-500 hover:bg-stone-50'
                               }`}
                               title="More actions"
                             >
@@ -1351,7 +1328,7 @@ export default function JobsPage() {
                           </div>
                         </div>
                       </td>
-                    </motion.tr>
+                    </tr>
                   );
                 })
               )}

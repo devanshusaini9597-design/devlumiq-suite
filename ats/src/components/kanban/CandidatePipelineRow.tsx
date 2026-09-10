@@ -10,7 +10,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowRight,
-  UserRound,
 } from 'lucide-react';
 import { useDragScroll } from '@/hooks/useDragScroll';
 
@@ -61,15 +60,17 @@ export function CandidatePipelineRow({
     stages.findIndex((s) => s.toLowerCase() === currentStage.toLowerCase()),
   );
 
-  const scrollByCards = useCallback((dir: -1 | 1) => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const card = el.querySelector<HTMLElement>('[data-stage-card]');
-    const step = (card?.offsetWidth ?? 240) + 12;
-    el.scrollBy({ left: dir * step, behavior: 'smooth' });
-  }, [scrollRef]);
+  const scrollByCards = useCallback(
+    (dir: -1 | 1) => {
+      const el = scrollRef.current;
+      if (!el) return;
+      const card = el.querySelector<HTMLElement>('[data-stage-card]');
+      const step = (card?.offsetWidth ?? 240) + 12;
+      el.scrollBy({ left: dir * step, behavior: 'smooth' });
+    },
+    [scrollRef],
+  );
 
-  // Trackpad / Shift+wheel horizontal scroll on the stage strip
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -89,48 +90,41 @@ export function CandidatePipelineRow({
       layout
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className="rounded-2xl border border-stone-200/90 bg-stone-50/40 overflow-hidden shadow-sm hover:shadow-md transition-shadow min-w-0"
+      className="rounded-2xl border border-stone-200 bg-white shadow-sm hover:shadow-md transition-shadow min-w-0"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-white border-b border-stone-100">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">
+      {/* Identity — single place for profile + stage */}
+      <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-stone-100">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">
             {initials(name)}
           </div>
           <div className="min-w-0">
             <Link
               href={`/dashboard/candidates/${candidateId}`}
-              className="text-sm font-semibold text-stone-900 truncate block hover:text-brand-700"
+              className="text-sm font-semibold text-stone-900 hover:text-brand-700 truncate block"
+              title={name}
             >
               {name}
             </Link>
-            <p className="text-xs text-stone-500 truncate">
+            <p className="text-xs text-stone-500 truncate" title={`${jobTitle}${source ? ` · ${source}` : ''}`}>
               {jobTitle}
               {source ? ` · ${source}` : ''}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-semibold text-brand-700 bg-brand-50 border border-brand-200/70 px-2.5 py-1 rounded-lg">
-            {currentStage}
-          </span>
-          <Link
-            href={`/dashboard/candidates/${candidateId}`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-stone-900 text-white text-xs font-semibold hover:bg-stone-800 transition-colors"
-          >
-            <UserRound className="w-3.5 h-3.5" />
-            View profile
-          </Link>
-        </div>
+        <span className="flex-shrink-0 text-xs font-semibold text-brand-700 bg-brand-50 border border-brand-200/70 px-2.5 py-1 rounded-lg">
+          {currentStage}
+        </span>
       </div>
 
-      <div className="relative min-w-0">
+      {/* Stage strip */}
+      <div className="relative min-w-0 bg-stone-50/50">
         <button
           type="button"
           data-no-drag-scroll
           onClick={() => scrollByCards(-1)}
-          className="absolute left-1 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full border border-stone-200 bg-white/95 shadow-md text-stone-600 hover:bg-white hover:text-brand-700 flex items-center justify-center"
-          aria-label="Scroll stages left"
-          title="Previous stages"
+          className="absolute left-1.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full border border-stone-200 bg-white shadow-sm text-stone-600 hover:text-brand-700 flex items-center justify-center"
+          aria-label="Previous stages"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
@@ -138,16 +132,15 @@ export function CandidatePipelineRow({
           type="button"
           data-no-drag-scroll
           onClick={() => scrollByCards(1)}
-          className="absolute right-1 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full border border-stone-200 bg-white/95 shadow-md text-stone-600 hover:bg-white hover:text-brand-700 flex items-center justify-center"
-          aria-label="Scroll stages right"
-          title="Next stages"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full border border-stone-200 bg-white shadow-sm text-stone-600 hover:text-brand-700 flex items-center justify-center"
+          aria-label="Next stages"
         >
           <ChevronRight className="w-4 h-4" />
         </button>
 
         <div
           ref={scrollRef}
-          className="flex gap-3 overflow-x-auto scrollbar-hide px-10 py-4 scroll-smooth min-w-0"
+          className="flex gap-3 overflow-x-auto scrollbar-hide px-11 py-4 scroll-smooth min-w-0"
           style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x' }}
         >
           {stages.map((stage, idx) => {
@@ -160,28 +153,28 @@ export function CandidatePipelineRow({
               <div
                 key={stage}
                 data-stage-card
-                className={`flex-shrink-0 w-[220px] sm:w-[240px] rounded-2xl border-2 overflow-hidden flex flex-col transition-all ${
+                className={`flex-shrink-0 w-[200px] sm:w-[220px] rounded-xl border flex flex-col min-h-[148px] ${
                   isCurrent
-                    ? `${cfg.borderColor} bg-white shadow-lg shadow-brand-500/10 ring-1 ring-brand-300/40`
+                    ? `${cfg.borderColor} bg-white shadow-md ring-1 ring-brand-200/50`
                     : isPast
-                      ? 'border-stone-200 bg-stone-100/80'
-                      : 'border-dashed border-sky-300/80 bg-sky-50/30'
+                      ? 'border-stone-200 bg-stone-100/70'
+                      : 'border-dashed border-sky-300 bg-white'
                 }`}
-                style={{ minHeight: 168 }}
               >
                 <div
-                  className={`flex items-center justify-between gap-2 px-3 py-2 border-b ${
+                  className={`flex items-center justify-between gap-2 px-3 py-2 border-b flex-shrink-0 ${
                     isCurrent
                       ? `${cfg.bgColor} ${cfg.borderColor}`
                       : isPast
                         ? 'bg-stone-100 border-stone-200'
-                        : 'bg-sky-50/50 border-sky-200/60'
+                        : 'bg-sky-50/60 border-sky-200/70'
                   }`}
                 >
                   <span
-                    className={`text-[11px] font-semibold tracking-wide truncate ${
+                    className={`text-xs font-semibold truncate ${
                       isCurrent ? cfg.color : isPast ? 'text-stone-500' : 'text-sky-700'
                     }`}
+                    title={stage}
                   >
                     {stage}
                   </span>
@@ -193,49 +186,36 @@ export function CandidatePipelineRow({
                   {isPast && <Lock className="w-3.5 h-3.5 text-stone-400 flex-shrink-0" />}
                 </div>
 
-                <div className="flex-1 p-2.5 flex flex-col">
+                <div className="flex-1 p-2.5 flex flex-col min-h-0">
                   {isPast && (
-                    <div className="flex-1 flex flex-col items-center justify-center text-center gap-1.5 opacity-70">
-                      <Lock className="w-7 h-7 text-stone-300" />
-                      <span className="text-xs font-medium text-stone-500">Completed</span>
+                    <div className="flex-1 flex flex-col items-center justify-center gap-1 text-center">
+                      <Lock className="w-5 h-5 text-stone-300" />
+                      <span className="text-xs text-stone-500">Completed</span>
                     </div>
                   )}
 
                   {isCurrent && (
-                    <div className="flex-1 rounded-xl border border-stone-200 bg-white p-3 shadow-sm">
-                      <div className="flex items-start gap-2.5">
-                        <div className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-400 to-teal-600 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">
-                          {initials(name)}
+                    <div className="flex-1 rounded-lg border border-stone-200 bg-white p-2.5 min-w-0">
+                      <p className="text-sm font-semibold text-stone-900 break-words leading-snug">
+                        {name}
+                      </p>
+                      <p className="mt-1 text-xs text-stone-500 break-words leading-snug">{jobTitle}</p>
+                      {(email || phone) && (
+                        <div className="mt-2 space-y-1 min-w-0">
+                          {email && (
+                            <p className="flex items-start gap-1.5 text-xs text-stone-500 min-w-0">
+                              <Mail className="w-3 h-3 flex-shrink-0 mt-0.5" />
+                              <span className="break-all">{email}</span>
+                            </p>
+                          )}
+                          {phone && (
+                            <p className="flex items-start gap-1.5 text-xs text-stone-500 min-w-0">
+                              <Phone className="w-3 h-3 flex-shrink-0 mt-0.5" />
+                              <span className="break-all">{phone}</span>
+                            </p>
+                          )}
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold text-stone-900 leading-tight line-clamp-2">
-                            {name}
-                          </p>
-                          <p className="mt-1 text-xs text-stone-500 truncate">{jobTitle}</p>
-                          <div className="mt-2 space-y-1">
-                            {email && (
-                              <a
-                                href={`mailto:${email}`}
-                                className="flex items-center gap-1.5 text-xs text-stone-500 hover:text-brand-600 truncate"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <Mail className="w-3 h-3 flex-shrink-0" />
-                                <span className="truncate">{email}</span>
-                              </a>
-                            )}
-                            {phone && (
-                              <a
-                                href={`tel:${phone}`}
-                                className="flex items-center gap-1.5 text-xs text-stone-500 hover:text-brand-600 truncate"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <Phone className="w-3 h-3 flex-shrink-0" />
-                                <span className="truncate">{phone}</span>
-                              </a>
-                            )}
-                          </div>
-                        </div>
-                      </div>
+                      )}
                     </div>
                   )}
 
@@ -244,11 +224,13 @@ export function CandidatePipelineRow({
                       type="button"
                       disabled={!canMove || !onMoveToStage}
                       onClick={() => onMoveToStage?.(applicationId, stage)}
-                      className="flex-1 w-full rounded-xl border-2 border-dashed border-sky-300/70 bg-white/60 hover:bg-sky-50 hover:border-sky-400 flex flex-col items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed px-2"
+                      className="flex-1 w-full rounded-lg border border-dashed border-sky-300 bg-sky-50/40 hover:bg-sky-50 hover:border-sky-400 flex flex-col items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed px-2 py-3"
                       title={canMove ? `Move to ${stage}` : stage}
                     >
-                      <ArrowRight className="w-5 h-5 text-sky-500" />
-                      <span className="text-xs font-semibold text-sky-700">Move to {stage}</span>
+                      <ArrowRight className="w-4 h-4 text-sky-600" />
+                      <span className="text-xs font-semibold text-sky-700 text-center leading-snug break-words">
+                        Move to {stage}
+                      </span>
                     </button>
                   )}
                 </div>
@@ -256,32 +238,6 @@ export function CandidatePipelineRow({
             );
           })}
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-t border-stone-100 bg-white">
-        <span className="text-[11px] font-semibold text-stone-400 mr-1">Quick actions</span>
-        <Link
-          href={`/dashboard/candidates/${candidateId}`}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-stone-200 bg-stone-50 text-xs font-semibold text-stone-600 hover:border-brand-300 hover:text-brand-700 hover:bg-brand-50"
-        >
-          <UserRound className="w-3 h-3" /> Profile
-        </Link>
-        {email && (
-          <a
-            href={`mailto:${email}`}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-stone-200 bg-stone-50 text-xs font-semibold text-stone-600 hover:border-brand-300 hover:text-brand-700 hover:bg-brand-50"
-          >
-            <Mail className="w-3 h-3" /> Email
-          </a>
-        )}
-        {phone && (
-          <a
-            href={`tel:${phone}`}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-stone-200 bg-stone-50 text-xs font-semibold text-stone-600 hover:border-brand-300 hover:text-brand-700 hover:bg-brand-50"
-          >
-            <Phone className="w-3 h-3" /> Call
-          </a>
-        )}
       </div>
     </motion.div>
   );

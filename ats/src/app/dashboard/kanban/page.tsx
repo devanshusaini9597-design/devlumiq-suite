@@ -158,6 +158,13 @@ export default function KanbanPage() {
     candidateId: string;
     candidateName: string;
   } | null>(null);
+  const [moveConfirm, setMoveConfirm] = useState<{
+    applicationId: string;
+    candidateName: string;
+    fromStage: string;
+    toStage: string;
+  } | null>(null);
+  const [moving, setMoving] = useState(false);
 
   const [addOpen, setAddOpen] = useState(false);
   const [addCandidateId, setAddCandidateId] = useState('');
@@ -339,7 +346,24 @@ export default function KanbanPage() {
         return;
       }
     }
-    await commitStageMove(applicationId, targetStage);
+
+    setMoveConfirm({
+      applicationId,
+      candidateName: row?.name || 'this candidate',
+      fromStage: row?.stage || 'Current',
+      toStage: targetStage,
+    });
+  };
+
+  const confirmStageMove = async () => {
+    if (!moveConfirm) return;
+    setMoving(true);
+    try {
+      await commitStageMove(moveConfirm.applicationId, moveConfirm.toStage);
+      setMoveConfirm(null);
+    } finally {
+      setMoving(false);
+    }
   };
 
   const commitStageMove = async (applicationId: string, targetStage: string) => {
@@ -800,6 +824,44 @@ export default function KanbanPage() {
           onCancel={() => setRejectPrompt(null)}
         />
       )}
+
+      <Modal
+        open={!!moveConfirm}
+        onClose={() => !moving && setMoveConfirm(null)}
+        title="Confirm stage change"
+        description="Please confirm before updating this candidate’s hiring stage."
+        size="sm"
+        closeOnBackdrop
+        zClassName="z-[200]"
+      >
+        {moveConfirm && (
+          <div className="space-y-4">
+            <p className="text-sm text-stone-600 leading-relaxed">
+              Move <span className="font-semibold text-stone-900">{moveConfirm.candidateName}</span>{' '}
+              from <span className="font-semibold text-stone-800">{moveConfirm.fromStage}</span> to{' '}
+              <span className="font-semibold text-brand-700">{moveConfirm.toStage}</span>?
+            </p>
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t border-stone-100">
+              <button
+                type="button"
+                disabled={moving}
+                onClick={() => setMoveConfirm(null)}
+                className="px-4 py-2.5 rounded-xl border-2 border-stone-200 text-stone-700 font-semibold text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={moving}
+                onClick={() => void confirmStageMove()}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm bg-gradient-to-r from-brand-600 to-teal-600 text-white disabled:opacity-60"
+              >
+                {moving ? 'Updating…' : 'Confirm move'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <PipelineTour />
     </div>
