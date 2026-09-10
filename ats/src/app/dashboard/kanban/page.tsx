@@ -219,6 +219,19 @@ export default function KanbanPage() {
     void fetchApplications();
   }, [fetchApplications]);
 
+  // Deep-link from Open Positions: /dashboard/kanban?job=<id>
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const job = params.get('job');
+    if (job) {
+      setJobFilter(job);
+      const url = new URL(window.location.href);
+      url.searchParams.delete('job');
+      window.history.replaceState({}, '', url.pathname + url.search);
+    }
+  }, []);
+
   useEffect(() => {
     if (!addOpen) return;
     fetch('/api/candidates?limit=200', { credentials: 'include', cache: 'no-store' })

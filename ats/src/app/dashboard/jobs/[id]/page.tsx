@@ -205,6 +205,12 @@ export default function JobDetailPage() {
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           <Link
+            href={`/dashboard/kanban?job=${encodeURIComponent(job.id)}`}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-violet-200 bg-violet-50 text-violet-700 text-sm font-semibold hover:bg-violet-100"
+          >
+            <Target className="w-4 h-4" /> Pipeline
+          </Link>
+          <Link
             href={`/dashboard/jobs/${job.id}/edit`}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-stone-200 bg-white text-stone-700 text-sm font-semibold hover:bg-stone-50"
           >

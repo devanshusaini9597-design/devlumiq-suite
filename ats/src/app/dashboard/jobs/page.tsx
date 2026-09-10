@@ -28,6 +28,9 @@ import {
   PauseCircle,
   PlayCircle,
   Globe,
+  LayoutGrid,
+  LayoutList,
+  ArrowRightLeft,
 } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -38,6 +41,8 @@ import { useToast } from '@/components/ui/Toast';
 import { PermissionGate } from '@/components/PermissionGate';
 import { required } from '@/lib/validation';
 import { useDragScroll } from '@/hooks/useDragScroll';
+import { JobsTour } from '@/components/dashboard/JobsTour';
+import { stageToDisplay } from '@/lib/api-helpers';
 
 const TYPE_CONFIG: Record<string, { bg: string; text: string; border: string }> = {
   'Full-time': { bg: 'bg-brand-50', text: 'text-brand-700', border: 'border-brand-200/70' },
@@ -80,6 +85,8 @@ function JobActionDropdownPortal({
   onDeleteClick,
   onToggleStatus,
   onDuplicate,
+  onOpenPipeline,
+  onCopyLink,
   router,
 }: {
   isOpen: boolean;
@@ -89,6 +96,8 @@ function JobActionDropdownPortal({
   onDeleteClick: () => void;
   onToggleStatus: () => void;
   onDuplicate: () => void;
+  onOpenPipeline: () => void;
+  onCopyLink: () => void;
   router: ReturnType<typeof useRouter>;
 }) {
   const [position, setPosition] = useState<{ top?: number; bottom?: number; right: number }>({
@@ -196,6 +205,19 @@ function JobActionDropdownPortal({
             <button
               type="button"
               onClick={() => {
+                onOpenPipeline();
+                onClose();
+              }}
+              className="w-full flex items-center gap-3 px-2 py-2.5 hover:bg-stone-50 rounded-lg text-sm text-stone-700 text-left transition-colors"
+            >
+              <div className="w-7 h-7 rounded-lg bg-violet-50 flex items-center justify-center flex-shrink-0">
+                <ArrowRightLeft className="w-3.5 h-3.5 text-violet-600" />
+              </div>
+              <span className="flex-1 font-medium">Open in Pipeline</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
                 onDuplicate();
                 onClose();
               }}
@@ -229,8 +251,7 @@ function JobActionDropdownPortal({
             <button
               type="button"
               onClick={() => {
-                const url = `${window.location.origin}/careers/${jobId}`;
-                void navigator.clipboard?.writeText(url);
+                onCopyLink();
                 onClose();
               }}
               className="w-full flex items-center gap-3 px-2 py-2.5 hover:bg-stone-50 rounded-lg text-sm text-stone-700 text-left transition-colors"
@@ -280,7 +301,13 @@ type JobRow = {
   description?: string;
 };
 
+type JobFunnel = {
+  total: number;
+  byStage: Record<string, number>;
+};
+
 const JOBS_PER_PAGE = 10;
+const FUNNEL_STAGES = ['Applied', 'Screening', 'Interview', 'Offer', 'Hired'] as const;
 
 export default function JobsPage() {
   const router = useRouter();
@@ -294,7 +321,9 @@ export default function JobsPage() {
   const [activeType, setActiveType] = useState('');
   const [activeLocation, setActiveLocation] = useState('');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [jobs, setJobs] = useState<JobRow[]>([]);
+  const [funnels, setFunnels] = useState<Record<string, JobFunnel>>({});
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
   const [actionMenuOpen, setActionMenuOpen] = useState<string | null>(null);
@@ -334,10 +363,28 @@ export default function JobsPage() {
   const fetchJobs = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/jobs', { credentials: 'include', cache: 'no-store' });
-      if (!res.ok) throw new Error('Failed');
-      const json = await res.json();
+      const [jobsRes, appsRes] = await Promise.all([
+        fetch('/api/jobs', { credentials: 'include', cache: 'no-store' }),
+        fetch('/api/applications', { credentials: 'include', cache: 'no-store' }),
+      ]);
+      if (!jobsRes.ok) throw new Error('Failed');
+      const json = await jobsRes.json();
       const list = Array.isArray(json) ? json : json.jobs ?? [];
+
+      const funnelMap: Record<string, JobFunnel> = {};
+      if (appsRes.ok) {
+        const appsJson = await appsRes.json();
+        const apps = (appsJson.applications ?? []) as { jobId: string; stage: string }[];
+        for (const a of apps) {
+          const jobId = String(a.jobId);
+          if (!funnelMap[jobId]) funnelMap[jobId] = { total: 0, byStage: {} };
+          funnelMap[jobId].total += 1;
+          const stage = stageToDisplay(a.stage) || a.stage || 'Applied';
+          funnelMap[jobId].byStage[stage] = (funnelMap[jobId].byStage[stage] ?? 0) + 1;
+        }
+      }
+      setFunnels(funnelMap);
+
       const mapped: JobRow[] = (
         list as {
           id: string;
@@ -349,19 +396,23 @@ export default function JobsPage() {
           status: string;
           postedAt: string;
         }[]
-      ).map((j) => ({
-        id: String(j.id),
-        title: j.title,
-        department: j.department,
-        location: j.location,
-        type: j.type,
-        applicants: j.applicants ?? 0,
-        status: j.status,
-        postedAt: j.postedAt,
-      }));
+      ).map((j) => {
+        const id = String(j.id);
+        return {
+          id,
+          title: j.title,
+          department: j.department,
+          location: j.location,
+          type: j.type,
+          applicants: funnelMap[id]?.total ?? j.applicants ?? 0,
+          status: j.status,
+          postedAt: j.postedAt,
+        };
+      });
       setJobs(mapped);
     } catch {
       setJobs([]);
+      setFunnels({});
     } finally {
       setLoading(false);
     }
@@ -370,6 +421,24 @@ export default function JobsPage() {
   useEffect(() => {
     void fetchJobs();
   }, [fetchJobs]);
+
+  const copyApplyLink = useCallback(
+    (jobId: string) => {
+      const url = `${window.location.origin}/careers/${jobId}`;
+      void navigator.clipboard?.writeText(url).then(
+        () => toast.success('Apply link copied'),
+        () => toast.error('Could not copy link'),
+      );
+    },
+    [toast],
+  );
+
+  const openInPipeline = useCallback(
+    (jobId: string) => {
+      router.push(`/dashboard/kanban?job=${encodeURIComponent(jobId)}`);
+    },
+    [router],
+  );
 
   // Deep-link: /dashboard/jobs?create=1 opens create modal
   useEffect(() => {
@@ -553,6 +622,54 @@ export default function JobsPage() {
     setActiveLocation('');
   };
 
+  const renderFunnel = (jobId: string) => {
+    const f = funnels[jobId];
+    const total = f?.total ?? 0;
+    if (!total) {
+      return (
+        <p className="text-[10px] text-stone-400 font-medium">No applicants yet</p>
+      );
+    }
+    const known = FUNNEL_STAGES.filter((s) => (f?.byStage[s] ?? 0) > 0);
+    const extras = Object.keys(f?.byStage ?? {}).filter(
+      (s) => !(FUNNEL_STAGES as readonly string[]).includes(s) && (f?.byStage[s] ?? 0) > 0,
+    );
+    const stages = [...known, ...extras].slice(0, 6);
+    const palette = [
+      'bg-blue-400',
+      'bg-amber-400',
+      'bg-violet-400',
+      'bg-emerald-400',
+      'bg-teal-500',
+      'bg-rose-400',
+    ];
+    return (
+      <div className="space-y-1 min-w-0">
+        <div className="flex h-1.5 rounded-full overflow-hidden bg-stone-100">
+          {stages.map((stage, idx) => {
+            const n = f?.byStage[stage] ?? 0;
+            const pct = Math.max(4, Math.round((n / total) * 100));
+            return (
+              <div
+                key={stage}
+                className={`${palette[idx % palette.length]} h-full`}
+                style={{ width: `${pct}%` }}
+                title={`${stage}: ${n}`}
+              />
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap gap-x-2 gap-y-0.5">
+          {stages.map((stage) => (
+            <span key={stage} className="text-[10px] font-semibold text-stone-500">
+              {stage.length > 8 ? `${stage.slice(0, 7)}…` : stage} {f?.byStage[stage] ?? 0}
+            </span>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -560,6 +677,7 @@ export default function JobsPage() {
       transition={{ duration: 0.2 }}
       className="space-y-3 overflow-x-hidden"
     >
+      <JobsTour />
       <PageHeader
         icon={Briefcase}
         title={t('jobs.title')}
@@ -569,21 +687,50 @@ export default function JobsPage() {
             : `${openPositions} ${t('jobs.activeRolesTotal')} · ${jobs.length} ${t('jobs.totalListings')}`
         }
       >
-        <PermissionGate permission="CREATE_JOB">
-          <motion.button
-            type="button"
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => setCreateOpen(true)}
-            className="flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl font-semibold bg-gradient-to-r from-brand-600 via-teal-600 to-brand-700 text-white shadow-lg shadow-brand-500/25 hover:shadow-brand-500/35 transition-all"
-          >
-            <Plus className="w-5 h-5" />
-            {t('jobs.postNewJob')}
-          </motion.button>
-        </PermissionGate>
+        <div className="flex items-center gap-2">
+          <div className="hidden sm:inline-flex rounded-xl border border-stone-200 bg-white p-1 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold transition-all ${
+                viewMode === 'table'
+                  ? 'bg-brand-50 text-brand-700'
+                  : 'text-stone-500 hover:text-stone-700'
+              }`}
+              title="Table view"
+            >
+              <LayoutList className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('cards')}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold transition-all ${
+                viewMode === 'cards'
+                  ? 'bg-brand-50 text-brand-700'
+                  : 'text-stone-500 hover:text-stone-700'
+              }`}
+              title="Card view"
+            >
+              <LayoutGrid className="w-4 h-4" />
+            </button>
+          </div>
+          <PermissionGate permission="CREATE_JOB">
+            <motion.button
+              type="button"
+              data-tour="jobs-create"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={() => setCreateOpen(true)}
+              className="flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl font-semibold bg-gradient-to-r from-brand-600 via-teal-600 to-brand-700 text-white shadow-lg shadow-brand-500/25 hover:shadow-brand-500/35 transition-all"
+            >
+              <Plus className="w-5 h-5" />
+              {t('jobs.postNewJob')}
+            </motion.button>
+          </PermissionGate>
+        </div>
       </PageHeader>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div data-tour="jobs-stats" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {[
           {
             label: t('jobs.activeRoles'),
@@ -626,9 +773,10 @@ export default function JobsPage() {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
+        data-tour="jobs-list"
         className="rounded-2xl border border-stone-200/80 bg-white overflow-hidden shadow-[var(--shadow-card)]"
       >
-        <div className="border-b border-stone-100">
+        <div data-tour="jobs-filters" className="border-b border-stone-100">
           <div className="p-4 sm:p-5 flex flex-col lg:flex-row gap-3">
             <div className="relative flex-1 min-w-0">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
@@ -823,6 +971,14 @@ export default function JobsPage() {
                         >
                           <button
                             type="button"
+                            onClick={() => openInPipeline(job.id)}
+                            className="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center"
+                            title="Pipeline"
+                          >
+                            <ArrowRightLeft className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => router.push(`/dashboard/jobs/${job.id}`)}
                             className="w-8 h-8 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center"
                           >
@@ -846,6 +1002,9 @@ export default function JobsPage() {
                           </PermissionGate>
                         </div>
                       </div>
+                      <div className="mt-2.5" onClick={(e) => e.stopPropagation()}>
+                        {renderFunnel(job.id)}
+                      </div>
                     </div>
                   </div>
                 </motion.div>
@@ -854,21 +1013,153 @@ export default function JobsPage() {
           )}
         </div>
 
-        {/* Desktop table */}
+        {/* Desktop: cards or table */}
+        {viewMode === 'cards' ? (
+          <div className="hidden md:block p-4 sm:p-5">
+            {loading ? (
+              <div className="grid grid-cols-2 xl:grid-cols-3 gap-4">
+                {[1, 2, 3, 4, 5, 6].map((i) => (
+                  <div key={i} className="h-48 rounded-2xl bg-stone-50 animate-pulse" />
+                ))}
+              </div>
+            ) : pageJobs.length === 0 ? (
+              <div className="py-16 text-center">
+                <EmptyState message={t('common.noRecordFound') ?? 'No record found.'} />
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 xl:grid-cols-3 gap-4">
+                {pageJobs.map((job, i) => {
+                  const sc = STATUS_CONFIG[job.status] ?? STATUS_CONFIG.Draft;
+                  const tc =
+                    TYPE_CONFIG[job.type] ?? {
+                      bg: 'bg-stone-50',
+                      text: 'text-stone-600',
+                      border: 'border-stone-200',
+                    };
+                  return (
+                    <motion.div
+                      key={job.id}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: i * 0.03 }}
+                      className="rounded-2xl border border-stone-200 bg-white p-4 hover:border-brand-300 hover:shadow-md transition-all cursor-pointer group"
+                      onClick={() => router.push(`/dashboard/jobs/${job.id}`)}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-100 to-teal-100 flex items-center justify-center flex-shrink-0">
+                          <Briefcase className="w-5 h-5 text-brand-600" />
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold ${sc.bg} ${sc.text}`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${sc.dot}`} />
+                          {job.status}
+                        </span>
+                      </div>
+                      <h3 className="mt-3 font-bold text-stone-900 text-sm leading-snug line-clamp-2 group-hover:text-brand-700">
+                        {job.title}
+                      </h3>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-stone-500">
+                        <span
+                          className={`inline-flex px-2 py-0.5 rounded-md border font-medium ${tc.bg} ${tc.text} ${tc.border}`}
+                        >
+                          {job.type}
+                        </span>
+                        {job.department && <span>{job.department}</span>}
+                        {job.location && (
+                          <span className="inline-flex items-center gap-0.5">
+                            <MapPin className="w-3 h-3" />
+                            {job.location}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-3 flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-brand-700 bg-brand-50 px-2 py-1 rounded-lg">
+                          <Users className="w-3.5 h-3.5" />
+                          {job.applicants ?? 0}
+                        </span>
+                        <span className="text-[11px] text-stone-400">
+                          {relativeDate(job.postedAt, t)}
+                        </span>
+                      </div>
+                      <div className="mt-3">{renderFunnel(job.id)}</div>
+                      <div
+                        className="mt-3 flex items-center gap-1.5 pt-3 border-t border-stone-100"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => router.push(`/dashboard/jobs/${job.id}`)}
+                          className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-2 rounded-lg text-xs font-semibold bg-brand-50 text-brand-700 hover:bg-brand-100"
+                        >
+                          <Users className="w-3.5 h-3.5" /> Applicants
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openInPipeline(job.id)}
+                          className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-2 rounded-lg text-xs font-semibold bg-violet-50 text-violet-700 hover:bg-violet-100"
+                        >
+                          <ArrowRightLeft className="w-3.5 h-3.5" /> Pipeline
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => window.open(`/careers/${job.id}`, '_blank')}
+                          className="w-9 h-9 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center hover:bg-teal-100"
+                          title="Public page"
+                        >
+                          <Globe className="w-3.5 h-3.5" />
+                        </button>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            id={`job-action-btn-${job.id}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActionMenuOpen(actionMenuOpen === job.id ? null : job.id);
+                            }}
+                            className={`w-9 h-9 rounded-lg flex items-center justify-center border ${
+                              actionMenuOpen === job.id
+                                ? 'bg-stone-800 text-white border-stone-700'
+                                : 'bg-stone-50 text-stone-500 border-stone-200'
+                            }`}
+                          >
+                            <MoreHorizontal className="w-4 h-4" />
+                          </button>
+                          <JobActionDropdownPortal
+                            isOpen={actionMenuOpen === job.id}
+                            onClose={() => setActionMenuOpen(null)}
+                            jobId={job.id}
+                            jobStatus={job.status}
+                            onDeleteClick={() => handleDeleteClick(job.id, job.title)}
+                            onToggleStatus={() => handleToggleStatus(job)}
+                            onDuplicate={() => void handleDuplicate(job)}
+                            onOpenPipeline={() => openInPipeline(job.id)}
+                            onCopyLink={() => copyApplyLink(job.id)}
+                            router={router}
+                          />
+                        </div>
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : (
         <div
           ref={tableScrollRef}
           className="hidden md:block overflow-x-auto scrollbar-thin"
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
-          <table className="w-full border-collapse table-fixed" style={{ minWidth: '920px' }}>
+          <table className="w-full border-collapse table-fixed" style={{ minWidth: '980px' }}>
             <colgroup>
-              <col style={{ width: '28%' }} />
-              <col style={{ width: '14%' }} />
-              <col style={{ width: '14%' }} />
+              <col style={{ width: '24%' }} />
               <col style={{ width: '12%' }} />
               <col style={{ width: '12%' }} />
+              <col style={{ width: '18%' }} />
               <col style={{ width: '10%' }} />
               <col style={{ width: '10%' }} />
+              <col style={{ width: '14%' }} />
             </colgroup>
             <thead>
               <tr className="bg-stone-50/90 border-b border-stone-200">
@@ -876,7 +1167,7 @@ export default function JobsPage() {
                   { icon: Briefcase, label: 'Job Title', align: 'left' as const },
                   { icon: Building2, label: 'Department', align: 'left' as const },
                   { icon: MapPin, label: 'Location', align: 'left' as const },
-                  { icon: Users, label: 'Applicants', align: 'center' as const },
+                  { icon: Users, label: 'Pipeline', align: 'left' as const },
                   { icon: CheckCircle2, label: 'Status', align: 'center' as const },
                   { icon: Clock, label: 'Posted', align: 'center' as const },
                   { icon: MoreHorizontal, label: 'Actions', align: 'center' as const },
@@ -966,17 +1257,18 @@ export default function JobsPage() {
                         </span>
                       </td>
                       <td
-                        className="py-3.5 px-4 text-center border-r border-stone-100 align-middle"
+                        className="py-3.5 px-4 border-r border-stone-100 align-middle"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <button
                           type="button"
                           onClick={() => router.push(`/dashboard/jobs/${job.id}`)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-50 text-brand-700 text-sm font-semibold hover:bg-brand-100 transition-colors"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 text-xs font-bold hover:bg-brand-100 transition-colors mb-1.5"
                         >
-                          <Users className="w-4 h-4" />
+                          <Users className="w-3.5 h-3.5" />
                           {job.applicants ?? 0}
                         </button>
+                        {renderFunnel(job.id)}
                       </td>
                       <td
                         className="py-3.5 px-4 text-center border-r border-stone-100 align-middle"
@@ -1003,6 +1295,14 @@ export default function JobsPage() {
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openInPipeline(job.id)}
+                            className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-50 to-violet-100 hover:from-violet-100 hover:to-violet-200 text-violet-600 flex items-center justify-center transition-all border border-violet-200/50"
+                            title="Open in Pipeline"
+                          >
+                            <ArrowRightLeft className="w-4 h-4" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => router.push(`/dashboard/jobs/${job.id}`)}
@@ -1044,6 +1344,8 @@ export default function JobsPage() {
                               onDeleteClick={() => handleDeleteClick(job.id, job.title)}
                               onToggleStatus={() => handleToggleStatus(job)}
                               onDuplicate={() => void handleDuplicate(job)}
+                              onOpenPipeline={() => openInPipeline(job.id)}
+                              onCopyLink={() => copyApplyLink(job.id)}
                               router={router}
                             />
                           </div>
@@ -1056,6 +1358,7 @@ export default function JobsPage() {
             </tbody>
           </table>
         </div>
+        )}
 
         {!loading && filtered.length > 0 && totalPages > 1 && (
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 sm:px-6 py-4 border-t border-stone-200 bg-stone-50/50">
