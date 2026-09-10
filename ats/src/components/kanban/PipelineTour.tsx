@@ -15,36 +15,36 @@ const DEFAULT_STEPS: PipelineTourStep[] = [
   {
     id: 'welcome',
     title: 'Pipeline board',
-    body: 'Each row is one candidate application. Stages run left to right — click a stage to move them forward. Nothing is static: rows load from live applications.',
+    body: 'Each candidate has their own horizontal stage board. Past stages lock, the current stage holds their card, and future stages are Place here drop targets.',
   },
   {
     id: 'filters',
-    title: 'Filter & density',
-    body: 'Filter by open position and choose how many candidate rows to show per page. Status columns match the statuses you manage on Candidates.',
+    title: 'Filters',
+    body: 'Filter by open position or stage. Density controls how many candidate boards show per page.',
     target: '[data-tour="pipeline-filters"]',
   },
   {
     id: 'stats',
     title: 'Stage counts',
-    body: 'These chips show live counts per stage across the filtered jobs. Drag sideways if there are more stages than fit on screen.',
+    body: 'Live counts per stage. Click a chip to filter the list to that stage.',
     target: '[data-tour="pipeline-stats"]',
   },
   {
     id: 'rows',
-    title: 'One row per candidate',
-    body: 'Every application is its own row: name, job, and a stage track. The highlighted stage is where they are now — click another stage to advance.',
+    title: 'Candidate boards',
+    body: 'One board row per candidate. Click Place here on a future stage to move them forward.',
     target: '[data-tour="pipeline-rows"]',
   },
   {
     id: 'add',
     title: 'Add to pipeline',
-    body: 'Use Add to pipeline to place an existing candidate on a job at a starting stage. Careers apply and Add Candidate with a job also create rows here automatically.',
+    body: 'Add an existing candidate to a job at a starting stage — a new board row appears instantly.',
     target: '[data-tour="pipeline-add"]',
   },
 ];
 
 const STORAGE_SEEN = 'ats-pipeline-tour-seen-v1';
-const PAD = 8;
+const PAD = 10;
 
 type Rect = { top: number; left: number; width: number; height: number };
 
@@ -84,6 +84,11 @@ export function PipelineTour({ steps = DEFAULT_STEPS }: { steps?: PipelineTourSt
     [clearLive],
   );
 
+  const openTour = useCallback(() => {
+    setStep(0);
+    setOpen(true);
+  }, []);
+
   const focusTarget = useCallback(async () => {
     const id = ++runId.current;
     clearLive();
@@ -92,21 +97,21 @@ export function PipelineTour({ steps = DEFAULT_STEPS }: { steps?: PipelineTourSt
     const cur = steps[step];
     if (!cur?.target) return;
 
-    await wait(80);
+    await wait(60);
     if (id !== runId.current) return;
     const el = document.querySelector(cur.target);
     if (!el) return;
 
     el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
-    await wait(400);
+    await wait(380);
     if (id !== runId.current) return;
 
     const r = el.getBoundingClientRect();
     setRect({
-      top: Math.max(8, r.top - PAD),
-      left: Math.max(8, r.left - PAD),
-      width: Math.min(window.innerWidth - 16, r.width + PAD * 2),
-      height: Math.min(window.innerHeight - 16, r.height + PAD * 2),
+      top: Math.max(4, r.top - PAD),
+      left: Math.max(4, r.left - PAD),
+      width: Math.min(window.innerWidth - 8, r.width + PAD * 2),
+      height: Math.min(window.innerHeight - 8, r.height + PAD * 2),
     });
     el.classList.add('pipeline-tour-target-live');
     liveEl.current = el;
@@ -125,8 +130,16 @@ export function PipelineTour({ steps = DEFAULT_STEPS }: { steps?: PipelineTourSt
 
   useEffect(() => {
     void focusTarget();
-    return () => clearLive();
-  }, [focusTarget, clearLive]);
+    if (!open) return;
+    const onResize = () => void focusTarget();
+    window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', onResize, true);
+    return () => {
+      clearLive();
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onResize, true);
+    };
+  }, [focusTarget, clearLive, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -149,55 +162,89 @@ export function PipelineTour({ steps = DEFAULT_STEPS }: { steps?: PipelineTourSt
 
   if (typeof document === 'undefined') return null;
 
+  const hole = rect;
+
   return createPortal(
     <>
-      {/* Bottom-right FAB */}
+      {/* Icon-only FABs — top & bottom */}
       <button
         type="button"
-        onClick={() => {
-          setStep(0);
-          setOpen(true);
-        }}
+        onClick={openTour}
+        className="fixed top-[4.75rem] right-5 z-[70] w-10 h-10 rounded-full border border-brand-200 bg-white text-brand-700 shadow-lg flex items-center justify-center hover:bg-brand-50 hover:scale-105 transition-all"
+        aria-label="Take a tour"
+        title="Take a tour"
+      >
+        <HelpCircle className="w-5 h-5" />
+      </button>
+      <button
+        type="button"
+        onClick={openTour}
         className="fixed bottom-6 right-6 z-[80] w-12 h-12 rounded-full bg-gradient-to-br from-brand-600 to-teal-600 text-white shadow-xl shadow-brand-500/30 flex items-center justify-center hover:scale-105 transition-transform"
         aria-label="Take a tour"
         title="Take a tour"
       >
         <HelpCircle className="w-5 h-5" />
       </button>
-      {/* Top-right secondary */}
-      <button
-        type="button"
-        onClick={() => {
-          setStep(0);
-          setOpen(true);
-        }}
-        className="fixed top-[4.75rem] right-5 z-[70] hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-brand-200 bg-white/95 text-brand-700 text-xs font-semibold shadow-md hover:bg-brand-50 backdrop-blur"
-        aria-label="Take a tour"
-      >
-        <HelpCircle className="w-3.5 h-3.5" />
-        Take a tour
-      </button>
 
       {open && (
         <div className="fixed inset-0 z-[90]" role="dialog" aria-modal="true">
-          <button
-            type="button"
-            className="absolute inset-0 bg-stone-900/40 backdrop-blur-[2px]"
-            aria-label="Close tour"
-            onClick={() => close(true)}
-          />
-          {rect && (
-            <div
-              className="absolute rounded-2xl ring-2 ring-brand-400 ring-offset-2 ring-offset-transparent pointer-events-none shadow-[0_0_0_9999px_rgba(28,25,23,0.35)]"
-              style={{
-                top: rect.top,
-                left: rect.left,
-                width: rect.width,
-                height: rect.height,
-              }}
+          {/* Spotlight: 4 dim panes — no full-screen blur so the target stays sharp */}
+          {hole ? (
+            <>
+              <div
+                className="absolute left-0 right-0 top-0 bg-stone-900/55"
+                style={{ height: Math.max(0, hole.top) }}
+                onClick={() => close(true)}
+                aria-hidden
+              />
+              <div
+                className="absolute left-0 right-0 bottom-0 bg-stone-900/55"
+                style={{ top: hole.top + hole.height }}
+                onClick={() => close(true)}
+                aria-hidden
+              />
+              <div
+                className="absolute bg-stone-900/55"
+                style={{
+                  top: hole.top,
+                  left: 0,
+                  width: Math.max(0, hole.left),
+                  height: hole.height,
+                }}
+                onClick={() => close(true)}
+                aria-hidden
+              />
+              <div
+                className="absolute bg-stone-900/55"
+                style={{
+                  top: hole.top,
+                  left: hole.left + hole.width,
+                  right: 0,
+                  height: hole.height,
+                }}
+                onClick={() => close(true)}
+                aria-hidden
+              />
+              <div
+                className="absolute rounded-2xl ring-2 ring-brand-400 pointer-events-none"
+                style={{
+                  top: hole.top,
+                  left: hole.left,
+                  width: hole.width,
+                  height: hole.height,
+                }}
+              />
+            </>
+          ) : (
+            <button
+              type="button"
+              className="absolute inset-0 bg-stone-900/50"
+              aria-label="Close tour"
+              onClick={() => close(true)}
             />
           )}
-          <aside className="absolute bottom-6 right-6 w-[min(100%-2rem,22rem)] rounded-2xl border border-stone-200 bg-white shadow-2xl overflow-hidden">
+
+          <aside className="absolute bottom-6 right-6 z-[95] w-[min(100%-2rem,22rem)] rounded-2xl border border-stone-200 bg-white shadow-2xl overflow-hidden">
             <div className="px-4 py-3 bg-gradient-to-r from-brand-600 to-teal-600 flex items-start justify-between gap-2">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-wider text-white/70">

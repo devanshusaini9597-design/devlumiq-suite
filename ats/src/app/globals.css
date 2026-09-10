@@ -359,8 +359,9 @@
   }
   .pipeline-tour-target-live {
     position: relative;
-    z-index: 85;
+    z-index: 91 !important;
     border-radius: 1rem;
+    box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.55);
   }
   /* Sidebar nav — ultra-thin brand scrollbar (expanded mode only) */
   .sidebar-nav-scrollbar {

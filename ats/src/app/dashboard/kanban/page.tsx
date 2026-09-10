@@ -18,7 +18,6 @@ import {
   Layers,
   Check,
   Users,
-  HelpCircle,
 } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import { Modal } from '@/components/ui/Modal';
@@ -119,6 +118,7 @@ type RowItem = {
   jobId: string;
   name: string;
   email?: string;
+  phone?: string;
   jobTitle: string;
   source?: string;
   stage: string;
@@ -250,6 +250,7 @@ export default function KanbanPage() {
         jobId: a.jobId,
         name: a.candidate.name,
         email: a.candidate.email,
+        phone: a.candidate.phone,
         jobTitle: a.job?.title || 'Untitled role',
         source: a.candidate.source,
         stage: matched || stages[0] || display,
@@ -485,26 +486,6 @@ export default function KanbanPage() {
     <div className="space-y-3 overflow-x-hidden pb-16">
       <PageHeader icon={LayoutGrid} title={t('kanban.title')} subtitle={t('kanban.subtitle')}>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              try {
-                localStorage.removeItem('ats-pipeline-tour-seen-v1');
-              } catch {
-                /* ignore */
-              }
-              window.dispatchEvent(new Event('pipeline-tour-restart'));
-              // Force remount via custom event handled in tour — also click FAB path:
-              const fab = document.querySelector(
-                'button[aria-label="Take a tour"]',
-              ) as HTMLButtonElement | null;
-              fab?.click();
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-stone-200 bg-white text-stone-700 text-sm font-semibold hover:border-brand-300 hover:text-brand-700"
-          >
-            <HelpCircle className="w-4 h-4" />
-            Take a tour
-          </button>
           <div className="w-[160px]" data-tour="pipeline-density">
             <PremiumSelect
               value={String(rowsPerPage)}
@@ -657,6 +638,7 @@ export default function KanbanPage() {
               candidateId={row.candidateId}
               name={row.name}
               email={row.email}
+              phone={row.phone}
               jobTitle={row.jobTitle}
               source={row.source}
               currentStage={row.stage}
