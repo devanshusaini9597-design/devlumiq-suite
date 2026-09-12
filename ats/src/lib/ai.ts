@@ -111,26 +111,173 @@ export interface AIResumeResult {
   languages: string[];
 }
 
-const RESUME_SYSTEM_PROMPT = `You are an expert resume parser. Extract structured data from the resume text provided.
-Return a JSON object with these exact fields:
+const RESUME_SYSTEM_PROMPT = `You are an enterprise ATS resume parser. Extract ONLY facts that appear in the resume text.
+
+CRITICAL RULES:
+- NEVER invent, guess, or fill placeholders (no "John Doe", "example.com", "Acme Corp", fake phones, or made-up jobs).
+- If a field is not clearly present in the text, use "" , [] , or null.
+- Do not invent a professional summary — only copy/condense text that exists in a summary/profile/objective section.
+- Skills must appear in the resume (skills section or explicit tech stack). Do not infer soft skills.
+- Languages only if a Languages section (or clear fluency list) exists.
+- Email/phone/URLs must match the text exactly (normalize https:// only).
+- workExperience: extract every distinct role. Prefer title + company + dates. Dates as written (e.g. "Jan 2021", "2020", "Present").
+- education: degree, institution, year/gpa when present.
+- currentTitle: the most recent / current job title if present near the header or latest role.
+- location: city/region from the contact header only.
+
+Return JSON with these exact fields:
 {
-  "name": "Full name",
-  "email": "Email address",
-  "phone": "Phone number",
-  "location": "City, State/Country",
-  "linkedin": "LinkedIn URL if found",
-  "github": "GitHub URL if found",
-  "portfolio": "Portfolio/website URL if found",
-  "currentTitle": "Most recent job title",
-  "summary": "Professional summary (max 300 chars)",
-  "skills": ["skill1", "skill2", ...],
-  "experienceYears": total years as number or null,
+  "name": "",
+  "email": "",
+  "phone": "",
+  "location": "",
+  "linkedin": "",
+  "github": "",
+  "portfolio": "",
+  "currentTitle": "",
+  "summary": "",
+  "skills": [],
+  "experienceYears": null,
   "workExperience": [{"title": "", "company": "", "startDate": "", "endDate": "", "current": false, "description": ""}],
   "education": [{"degree": "", "institution": "", "year": "", "gpa": ""}],
-  "certifications": ["cert1", ...],
-  "languages": ["English", ...]
+  "certifications": [],
+  "languages": []
 }
-Be accurate. If a field is not found, use empty string or empty array. For experienceYears, calculate from work history dates.`;
+For experienceYears, calculate from non-overlapping work history dates when possible; otherwise null.`
+
+/** Drop AI fields that are clearly not grounded in the source resume text. */
+export function sanitizeAIResumeResult(parsed: AIResumeResult, sourceText: string): AIResumeResult {
+  const text = sourceText || '';
+  const lower = text.toLowerCase();
+  const compact = lower.replace(/\s+/g, '');
+
+  const appears = (value: string, minLen = 3) => {
+    const v = value.trim();
+    if (!v || v.length < minLen) return false;
+    const needle = v.toLowerCase();
+    return lower.includes(needle) || compact.includes(needle.replace(/\s+/g, ''));
+  };
+
+  const email = (parsed.email || '').trim().toLowerCase();
+  const phoneDigits = (parsed.phone || '').replace(/\D/g, '');
+  const sourceDigits = text.replace(/\D/g, '');
+
+  const skills = (parsed.skills || [])
+    .map((s) => String(s).trim())
+    .filter((s) => s.length >= 2 && appears(s, 2))
+    .slice(0, 30);
+
+  const languages = (parsed.languages || [])
+    .map((s) => String(s).trim())
+    .filter((s) => appears(s, 3))
+    .slice(0, 12);
+
+  const certifications = (parsed.certifications || [])
+    .map((s) => String(s).trim())
+    .filter((s) => appears(s, 3))
+    .slice(0, 15);
+
+  const workExperience = (parsed.workExperience || [])
+    .filter((w) => {
+      const title = String(w?.title || '').trim();
+      const company = String(w?.company || '').trim();
+      if (!title && !company) return false;
+      return (title && appears(title, 3)) || (company && appears(company, 3));
+    })
+    .slice(0, 8)
+    .map((w) => ({
+      title: String(w.title || ''),
+      company: String(w.company || ''),
+      startDate: String(w.startDate || ''),
+      endDate: String(w.endDate || ''),
+      current: !!w.current,
+      description: String(w.description || '').slice(0, 500),
+    }));
+
+  const education = (parsed.education || [])
+    .filter((e) => {
+      const degree = String(e?.degree || '').trim();
+      const institution = String(e?.institution || '').trim();
+      if (!degree && !institution) return false;
+      return (degree && appears(degree, 3)) || (institution && appears(institution, 3));
+    })
+    .slice(0, 5)
+    .map((e) => ({
+      degree: String(e.degree || ''),
+      institution: String(e.institution || ''),
+      year: String(e.year || ''),
+      gpa: String(e.gpa || ''),
+    }));
+
+  const name = (parsed.name || '').trim();
+  const nameOk = (() => {
+    if (!name) return false;
+    const lower = name.toLowerCase();
+    if (/\b(type|catalog|endobj|stream|font|object)\b/i.test(lower)) return false;
+    if (!appears(name, 3) && !email) return false;
+    // Allow name inferred from email local part even if not in body
+    if (appears(name, 3)) return true;
+    const local = (email || '').split('@')[0]?.replace(/\d+/g, '') || '';
+    const compactName = name.toLowerCase().replace(/\s+/g, '');
+    return local.includes(compactName) || compactName.includes(local.slice(0, 6));
+  })();
+
+  const summary = (parsed.summary || '').trim();
+  const location = (parsed.location || '').trim();
+  const currentTitle = (parsed.currentTitle || '').trim();
+
+  const safeEmail = email && scoreEmailLocal(email) >= 35 && (lower.includes(email) || compact.includes(email.replace(/\s+/g, '')))
+    ? email
+    : '';
+
+  return {
+    name: nameOk ? name : '',
+    email: safeEmail,
+    phone:
+      parsed.phone && phoneDigits.length >= 10 && sourceDigits.includes(phoneDigits)
+        ? parsed.phone.trim()
+        : '',
+    location: location && appears(location, 3) && !/\b(type|catalog)\b/i.test(location) ? location : '',
+    linkedin: parsed.linkedin && /linkedin\.com/i.test(parsed.linkedin) && appears('linkedin', 4)
+      ? parsed.linkedin.trim()
+      : '',
+    github: parsed.github && /github\.com/i.test(parsed.github) && appears('github', 4)
+      ? parsed.github.trim()
+      : '',
+    portfolio: parsed.portfolio && /^https?:\/\//i.test(parsed.portfolio) && appears(parsed.portfolio.replace(/^https?:\/\//i, '').split('/')[0], 4)
+      ? parsed.portfolio.trim()
+      : '',
+    currentTitle: currentTitle && appears(currentTitle, 3) && !/\b(type|catalog)\b/i.test(currentTitle) ? currentTitle : '',
+    summary: (() => {
+      if (!summary) return '';
+      if (/\b(type\s*catalog|endobj)\b/i.test(summary)) return '';
+      const words = summary.toLowerCase().split(/\s+/).filter((w) => w.length > 3);
+      if (words.length < 4) return appears(summary, 8) ? summary.slice(0, 600) : '';
+      const hits = words.filter((w) => lower.includes(w)).length;
+      return hits / words.length >= 0.45 ? summary.slice(0, 600) : '';
+    })(),
+    skills,
+    experienceYears: typeof parsed.experienceYears === 'number' && parsed.experienceYears >= 0 && parsed.experienceYears <= 50
+      ? parsed.experienceYears
+      : null,
+    workExperience,
+    education,
+    certifications,
+    languages,
+  };
+}
+
+function scoreEmailLocal(email: string): number {
+  const m = email.toLowerCase().match(/^([a-z0-9._%+\-]+)@([a-z0-9.\-]+)\.([a-z]{2,})$/);
+  if (!m) return 0;
+  const tld = m[3];
+  const common = new Set(['com', 'org', 'net', 'edu', 'io', 'co', 'in', 'uk', 'us', 'ai', 'app', 'dev']);
+  let score = 10;
+  if (common.has(tld)) score += 40;
+  if (m[2].length >= 3) score += 15;
+  if (tld.length <= 2 && !common.has(tld)) score -= 30;
+  return score;
+}
 
 export async function parseResumeWithAI(
   text: string,
@@ -138,10 +285,10 @@ export async function parseResumeWithAI(
 ): Promise<AIResumeResult | null> {
   const result = await callAI({
     systemPrompt: RESUME_SYSTEM_PROMPT,
-    userPrompt: text.slice(0, 8000),
+    userPrompt: `Parse this resume into the required JSON. Be exhaustive on workExperience and skills, but never invent.\n\nResume text:\n\n${text.slice(0, 14000)}`,
     jsonMode: true,
-    temperature: 0.1,
-    maxTokens: 2000,
+    temperature: 0,
+    maxTokens: 3500,
     organizationId,
   });
 
@@ -149,7 +296,7 @@ export async function parseResumeWithAI(
 
   try {
     const parsed = JSON.parse(result.content);
-    return {
+    const raw: AIResumeResult = {
       name: parsed.name || '',
       email: parsed.email || '',
       phone: parsed.phone || '',
@@ -166,10 +313,92 @@ export async function parseResumeWithAI(
       certifications: Array.isArray(parsed.certifications) ? parsed.certifications : [],
       languages: Array.isArray(parsed.languages) ? parsed.languages : [],
     };
+    return sanitizeAIResumeResult(raw, text);
   } catch {
     console.error('[AI] Failed to parse resume JSON response');
     return null;
   }
+}
+
+/** Prefer the stronger of AI + rule-based extracts field-by-field (enterprise hybrid). */
+export function mergeResumeResults(
+  ai: AIResumeResult | null | undefined,
+  rules: AIResumeResult,
+): AIResumeResult {
+  if (!ai) return rules;
+
+  const pickStr = (a: string, b: string) => {
+    const A = (a || '').trim();
+    const B = (b || '').trim();
+    if (!A) return B;
+    if (!B) return A;
+    // Prefer longer grounded values for titles/summaries; contact prefers rules when both set
+    return A.length >= B.length ? A : B;
+  };
+
+  const unionSkills = Array.from(
+    new Set(
+      [...(ai.skills || []), ...(rules.skills || [])]
+        .map((s) => String(s).trim())
+        .filter((s) => s.length >= 2),
+    ),
+  ).slice(0, 40);
+
+  const unionCerts = Array.from(
+    new Set([...(ai.certifications || []), ...(rules.certifications || [])].map((s) => String(s).trim()).filter(Boolean)),
+  ).slice(0, 20);
+
+  const unionLangs = Array.from(
+    new Set([...(ai.languages || []), ...(rules.languages || [])].map((s) => String(s).trim()).filter(Boolean)),
+  ).slice(0, 15);
+
+  const workScore = (list: AIResumeResult['workExperience']) =>
+    (list || []).reduce((n, w) => n + (w.title ? 2 : 0) + (w.company ? 2 : 0) + (w.startDate ? 1 : 0) + (w.description ? 1 : 0), 0);
+
+  const eduScore = (list: AIResumeResult['education']) =>
+    (list || []).reduce((n, e) => n + (e.degree ? 2 : 0) + (e.institution ? 2 : 0) + (e.year ? 1 : 0), 0);
+
+  const workExperience =
+    workScore(ai.workExperience) >= workScore(rules.workExperience) && (ai.workExperience?.length || 0) > 0
+      ? ai.workExperience
+      : rules.workExperience?.length
+        ? rules.workExperience
+        : ai.workExperience || [];
+
+  const education =
+    eduScore(ai.education) >= eduScore(rules.education) && (ai.education?.length || 0) > 0
+      ? ai.education
+      : rules.education?.length
+        ? rules.education
+        : ai.education || [];
+
+  // Contact: prefer rule-based email/phone (regex-validated), fill gaps from AI
+  const email = (rules.email || '').trim() || (ai.email || '').trim();
+  const phone = (rules.phone || '').trim() || (ai.phone || '').trim();
+  const name = (rules.name || '').trim() || (ai.name || '').trim();
+
+  const yearsCandidates = [ai.experienceYears, rules.experienceYears].filter(
+    (y): y is number => typeof y === 'number' && y >= 0 && y <= 50,
+  );
+  const experienceYears = yearsCandidates.length ? Math.max(...yearsCandidates) : null;
+
+  return {
+    name,
+    email,
+    phone,
+    location: pickStr(ai.location, rules.location),
+    linkedin: pickStr(rules.linkedin, ai.linkedin),
+    github: pickStr(rules.github, ai.github),
+    portfolio: pickStr(rules.portfolio, ai.portfolio),
+    currentTitle: pickStr(ai.currentTitle, rules.currentTitle),
+    summary: pickStr(ai.summary, rules.summary),
+    skills: unionSkills,
+    experienceYears,
+    workExperience: workExperience.slice(0, 10),
+    education: education.slice(0, 6),
+    certifications: unionCerts,
+    languages: unionLangs,
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

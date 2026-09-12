@@ -33,9 +33,12 @@ export const GET = withAuth(async (
       postedAt: job.postedAt.toISOString(),
       description: job.description,
       requirements: job.requirements,
+      responsibilities: job.responsibilities,
       salaryMin: job.salaryMin,
       salaryMax: job.salaryMax,
       currency: job.salaryCurrency,
+      salaryPeriod: job.salaryPeriod,
+      views: job.views,
       applications: job.applications.map((a) => ({
         id: a.id,
         candidateId: a.candidateId,
@@ -58,7 +61,7 @@ export const PATCH = withPermission('EDIT_JOB', async (
   try {
     const { id } = await params;
     const body = await request.json();
-    const { title, department, location, type, status, description, requirements, salaryMin, salaryMax, currency } = body;
+    const { title, department, location, type, status, description, requirements, salaryMin, salaryMax, currency, responsibilities, salaryPeriod } = body;
 
     // Verify ownership before updating
     const existing = await prisma.job.findFirst({
@@ -72,6 +75,12 @@ export const PATCH = withPermission('EDIT_JOB', async (
       return NextResponse.json({ error: 'Job not found' }, { status: 404 });
     }
 
+    const toInt = (v: unknown) => {
+      if (v === null || v === undefined || v === '') return undefined;
+      const n = typeof v === 'number' ? v : parseInt(String(v).replace(/[,\s]/g, ''), 10);
+      return Number.isFinite(n) ? n : undefined;
+    };
+
     const job = await prisma.job.update({
       where: { id },
       data: {
@@ -82,9 +91,11 @@ export const PATCH = withPermission('EDIT_JOB', async (
         ...(status != null && { status }),
         ...(description !== undefined && { description }),
         ...(requirements !== undefined && { requirements }),
-        ...(salaryMin !== undefined && { salaryMin }),
-        ...(salaryMax !== undefined && { salaryMax }),
+        ...(responsibilities !== undefined && { responsibilities }),
+        ...(salaryMin !== undefined && { salaryMin: toInt(salaryMin) ?? null }),
+        ...(salaryMax !== undefined && { salaryMax: toInt(salaryMax) ?? null }),
         ...(currency !== undefined && { salaryCurrency: currency }),
+        ...(salaryPeriod !== undefined && { salaryPeriod }),
       },
     });
 
@@ -97,6 +108,9 @@ export const PATCH = withPermission('EDIT_JOB', async (
       applicants: job.applicants,
       status: job.status,
       postedAt: job.postedAt.toISOString(),
+      salaryMin: job.salaryMin,
+      salaryMax: job.salaryMax,
+      currency: job.salaryCurrency,
     });
   } catch (e) {
     console.error('PATCH /api/jobs/[id]', e);

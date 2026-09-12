@@ -23,7 +23,13 @@ export const POST = withPermission('USE_SMART_SEARCH', async (request: NextReque
       if (quotaError) return quotaError;
     }
 
-    const { jobId, candidateIds } = await request.json();
+    const body = await request.json();
+    const { jobId, candidateIds, scope } = body as {
+      jobId?: string;
+      candidateIds?: string[];
+      /** applicants = only applied to job; pool = whole talent pool vs job */
+      scope?: 'applicants' | 'pool';
+    };
 
     if (!jobId) {
       return NextResponse.json({ error: 'jobId is required' }, { status: 400 });
@@ -48,13 +54,17 @@ export const POST = withPermission('USE_SMART_SEARCH', async (request: NextReque
     };
     const jobSkillsList = extractSkillsFromText(job.requirements);
 
-    // Fetch candidates — either specific IDs or all candidates with applications for this job
-    const candidateOrgFilter = session.organizationId ? { organizationId: session.organizationId } : {};
+    // Fetch candidates — IDs, job applicants, or full talent pool
+    const candidateOrgFilter = session.organizationId ? { organizationId: session.organizationId, deletedAt: null } : { deletedAt: null };
+    const poolScope = scope === 'pool';
     const candidates = await prisma.candidate.findMany({
       where: candidateIds?.length
         ? { id: { in: candidateIds }, ...candidateOrgFilter }
-        : { applications: { some: { jobId } }, ...candidateOrgFilter },
-      take: 50,
+        : poolScope
+          ? { ...candidateOrgFilter }
+          : { applications: { some: { jobId } }, ...candidateOrgFilter },
+      take: poolScope ? 80 : 50,
+      orderBy: { updatedAt: 'desc' },
     });
 
     if (candidates.length === 0) {
@@ -88,6 +98,9 @@ export const POST = withPermission('USE_SMART_SEARCH', async (request: NextReque
           rankings: aiRankings.sort((a, b) => b.score - a.score),
           method: 'ai',
           model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+          job: { id: job.id, title: job.title, department: job.department },
+          scope: poolScope ? 'pool' : 'applicants',
+          counted: candidates.length,
         });
       }
     }
@@ -106,7 +119,7 @@ export const POST = withPermission('USE_SMART_SEARCH', async (request: NextReque
         score,
         reasoning: `Matched ${matchingSkills.length}/${jobSkillsLower.length} required skills, ${c.experience ?? 0} years experience.`,
         strengths: matchingSkills.slice(0, 3),
-        gaps: jobSkillsLower.filter((s: string) => !candidateSkills.includes(s)).slice(0, 3),
+        gaps: jobSkillsLower.filter((s: string) => !candidateSkills.some(cs => cs.includes(s) || s.includes(cs))).slice(0, 3),
       };
     });
 
@@ -114,6 +127,9 @@ export const POST = withPermission('USE_SMART_SEARCH', async (request: NextReque
     return NextResponse.json({
       rankings: rankings.sort((a, b) => b.score - a.score),
       method: 'rule-based',
+      job: { id: job.id, title: job.title, department: job.department },
+      scope: poolScope ? 'pool' : 'applicants',
+      counted: candidates.length,
     });
   } catch (error) {
     console.error('[AI Rank] Error:', error);

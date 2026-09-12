@@ -90,7 +90,8 @@ export const POST = withOrgPermission('CREATE_CANDIDATE', async (request: NextRe
     const body = await request.json();
     const {
       name, email, phone, source, position, experience, jobId, stage,
-      skills, location, currentTitle, linkedInUrl, githubUrl, portfolioUrl, summary, tags,
+      skills, location, currentTitle, currentCompany, linkedInUrl, githubUrl, portfolioUrl,
+      summary, tags, resumeParsed, resumeText,
     } = body as {
       name?: string;
       email?: string;
@@ -103,11 +104,14 @@ export const POST = withOrgPermission('CREATE_CANDIDATE', async (request: NextRe
       skills?: string[];
       location?: string;
       currentTitle?: string;
+      currentCompany?: string;
       linkedInUrl?: string;
       githubUrl?: string;
       portfolioUrl?: string;
       summary?: string;
       tags?: string[];
+      resumeParsed?: unknown;
+      resumeText?: string;
     };
 
     if (!name || !email) {
@@ -141,10 +145,12 @@ export const POST = withOrgPermission('CREATE_CANDIDATE', async (request: NextRe
       tags: tags ?? [],
       location: location ?? null,
       currentTitle: currentTitle ?? position ?? null,
+      currentCompany: currentCompany ?? null,
       linkedInUrl: linkedInUrl ?? null,
       githubUrl: githubUrl ?? null,
       portfolioUrl: portfolioUrl ?? null,
-      resumeText: summary ?? null,
+      resumeText: resumeText ?? summary ?? null,
+      ...(resumeParsed != null ? { resumeParsed } : {}),
       applications: job
         ? { create: { jobId: job.id, stage: initialStage } }
         : undefined,

@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { stageToDisplay } from '@/lib/api-helpers';
+import { stageToDisplay, labelToStageCode } from '@/lib/api-helpers';
 import { withOrg } from '@/lib/with-permission';
 import type { SessionUser } from '@/lib/auth';
 
 const STAGES = ['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED', 'JOINED', 'REJECTED', 'DROPPED'];
+const FUNNEL_STAGES = ['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED'];
+
+function normalizeStage(stage: string): string {
+  return labelToStageCode(stage) || String(stage || '').toUpperCase();
+}
 
 export const GET = withOrg(async (_req: NextRequest, _ctx, session: SessionUser) => {
   try {
@@ -16,14 +21,14 @@ export const GET = withOrg(async (_req: NextRequest, _ctx, session: SessionUser)
     const startOfWeek = new Date(now);
     startOfWeek.setDate(now.getDate() - now.getDay());
     startOfWeek.setHours(0, 0, 0, 0);
+    const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+    const agingCutoff = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
 
     const orgId = session.organizationId;
     const isInterviewer = session.role === 'INTERVIEWER';
 
-    // Resolve org-scoped job IDs first (more reliable than nested relation filters in production)
     const orgJobIds = (await prisma.job.findMany({ where: { companyId: orgId! }, select: { id: true } })).map(j => j.id);
 
-    // Org-scoped filters
     const candidateWhere = { organizationId: orgId! };
     const jobWhere = { companyId: orgId! };
     const appWhere = { jobId: { in: orgJobIds } };
@@ -32,6 +37,10 @@ export const GET = withOrg(async (_req: NextRequest, _ctx, session: SessionUser)
       ...(orgJobIds.length > 0 ? { jobId: { in: orgJobIds } } : {}),
       ...(isInterviewer ? { assignedToId: session.id } : {}),
     };
+
+    const noJobs = { jobId: { in: ['__no_jobs__'] as string[] } };
+    const scopedApp = orgJobIds.length > 0 ? appWhere : noJobs;
+    const scopedJobIds = orgJobIds.length > 0 ? { jobId: { in: orgJobIds } } : noJobs;
 
     const [
       candidates,
@@ -46,11 +55,25 @@ export const GET = withOrg(async (_req: NextRequest, _ctx, session: SessionUser)
       candidatesWithSource,
       dailyCandidates,
       timeToHireData,
-      hiredCount,
+      hiredApps,
       rejectedCount,
+      thisMonthHires,
+      prevMonthHires,
+      interviewsThisWeek,
+      interviewsCompleted,
+      offers,
+      assessments,
+      agingApps,
+      monthlyCandidates,
+      monthlyHiredApps,
+      orgUsers,
+      interviewLoad,
     ] = await Promise.all([
       prisma.candidate.count({ where: candidateWhere }),
-      prisma.application.findMany({ where: appWhere, select: { stage: true } }),
+      prisma.application.findMany({
+        where: scopedApp,
+        select: { stage: true, appliedAt: true, hiredAt: true, updatedAt: true, offerAt: true },
+      }),
       prisma.job.count({ where: { ...jobWhere, status: 'Active' } }),
       prisma.candidate.findMany({
         where: candidateWhere,
@@ -73,12 +96,12 @@ export const GET = withOrg(async (_req: NextRequest, _ctx, session: SessionUser)
         take: 10,
       }),
       prisma.activityLog.findMany({
-        where: orgId && orgJobIds.length > 0 ? { jobId: { in: orgJobIds } } : {},
+        where: orgJobIds.length > 0 ? { jobId: { in: orgJobIds } } : { id: '__none__' },
         orderBy: { createdAt: 'desc' },
         take: 15,
       }),
       prisma.application.findMany({
-        where: appWhere,
+        where: scopedApp,
         select: { job: { select: { title: true } }, stage: true },
       }),
       prisma.candidate.findMany({
@@ -91,16 +114,111 @@ export const GET = withOrg(async (_req: NextRequest, _ctx, session: SessionUser)
         orderBy: { createdAt: 'asc' },
       }),
       prisma.timeToHireMetric.findMany({
-        where: { totalTimeToHire: { not: null } },
+        where: { ...scopedJobIds, totalTimeToHire: { not: null } },
         select: { totalTimeToHire: true },
       }),
-      prisma.application.count({ where: { ...appWhere, stage: { in: ['HIRED', 'JOINED'] } } }),
-      prisma.application.count({ where: { ...appWhere, stage: 'REJECTED' } }),
+      prisma.application.findMany({
+        where: { ...scopedApp, stage: { in: ['HIRED', 'JOINED', 'Hired', 'Joined'] } },
+        select: { appliedAt: true, hiredAt: true, updatedAt: true },
+      }),
+      prisma.application.count({
+        where: { ...scopedApp, stage: { in: ['REJECTED', 'Rejected'] } },
+      }),
+      prisma.application.count({
+        where: {
+          ...scopedApp,
+          stage: { in: ['HIRED', 'JOINED', 'Hired', 'Joined'] },
+          OR: [
+            { hiredAt: { gte: startOfMonth } },
+            { hiredAt: null, updatedAt: { gte: startOfMonth } },
+          ],
+        },
+      }),
+      prisma.application.count({
+        where: {
+          ...scopedApp,
+          stage: { in: ['HIRED', 'JOINED', 'Hired', 'Joined'] },
+          OR: [
+            { hiredAt: { gte: startOfLastMonth, lte: endOfLastMonth } },
+            { hiredAt: null, updatedAt: { gte: startOfLastMonth, lte: endOfLastMonth } },
+          ],
+        },
+      }),
+      prisma.interviewEvent.count({
+        where: {
+          start: { gte: startOfWeek, lte: in7Days },
+          ...scopedJobIds,
+          ...(isInterviewer ? { assignedToId: session.id } : {}),
+        },
+      }),
+      prisma.interviewEvent.count({
+        where: {
+          end: { lt: now },
+          start: { gte: startOfMonth },
+          ...scopedJobIds,
+          ...(isInterviewer ? { assignedToId: session.id } : {}),
+        },
+      }),
+      prisma.offerLetter.findMany({
+        where: scopedJobIds,
+        select: { status: true },
+      }),
+      prisma.assessmentAssignment.findMany({
+        where: { candidate: { organizationId: orgId! } },
+        select: { status: true, passed: true, percentage: true },
+      }),
+      prisma.application.findMany({
+        where: {
+          ...scopedApp,
+          stage: { notIn: ['HIRED', 'JOINED', 'REJECTED', 'DROPPED', 'Hired', 'Joined', 'Rejected', 'Dropped'] },
+          updatedAt: { lte: agingCutoff },
+        },
+        select: {
+          id: true,
+          stage: true,
+          updatedAt: true,
+          candidate: { select: { name: true } },
+          job: { select: { title: true } },
+        },
+        take: 8,
+        orderBy: { updatedAt: 'asc' },
+      }),
+      prisma.candidate.findMany({
+        where: { ...candidateWhere, createdAt: { gte: sixMonthsAgo } },
+        select: { createdAt: true },
+      }),
+      prisma.application.findMany({
+        where: {
+          ...scopedApp,
+          stage: { in: ['HIRED', 'JOINED', 'Hired', 'Joined'] },
+          OR: [
+            { hiredAt: { gte: sixMonthsAgo } },
+            { hiredAt: null, updatedAt: { gte: sixMonthsAgo } },
+          ],
+        },
+        select: { hiredAt: true, updatedAt: true },
+      }),
+      prisma.user.findMany({
+        where: { organizationId: orgId!, isActive: true, role: { in: ['RECRUITER', 'ADMIN', 'HIRING_MANAGER'] } },
+        select: { id: true, name: true, role: true },
+        take: 12,
+      }),
+      prisma.interviewEvent.groupBy({
+        by: ['assignedToId'],
+        where: {
+          start: { gte: startOfMonth },
+          assignedToId: { not: null },
+          ...scopedJobIds,
+        },
+        _count: { id: true },
+      }),
     ]);
+
+    const hiredCount = hiredApps.length;
 
     const pipelineCounts = STAGES.map((stage) => ({
       stage: stageToDisplay(stage),
-      count: applications.filter((a) => a.stage === stage).length,
+      count: applications.filter((a) => normalizeStage(a.stage) === stage).length,
     }));
 
     const recentCandidates = recentCandidatesWithApps.map((c) => {
@@ -151,9 +269,8 @@ export const GET = withOrg(async (_req: NextRequest, _ctx, session: SessionUser)
     });
 
     const upcomingInterviews = interviewEvents.slice(0, 5).map((ev) => {
-      const interviewers = ev.interviewers as Array<{name?: string; email?: string}> | null;
+      const interviewers = ev.interviewers as Array<{ name?: string; email?: string }> | null;
       const firstInterviewer = interviewers?.[0]?.name ?? ev.assignedTo?.name ?? 'TBD';
-      
       return {
         id: ev.id,
         candidate: ev.candidate?.name ?? ev.title,
@@ -164,12 +281,11 @@ export const GET = withOrg(async (_req: NextRequest, _ctx, session: SessionUser)
       };
     });
 
-    // Calculate real metrics
-    const candidateTrend = lastMonth > 0 
+    const candidateTrend = lastMonth > 0
       ? Number((((thisMonth - lastMonth) / lastMonth) * 100).toFixed(1))
       : thisMonth > 0 ? 100 : 0;
 
-    const conversionRate = candidates > 0 
+    const conversionRate = candidates > 0
       ? Number(((hiredCount / candidates) * 100).toFixed(1))
       : 0;
 
@@ -177,12 +293,24 @@ export const GET = withOrg(async (_req: NextRequest, _ctx, session: SessionUser)
       ? Number(((rejectedCount / candidates) * 100).toFixed(1))
       : 0;
 
-    // Calculate average time to hire (in days)
-    const avgTimeToHire = timeToHireData.length > 0
-      ? Math.round(timeToHireData.reduce((sum, t) => sum + (t.totalTimeToHire ?? 0), 0) / timeToHireData.length / 24)
-      : 0;
+    let avgTimeToHire = 0;
+    if (timeToHireData.length > 0) {
+      avgTimeToHire = Math.round(
+        timeToHireData.reduce((sum, t) => sum + (t.totalTimeToHire ?? 0), 0) / timeToHireData.length / 24
+      );
+    } else if (hiredApps.length > 0) {
+      const days = hiredApps
+        .map((a) => {
+          const end = a.hiredAt ?? a.updatedAt;
+          const ms = end.getTime() - a.appliedAt.getTime();
+          return ms > 0 ? ms / (1000 * 60 * 60 * 24) : null;
+        })
+        .filter((d): d is number => d !== null);
+      if (days.length > 0) {
+        avgTimeToHire = Math.round(days.reduce((s, d) => s + d, 0) / days.length);
+      }
+    }
 
-    // Calculate top positions by application count
     const positionCounts = applicationsWithJobs.reduce((acc, app) => {
       const title = app.job?.title ?? 'Unknown';
       acc[title] = (acc[title] || 0) + 1;
@@ -191,10 +319,9 @@ export const GET = withOrg(async (_req: NextRequest, _ctx, session: SessionUser)
 
     const topPositions = Object.entries(positionCounts)
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 3)
+      .slice(0, 5)
       .map(([position, count]) => ({ position, count }));
 
-    // Calculate top sources
     const sourceCounts = candidatesWithSource.reduce((acc, c) => {
       const source = c.source || 'Direct';
       acc[source] = (acc[source] || 0) + 1;
@@ -203,38 +330,191 @@ export const GET = withOrg(async (_req: NextRequest, _ctx, session: SessionUser)
 
     const topSources = Object.entries(sourceCounts)
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 3)
+      .slice(0, 5)
       .map(([source, count]) => ({ source, count }));
 
-    // Calculate daily submissions for this week
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const dailySubmissions = dayNames.map((day, index) => {
-      const count = dailyCandidates.filter((c) => {
-        const d = new Date(c.createdAt);
-        return d.getDay() === index;
-      }).length;
+      const count = dailyCandidates.filter((c) => new Date(c.createdAt).getDay() === index).length;
       return { date: day, count };
     });
 
-    // Calculate previous month hires for comparison
-    const prevMonthHires = orgJobIds.length > 0
-      ? await prisma.application.count({
-          where: {
-            jobId: { in: orgJobIds },
-            stage: { in: ['HIRED', 'JOINED'] },
-            OR: [
-              { hiredAt: { gte: startOfLastMonth, lte: endOfLastMonth } },
-              { hiredAt: null, updatedAt: { gte: startOfLastMonth, lte: endOfLastMonth } },
-            ]
-          }
-        })
+    const funnelCounts = FUNNEL_STAGES.map((stage) => ({
+      stage: stageToDisplay(stage),
+      count: applications.filter((a) => {
+        const s = normalizeStage(a.stage);
+        if (stage === 'HIRED') return s === 'HIRED' || s === 'JOINED';
+        const order = FUNNEL_STAGES.indexOf(stage);
+        const appOrder = FUNNEL_STAGES.indexOf(s === 'JOINED' ? 'HIRED' : s);
+        return appOrder >= order;
+      }).length,
+    }));
+
+    const funnel = FUNNEL_STAGES.map((stage) => {
+      const count = applications.filter((a) => {
+        const s = normalizeStage(a.stage);
+        if (stage === 'HIRED') return s === 'HIRED' || s === 'JOINED';
+        return s === stage;
+      }).length;
+      return { stage: stageToDisplay(stage), count };
+    });
+
+    const funnelConversions = FUNNEL_STAGES.slice(0, -1).map((stage, i) => ({
+      from: stageToDisplay(stage),
+      to: stageToDisplay(FUNNEL_STAGES[i + 1]),
+      rate: funnelCounts[i].count > 0
+        ? Number(((funnelCounts[i + 1].count / funnelCounts[i].count) * 100).toFixed(1))
+        : 0,
+      fromCount: funnelCounts[i].count,
+      toCount: funnelCounts[i + 1].count,
+    }));
+
+    const offersSent = offers.filter((o) =>
+      ['sent', 'viewed', 'negotiating', 'accepted', 'declined', 'expired'].includes(o.status)
+    ).length;
+    const offersAccepted = offers.filter((o) => o.status === 'accepted').length;
+    const offersDeclined = offers.filter((o) => o.status === 'declined').length;
+    const offerAcceptanceRate = offersSent > 0
+      ? Number(((offersAccepted / offersSent) * 100).toFixed(1))
       : 0;
+
+    const assessmentsPending = assessments.filter((a) => a.status === 'pending' || a.status === 'in_progress').length;
+    const assessmentsCompleted = assessments.filter((a) => a.status === 'completed').length;
+    const assessmentPassRate = assessmentsCompleted > 0
+      ? Number(((assessments.filter((a) => a.passed === true).length / assessmentsCompleted) * 100).toFixed(1))
+      : 0;
+
+    const monthlyTrend = Array.from({ length: 6 }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
+      const monthEnd = new Date(now.getFullYear(), now.getMonth() - (5 - i) + 1, 0, 23, 59, 59);
+      const label = d.toLocaleString('default', { month: 'short' });
+      const applicants = monthlyCandidates.filter((c) => {
+        const t = new Date(c.createdAt);
+        return t >= d && t <= monthEnd;
+      }).length;
+      const hires = monthlyHiredApps.filter((a) => {
+        const t = new Date(a.hiredAt ?? a.updatedAt);
+        return t >= d && t <= monthEnd;
+      }).length;
+      return { month: label, applicants, hires };
+    });
+
+    const hiringGoal = Math.max(jobs, Math.ceil(prevMonthHires * 1.2) || 0, 5);
+    const goalProgress = hiringGoal > 0
+      ? Math.min(Number(((thisMonthHires / hiringGoal) * 100).toFixed(1)), 100)
+      : 0;
+
+    const stageAging = agingApps.map((a) => {
+      const daysStuck = Math.floor((now.getTime() - a.updatedAt.getTime()) / (1000 * 60 * 60 * 24));
+      return {
+        id: a.id,
+        candidate: a.candidate?.name ?? 'Unknown',
+        position: a.job?.title ?? '',
+        stage: stageToDisplay(a.stage),
+        daysStuck,
+      };
+    });
+
+    const loadMap = new Map(
+      interviewLoad
+        .filter((g) => g.assignedToId)
+        .map((g) => [g.assignedToId!, g._count.id])
+    );
+    const teamPerformance = orgUsers
+      .map((u) => ({
+        id: u.id,
+        name: u.name,
+        role: u.role,
+        interviews: loadMap.get(u.id) ?? 0,
+      }))
+      .sort((a, b) => b.interviews - a.interviews)
+      .slice(0, 5);
+
+    // Extra enterprise datasets (live)
+    const [openJobsRaw, interviewsMonth, allInterviewTypes] = await Promise.all([
+      prisma.job.findMany({
+        where: { ...jobWhere, status: 'Active' },
+        select: {
+          id: true,
+          title: true,
+          department: true,
+          location: true,
+          type: true,
+          _count: { select: { applications: true } },
+        },
+        orderBy: { postedAt: 'desc' },
+        take: 8,
+      }),
+      prisma.interviewEvent.findMany({
+        where: {
+          start: { gte: startOfMonth },
+          ...scopedJobIds,
+        },
+        select: { type: true, start: true },
+      }),
+      prisma.interviewEvent.findMany({
+        where: {
+          start: { gte: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) },
+          ...scopedJobIds,
+        },
+        select: { start: true, type: true },
+      }),
+    ]);
+
+    const openJobs = openJobsRaw.map((j) => ({
+      id: j.id,
+      title: j.title,
+      department: j.department || 'General',
+      location: j.location || '',
+      type: j.type,
+      applicants: j._count.applications,
+    }));
+
+    const deptMap = openJobsRaw.reduce((acc, j) => {
+      const dep = j.department || 'General';
+      acc[dep] = (acc[dep] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    const jobsByDepartment = Object.entries(deptMap)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([department, count]) => ({ department, count }));
+
+    const typeMap = interviewsMonth.reduce((acc, iv) => {
+      const t = (iv.type || 'other').replace(/_/g, ' ');
+      const label = t.charAt(0).toUpperCase() + t.slice(1);
+      acc[label] = (acc[label] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    const interviewTypes = Object.entries(typeMap)
+      .sort((a, b) => b[1] - a[1])
+      .map(([type, count]) => ({ type, count }));
+
+    const interviewDaily = dayNames.map((day, index) => {
+      const count = allInterviewTypes.filter((iv) => new Date(iv.start).getDay() === index).length;
+      return { date: day, count };
+    });
+
+    const offerPipeline = [
+      { status: 'Sent', count: offers.filter((o) => o.status === 'sent' || o.status === 'viewed').length },
+      { status: 'Negotiating', count: offers.filter((o) => o.status === 'negotiating').length },
+      { status: 'Accepted', count: offersAccepted },
+      { status: 'Declined', count: offersDeclined },
+    ];
+
+    const qualityScore = Math.min(100, Math.round(
+      (conversionRate * 2) +
+      (offerAcceptanceRate * 0.4) +
+      (assessmentPassRate * 0.2) +
+      (avgTimeToHire > 0 && avgTimeToHire <= 21 ? 15 : avgTimeToHire > 0 ? 5 : 0) +
+      (stageAging.length === 0 ? 10 : Math.max(0, 10 - stageAging.length))
+    ));
 
     const summary = {
       totalCandidates: candidates,
       thisMonth,
       lastMonth,
-      pendingReview: applications.filter((a) => a.stage === 'SCREENING').length,
+      pendingReview: applications.filter((a) => normalizeStage(a.stage) === 'SCREENING').length,
       candidateTrend,
       pipeline: pipelineCounts,
       recentCandidates,
@@ -243,12 +523,40 @@ export const GET = withOrg(async (_req: NextRequest, _ctx, session: SessionUser)
       rejectionRate,
       avgTimeToHire,
       prevMonthHires,
+      thisMonthHires,
       callbacks,
       activities,
       upcomingInterviews,
-      topPositions: topPositions.length > 0 ? topPositions : [],
-      topSources: topSources.length > 0 ? topSources : [],
-      dailySubmissions: dailySubmissions.length > 0 ? dailySubmissions : dayNames.map(d => ({ date: d, count: 0 })),
+      topPositions,
+      topSources,
+      dailySubmissions,
+      hiringGoal,
+      goalProgress,
+      funnel,
+      funnelConversions,
+      monthlyTrend,
+      interviewsThisWeek,
+      interviewsCompleted,
+      offersSent,
+      offersAccepted,
+      offersDeclined,
+      offerAcceptanceRate,
+      assessmentsPending,
+      assessmentsCompleted,
+      assessmentPassRate,
+      stageAging,
+      teamPerformance,
+      activeApplications: applications.filter((a) => {
+        const s = normalizeStage(a.stage);
+        return !['REJECTED', 'DROPPED', 'HIRED', 'JOINED'].includes(s);
+      }).length,
+      openJobs,
+      jobsByDepartment,
+      interviewTypes,
+      interviewDaily,
+      offerPipeline,
+      qualityScore,
+      updatedAt: now.toISOString(),
     };
 
     return NextResponse.json(summary);

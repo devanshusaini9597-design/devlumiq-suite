@@ -8,27 +8,11 @@ import {
   ArrowRight
 } from 'lucide-react';
 import Link from 'next/link';
+import EnterpriseHiringPanels, { type EnterpriseSummary } from '@/components/dashboard/EnterpriseHiringPanels';
 
-interface PipelineStage { stage: string; count: number }
-interface SummaryData {
-  totalCandidates: number;
-  openPositions: number;
-  conversionRate: number;
-  rejectionRate: number;
-  avgTimeToHire: number;
-  pipeline: PipelineStage[];
-  thisMonth: number;
-  lastMonth: number;
-  topSources: { source: string; count: number }[];
-}
-
-const STAGE_META: Record<string, { barFrom: string; barTo: string }> = {
-  Applied:   { barFrom: 'from-brand-400', barTo: 'to-brand-600' },
-  Screening: { barFrom: 'from-sky-400', barTo: 'to-sky-600' },
-  Interview: { barFrom: 'from-amber-400', barTo: 'to-amber-600' },
-  Offer:     { barFrom: 'from-emerald-400', barTo: 'to-emerald-600' },
-  Hired:     { barFrom: 'from-green-400', barTo: 'to-green-600' },
-  Rejected:  { barFrom: 'from-red-400', barTo: 'to-red-600' },
+type SummaryData = EnterpriseSummary & {
+  thisMonth?: number;
+  lastMonth?: number;
 };
 
 const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06, delayChildren: 0.05 } } };
@@ -53,10 +37,11 @@ export default function ViewerDashboard() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
-
-  const pipeline = data?.pipeline ?? [];
-  const totalInPipeline = pipeline.reduce((s, p) => s + p.count, 0);
+  useEffect(() => {
+    load();
+    const id = setInterval(() => load(), 15000);
+    return () => clearInterval(id);
+  }, [load]);
 
   const statCards = [
     { label: 'Total Candidates', value: data?.totalCandidates ?? 0, icon: Users, accent: 'brand', sub: `+${data?.thisMonth ?? 0} this month`, trend: '' },
@@ -101,70 +86,29 @@ export default function ViewerDashboard() {
           const Icon = card.icon;
           return (
             <motion.div key={card.label} variants={fadeUp}
-              className="group relative rounded-2xl bg-white border border-stone-200/80 p-5 overflow-hidden hover:border-stone-300 transition-all duration-300 shadow-sm hover:shadow-md">
-              <div className={`absolute -top-6 -right-6 w-24 h-24 rounded-full bg-gradient-to-br ${accentGrad[card.accent]} opacity-10 blur-2xl group-hover:opacity-20 transition-opacity`} />
-              <div className="relative">
-                <div className="flex items-center justify-between mb-4">
-                  <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${accentGrad[card.accent]} flex items-center justify-center shadow-md`}>
+              className="group relative rounded-2xl bg-white border border-stone-200/80 p-5 hover:border-stone-300 transition-all duration-300 shadow-sm hover:shadow-md min-w-0">
+              <div className={`absolute -top-6 -right-6 w-24 h-24 rounded-full bg-gradient-to-br ${accentGrad[card.accent]} opacity-10 blur-2xl group-hover:opacity-20 transition-opacity pointer-events-none`} />
+              <div className="relative min-w-0">
+                <div className="flex items-center justify-between mb-4 gap-2">
+                  <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${accentGrad[card.accent]} flex items-center justify-center shadow-md flex-shrink-0`}>
                     <Icon className="w-5 h-5 text-white" />
                   </div>
                   {card.trend && (
-                    <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">{card.trend}</span>
+                    <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full break-words">{card.trend}</span>
                   )}
                 </div>
-                <p className="text-3xl font-bold text-stone-900 tracking-tight">{card.value}</p>
-                <p className="text-sm font-medium text-stone-600 mt-0.5">{card.label}</p>
-                <p className="text-xs text-stone-400 mt-1">{card.sub}</p>
+                <p className="text-3xl font-bold text-stone-900 tracking-tight break-all">{card.value}</p>
+                <p className="text-sm font-medium text-stone-600 mt-0.5 break-words">{card.label}</p>
+                <p className="text-xs text-stone-400 mt-1 break-words">{card.sub}</p>
               </div>
             </motion.div>
           );
         })}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* ── Pipeline Breakdown ── */}
-        <motion.div variants={fadeUp} className="rounded-2xl bg-white border border-stone-200/80 shadow-sm p-6">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-9 h-9 rounded-xl bg-brand-100 flex items-center justify-center">
-              <TrendingUp className="w-4 h-4 text-brand-600" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-stone-900">Pipeline Breakdown</h2>
-              <p className="text-xs text-stone-500">{totalInPipeline} candidates in pipeline</p>
-            </div>
-          </div>
-
-          {totalInPipeline === 0 ? (
-            <div className="flex flex-col items-center justify-center py-10 text-center">
-              <div className="w-12 h-12 rounded-2xl bg-stone-100 flex items-center justify-center mb-3">
-                <TrendingUp className="w-5 h-5 text-stone-400" />
-              </div>
-              <p className="text-sm text-stone-500 font-medium">No pipeline data yet.</p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {pipeline.filter(p => p.count > 0).map(p => {
-                const pct = Math.round((p.count / totalInPipeline) * 100);
-                const meta = STAGE_META[p.stage] ?? { barFrom: 'from-stone-400', barTo: 'to-stone-500' };
-                return (
-                  <div key={p.stage} className="group">
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-sm font-semibold text-stone-700">{p.stage}</span>
-                      <span className="text-sm font-bold text-stone-900">{p.count} <span className="text-xs text-stone-400 font-normal">({pct}%)</span></span>
-                    </div>
-                    <div className="h-2.5 bg-stone-100 rounded-full overflow-hidden">
-                      <motion.div initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.8, delay: 0.2, ease: 'easeOut' }}
-                        className={`h-full rounded-full bg-gradient-to-r ${meta.barFrom} ${meta.barTo}`} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </motion.div>
-
+      <div className="grid grid-cols-1 gap-6 min-w-0">
         {/* ── Key Metrics ── */}
-        <motion.div variants={fadeUp} className="rounded-2xl bg-white border border-stone-200/80 shadow-sm p-6">
+        <motion.div variants={fadeUp} className="rounded-2xl bg-white border border-stone-200/80 shadow-sm p-6 min-w-0">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-9 h-9 rounded-xl bg-sky-100 flex items-center justify-center">
               <BarChart3 className="w-4 h-4 text-sky-600" />
@@ -204,7 +148,6 @@ export default function ViewerDashboard() {
             })}
           </div>
 
-          {/* Top Sources */}
           {data?.topSources && data.topSources.length > 0 && (
             <div className="mt-5 pt-4 border-t border-stone-100">
               <div className="flex items-center gap-2 mb-3">
@@ -213,8 +156,8 @@ export default function ViewerDashboard() {
               </div>
               <div className="space-y-2">
                 {data.topSources.map(s => (
-                  <div key={s.source} className="flex items-center gap-3 p-2 rounded-lg hover:bg-stone-50 transition-colors">
-                    <div className="flex-1 h-2 bg-stone-100 rounded-full overflow-hidden">
+                  <div key={s.source} className="flex items-center gap-3 p-2 rounded-lg hover:bg-stone-50 transition-colors min-w-0">
+                    <div className="flex-1 h-2 bg-stone-100 rounded-full overflow-hidden min-w-0">
                       <motion.div initial={{ width: 0 }} animate={{ width: `${Math.min((s.count / (data.topSources?.[0]?.count ?? 1)) * 100, 100)}%` }} transition={{ duration: 0.8, ease: 'easeOut' }}
                         className="h-full rounded-full bg-gradient-to-r from-brand-400 to-brand-600" />
                     </div>
@@ -227,6 +170,11 @@ export default function ViewerDashboard() {
           )}
         </motion.div>
       </div>
+
+      {/* Full enterprise analytics */}
+      <motion.div variants={fadeUp} className="min-w-0">
+        <EnterpriseHiringPanels data={data} refreshKey={lastRefreshed.getTime()} />
+      </motion.div>
 
       {/* ── Quick Links ── */}
       <motion.div variants={fadeUp} className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-stone-50 via-white to-brand-50/30 border border-stone-200/80 p-6">

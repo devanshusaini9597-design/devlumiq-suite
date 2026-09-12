@@ -5,17 +5,15 @@ import { motion } from 'framer-motion';
 import {
   Users, Shield, Activity, Crown, RefreshCw, UserCheck,
   UserX, Edit2, LogIn, Settings, BarChart3, Briefcase,
-  TrendingUp, AlertTriangle, ArrowRight, Clock, Zap,
-  ChevronRight, Sparkles, Layers, PieChart, Search,
-  Radio
+  TrendingUp, AlertTriangle, ArrowRight,
+  ChevronRight, Sparkles
 } from 'lucide-react';
 import Link from 'next/link';
+import EnterpriseHiringPanels, { type EnterpriseSummary } from '@/components/dashboard/EnterpriseHiringPanels';
 
 interface UserRow { id: string; name: string; email: string; role: string; isActive: boolean; lastLoginAt: string | null; createdAt: string }
 interface LogEntry { id: string; action: string; metadata: Record<string, unknown>; createdAt: string; user: { name: string; email: string; role: string } }
-interface SummaryData { totalCandidates: number; openPositions: number; conversionRate: number; pipeline: { stage: string; count: number }[] }
 
-/* ─── Theme color system (brand/stone) ─── */
 const ROLE_META: Record<string, { label: string; badge: string; barFrom: string; barTo: string }> = {
   ADMIN:          { label: 'Admin',          badge: 'bg-violet-100 text-violet-700 border-violet-200', barFrom: 'from-violet-500', barTo: 'to-violet-300' },
   RECRUITER:      { label: 'Recruiter',      badge: 'bg-brand-100 text-brand-700 border-brand-200',  barFrom: 'from-brand-500',  barTo: 'to-brand-300' },
@@ -35,28 +33,19 @@ const ACTION_CONFIG: Record<string, { icon: React.ElementType; bg: string; text:
 };
 const DEFAULT_ACTION = { icon: Activity, bg: 'bg-stone-100', text: 'text-stone-500', label: 'Activity' };
 
-const STAGE_META: Record<string, { icon: React.ElementType; color: string; bg: string; border: string; glow: string }> = {
-  Applied:    { icon: Layers,    color: 'text-brand-600',    bg: 'bg-brand-50',    border: 'border-brand-200',    glow: 'shadow-brand-500/10' },
-  Screening:  { icon: Search,    color: 'text-violet-600',   bg: 'bg-violet-50',   border: 'border-violet-200',   glow: 'shadow-violet-500/10' },
-  Interview:  { icon: Radio,     color: 'text-sky-600',      bg: 'bg-sky-50',      border: 'border-sky-200',      glow: 'shadow-sky-500/10' },
-  Offer:      { icon: Zap,       color: 'text-amber-600',    bg: 'bg-amber-50',    border: 'border-amber-200',    glow: 'shadow-amber-500/10' },
-  Hired:      { icon: UserCheck, color: 'text-emerald-600',  bg: 'bg-emerald-50',  border: 'border-emerald-200', glow: 'shadow-emerald-500/10' },
-  Rejected:   { icon: UserX,     color: 'text-red-600',      bg: 'bg-red-50',      border: 'border-red-200',      glow: 'shadow-red-500/10' },
-  Dropped:    { icon: Clock,     color: 'text-stone-600',    bg: 'bg-stone-50',    border: 'border-stone-200',    glow: 'shadow-stone-500/10' },
-};
-
 const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06, delayChildren: 0.05 } } };
 const fadeUp = { hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.25, 0.46, 0.45, 0.94] } } };
 
 export default function AdminDashboard() {
   const [users, setUsers] = useState<UserRow[]>([]);
   const [logs, setLogs] = useState<LogEntry[]>([]);
-  const [summary, setSummary] = useState<SummaryData | null>(null);
+  const [summary, setSummary] = useState<EnterpriseSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [uRes, lRes, sRes] = await Promise.all([
         fetch('/api/users', { credentials: 'include', cache: 'no-store' }),
@@ -65,24 +54,28 @@ export default function AdminDashboard() {
       ]);
       if (uRes.ok) { const d = await uRes.json(); setUsers(d.users ?? []); }
       if (lRes.ok) { const d = await lRes.json(); setLogs(d.logs ?? []); }
-      if (sRes.ok) { const d = await sRes.json(); setSummary(d); }
+      if (sRes.ok) { const d = await sRes.json(); setSummary(d); setRefreshKey((k) => k + 1); }
       setLastRefreshed(new Date());
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    const id = setInterval(() => load(true), 15000);
+    return () => clearInterval(id);
+  }, [load]);
 
   const roleCount = (role: string) => users.filter(u => u.role === role).length;
   const activeCount = users.filter(u => u.isActive).length;
   const inactiveCount = users.length - activeCount;
 
   const statCards = [
-    { label: 'Total Users', value: users.length, icon: Users, accent: 'violet', sub: `${activeCount} active · ${inactiveCount} inactive`, trend: '' },
-    { label: 'Open Positions', value: summary?.openPositions ?? 0, icon: Briefcase, accent: 'teal', sub: 'Active jobs posted', trend: '' },
-    { label: 'Candidates', value: summary?.totalCandidates ?? 0, icon: TrendingUp, accent: 'sky', sub: 'In hiring pipeline', trend: '' },
-    { label: 'Hire Rate', value: `${summary?.conversionRate ?? 0}%`, icon: BarChart3, accent: 'emerald', sub: 'Overall conversion', trend: '' },
+    { label: 'Total Users', value: users.length, icon: Users, accent: 'violet', sub: `${activeCount} active · ${inactiveCount} inactive` },
+    { label: 'Open Positions', value: summary?.openPositions ?? 0, icon: Briefcase, accent: 'teal', sub: 'Active jobs posted' },
+    { label: 'Candidates', value: summary?.totalCandidates ?? 0, icon: TrendingUp, accent: 'sky', sub: `${summary?.thisMonthHires ?? 0} hires this month` },
+    { label: 'Hire Rate', value: `${summary?.conversionRate ?? 0}%`, icon: BarChart3, accent: 'emerald', sub: `TTH ${summary?.avgTimeToHire ? `${summary.avgTimeToHire}d` : '—'} · Offer ${summary?.offerAcceptanceRate ?? 0}%` },
   ];
 
   const accentGrad: Record<string, string> = {
@@ -91,79 +84,73 @@ export default function AdminDashboard() {
     sky: 'from-sky-500 to-blue-500',
     emerald: 'from-emerald-500 to-green-500',
   };
-  const accentGlow: Record<string, string> = {
-    violet: 'shadow-violet-500/25',
-    teal: 'shadow-teal-500/25',
-    sky: 'shadow-sky-500/25',
-    emerald: 'shadow-emerald-500/25',
-  };
 
   return (
-    <motion.div variants={container} initial="hidden" animate="show" className="space-y-7">
-      {/* ── Hero Header ── */}
+    <motion.div variants={container} initial="hidden" animate="show" className="space-y-5 sm:space-y-7 w-full min-w-0 max-w-full overflow-x-hidden">
       <motion.div variants={fadeUp} className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-violet-50 via-white to-brand-50/40 border border-stone-200/80 p-6 sm:p-8">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-violet-200/30 via-transparent to-transparent" />
         <div className="absolute top-0 right-0 w-64 h-64 bg-violet-300/20 rounded-full blur-3xl" />
         <div className="relative flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2 mb-2">
               <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-xs font-medium text-stone-500 uppercase tracking-widest">System Overview</span>
+              <span className="text-xs font-medium text-stone-500 uppercase tracking-widest">Live · Auto-refresh 15s</span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold text-stone-900 tracking-tight">Admin Console</h1>
-            <p className="text-sm text-stone-500 mt-1.5">Real-time organisation health · <span className="text-stone-700 font-medium">{lastRefreshed.toLocaleTimeString()}</span></p>
+            <p className="text-sm text-stone-500 mt-1.5 truncate">Organisation health · <span className="text-stone-700 font-medium">{lastRefreshed.toLocaleTimeString()}</span></p>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 flex-shrink-0">
             <Link href="/dashboard/settings/users" className="flex items-center gap-2 px-4 py-2.5 bg-violet-600 text-white rounded-xl text-sm font-semibold hover:bg-violet-700 transition-all shadow-lg shadow-violet-500/20">
               <Users className="w-4 h-4" />Manage Users
             </Link>
-            <button onClick={load} disabled={loading} className="p-2.5 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 transition-all text-stone-500 disabled:opacity-40 shadow-sm">
+            <button onClick={() => load()} disabled={loading} className="p-2.5 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 transition-all text-stone-500 disabled:opacity-40 shadow-sm">
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
           </div>
         </div>
       </motion.div>
 
-      {/* ── Premium Stat Cards ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {statCards.map((card, i) => {
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 min-w-0">
+        {statCards.map((card) => {
           const Icon = card.icon;
           return (
             <motion.div key={card.label} variants={fadeUp}
-              className="group relative rounded-2xl bg-white border border-stone-200/80 p-5 overflow-hidden hover:border-stone-300 transition-all duration-300 shadow-sm hover:shadow-md">
-              <div className={`absolute -top-6 -right-6 w-24 h-24 rounded-full bg-gradient-to-br ${accentGrad[card.accent]} opacity-10 blur-2xl group-hover:opacity-20 transition-opacity`} />
-              <div className="relative">
-                <div className="flex items-center justify-between mb-4">
-                  <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${accentGrad[card.accent]} flex items-center justify-center shadow-md`}>
-                    <Icon className="w-5 h-5 text-white" />
-                  </div>
-                  {card.trend && (
-                    <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">{card.trend}</span>
-                  )}
+              className="group relative rounded-2xl bg-white border border-stone-200/80 p-5 hover:border-stone-300 transition-all duration-300 shadow-sm hover:shadow-md min-w-0">
+              <div className={`absolute -top-6 -right-6 w-24 h-24 rounded-full bg-gradient-to-br ${accentGrad[card.accent]} opacity-10 blur-2xl group-hover:opacity-20 transition-opacity pointer-events-none`} />
+              <div className="relative min-w-0">
+                <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${accentGrad[card.accent]} flex items-center justify-center shadow-md mb-4`}>
+                  <Icon className="w-5 h-5 text-white" />
                 </div>
-                <p className="text-3xl font-bold text-stone-900 tracking-tight">{card.value}</p>
-                <p className="text-sm font-medium text-stone-600 mt-0.5">{card.label}</p>
-                <p className="text-xs text-stone-400 mt-1">{card.sub}</p>
+                <p className="text-3xl font-bold text-stone-900 tracking-tight break-all">{card.value}</p>
+                <p className="text-sm font-medium text-stone-600 mt-0.5 break-words">{card.label}</p>
+                <p className="text-xs text-stone-400 mt-1 break-words">{card.sub}</p>
               </div>
             </motion.div>
           );
         })}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* ── Team Roles (wider) ── */}
-        <motion.div variants={fadeUp} className="lg:col-span-2 rounded-2xl bg-white border border-stone-200/80 shadow-sm p-6">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-violet-100 flex items-center justify-center">
+      <motion.div variants={fadeUp} className="min-w-0">
+        <div className="flex items-center gap-2 mb-3">
+          <Sparkles className="w-4 h-4 text-brand-600" />
+          <h2 className="text-sm font-bold text-stone-800 uppercase tracking-wider">Hiring Intelligence</h2>
+        </div>
+        <EnterpriseHiringPanels data={summary} refreshKey={refreshKey} />
+      </motion.div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 min-w-0">
+        <motion.div variants={fadeUp} className="lg:col-span-2 rounded-2xl bg-white border border-stone-200/80 shadow-sm p-6 min-w-0 overflow-hidden">
+          <div className="flex items-center justify-between mb-6 gap-2 min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-violet-100 flex items-center justify-center flex-shrink-0">
                 <Shield className="w-4 h-4 text-violet-600" />
               </div>
-              <div>
-                <h2 className="text-base font-bold text-stone-900">Team Roles</h2>
-                <p className="text-xs text-stone-500">Role distribution across {users.length} members</p>
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-stone-900 break-words">Team Roles</h2>
+                <p className="text-xs text-stone-500 break-words">Role distribution across {users.length} members</p>
               </div>
             </div>
-            <Link href="/dashboard/settings/users" className="flex items-center gap-1 text-xs font-semibold text-violet-600 hover:text-violet-700 transition-colors">
+            <Link href="/dashboard/settings/users" className="flex items-center gap-1 text-xs font-semibold text-violet-600 hover:text-violet-700 transition-colors flex-shrink-0">
               View all <ChevronRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -174,22 +161,21 @@ export default function AdminDashboard() {
               const pct = users.length > 0 ? Math.round((count / users.length) * 100) : 0;
               const meta = ROLE_META[role];
               return (
-                <div key={role} className="group flex items-center gap-4 p-2.5 -mx-2 rounded-xl hover:bg-stone-50 transition-colors">
+                <div key={role} className="group flex items-center gap-4 p-2.5 -mx-2 rounded-xl hover:bg-stone-50 transition-colors min-w-0">
                   <span className={`text-[10px] font-bold px-2.5 py-1 rounded-lg uppercase border ${meta.badge} w-[110px] text-center flex-shrink-0`}>
                     {meta.label}
                   </span>
-                  <div className="flex-1 h-2 bg-stone-100 rounded-full overflow-hidden">
+                  <div className="flex-1 h-2 bg-stone-100 rounded-full overflow-hidden min-w-0">
                     <motion.div initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.8, delay: 0.2, ease: 'easeOut' }}
                       className={`h-full rounded-full bg-gradient-to-r ${meta.barFrom} ${meta.barTo}`} />
                   </div>
-                  <span className="text-sm font-bold text-stone-700 w-8 text-right">{count}</span>
-                  <span className="text-xs text-stone-400 w-9">{pct}%</span>
+                  <span className="text-sm font-bold text-stone-700 w-8 text-right flex-shrink-0">{count}</span>
+                  <span className="text-xs text-stone-400 w-9 flex-shrink-0">{pct}%</span>
                 </div>
               );
             })}
           </div>
 
-          {/* Recent users */}
           <div className="mt-6 pt-5 border-t border-stone-100">
             <div className="flex items-center gap-2 mb-3">
               <Sparkles className="w-3.5 h-3.5 text-amber-500" />
@@ -200,22 +186,15 @@ export default function AdminDashboard() {
                 const meta = ROLE_META[u.role];
                 const avatarGrad = ['from-violet-500 to-purple-600','from-brand-500 to-teal-600','from-sky-500 to-blue-500','from-amber-500 to-orange-500','from-stone-500 to-stone-400'][idx % 5];
                 return (
-                  <div key={u.id} className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-stone-50 transition-colors group">
+                  <div key={u.id} className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-stone-50 transition-colors group min-w-0">
                     <div className={`w-9 h-9 rounded-lg bg-gradient-to-br ${avatarGrad} flex items-center justify-center text-white text-[11px] font-bold flex-shrink-0 shadow-sm`}>
                       {u.name.slice(0,2).toUpperCase()}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-stone-800 truncate group-hover:text-stone-900">{u.name}</p>
+                      <p className="text-sm font-semibold text-stone-800 break-words">{u.name}</p>
                       <p className="text-xs text-stone-400 truncate">{u.email}</p>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${meta?.badge ?? ROLE_META.VIEWER.badge}`}>{meta?.label ?? u.role}</span>
-                      {!u.isActive && (
-                        <span className="flex items-center gap-1 text-[10px] font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                          <AlertTriangle className="w-2.5 h-2.5" />Inactive
-                        </span>
-                      )}
-                    </div>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border flex-shrink-0 ${meta?.badge ?? ROLE_META.VIEWER.badge}`}>{meta?.label ?? u.role}</span>
                   </div>
                 );
               })}
@@ -223,15 +202,14 @@ export default function AdminDashboard() {
           </div>
         </motion.div>
 
-        {/* ── Audit Timeline ── */}
-        <motion.div variants={fadeUp} className="rounded-2xl bg-white border border-stone-200/80 shadow-sm p-6">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-9 h-9 rounded-xl bg-brand-100 flex items-center justify-center">
+        <motion.div variants={fadeUp} className="rounded-2xl bg-white border border-stone-200/80 shadow-sm p-6 min-w-0 overflow-hidden">
+          <div className="flex items-center gap-3 mb-6 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-brand-100 flex items-center justify-center flex-shrink-0">
               <Activity className="w-4 h-4 text-brand-600" />
             </div>
-            <div>
-              <h2 className="text-base font-bold text-stone-900">Audit Activity</h2>
-              <p className="text-xs text-stone-500">Recent system events</p>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-stone-900 break-words">Audit Activity</h2>
+              <p className="text-xs text-stone-500 break-words">Recent system events</p>
             </div>
           </div>
 
@@ -241,31 +219,25 @@ export default function AdminDashboard() {
                 <Activity className="w-5 h-5 text-stone-400" />
               </div>
               <p className="text-sm text-stone-500 font-medium">No activity yet</p>
-              <p className="text-xs text-stone-400 mt-1">Events will appear here</p>
             </div>
           ) : (
             <div className="relative space-y-0">
-              {/* Timeline line */}
               <div className="absolute left-[15px] top-2 bottom-2 w-px bg-gradient-to-b from-stone-200 via-stone-200 to-transparent" />
-              {logs.map((log, idx) => {
+              {logs.map((log) => {
                 const cfg = ACTION_CONFIG[log.action] ?? DEFAULT_ACTION;
                 const Icon = cfg.icon;
                 const time = new Date(log.createdAt);
-                const timeStr = time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                const dateStr = time.toLocaleDateString([], { month: 'short', day: 'numeric' });
                 return (
-                  <div key={log.id} className="relative flex items-start gap-3.5 pb-5 last:pb-0 group">
+                  <div key={log.id} className="relative flex items-start gap-3.5 pb-5 last:pb-0 min-w-0">
                     <div className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center ${cfg.bg} ring-2 ring-white shadow-sm flex-shrink-0 mt-0.5`}>
                       <Icon className={`w-3.5 h-3.5 ${cfg.text}`} />
                     </div>
                     <div className="flex-1 min-w-0 pt-0.5">
-                      <p className="text-sm font-semibold text-stone-800">{log.user.name}</p>
-                      <p className="text-xs text-stone-500 mt-0.5">{cfg.label}</p>
-                      <div className="flex items-center gap-2 mt-1.5">
-                        <span className="text-[10px] font-medium text-stone-400">{dateStr}</span>
-                        <span className="w-1 h-1 rounded-full bg-stone-300" />
-                        <span className="text-[10px] font-medium text-stone-400">{timeStr}</span>
-                      </div>
+                      <p className="text-sm font-semibold text-stone-800 break-words">{log.user.name}</p>
+                      <p className="text-xs text-stone-500 mt-0.5 truncate">{cfg.label}</p>
+                      <p className="text-[10px] font-medium text-stone-400 mt-1.5">
+                        {time.toLocaleDateString([], { month: 'short', day: 'numeric' })} · {time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </p>
                     </div>
                   </div>
                 );
@@ -280,43 +252,6 @@ export default function AdminDashboard() {
           </div>
         </motion.div>
       </div>
-
-      {/* ── Pipeline Funnel ── */}
-      {summary?.pipeline && (
-        <motion.div variants={fadeUp} className="rounded-2xl bg-white border border-stone-200/80 shadow-sm p-6">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-sky-100 flex items-center justify-center">
-                <PieChart className="w-4 h-4 text-sky-600" />
-              </div>
-              <div>
-                <h2 className="text-base font-bold text-stone-900">Pipeline Overview</h2>
-                <p className="text-xs text-stone-500">Candidate distribution by stage</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-3">
-            {summary.pipeline.filter(p => p.count > 0 || ['Applied','Screening','Interview','Offer','Hired','Rejected','Dropped'].includes(p.stage)).map((p, i) => {
-              const meta = STAGE_META[p.stage] ?? STAGE_META.Dropped;
-              const Icon = meta.icon;
-              return (
-                <motion.div key={p.stage} initial={{ opacity: 0, y: 20, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 0.1 + i * 0.06, duration: 0.4 }}
-                  className={`relative rounded-2xl border ${meta.border} ${meta.bg} p-4 text-center hover:shadow-lg ${meta.glow} transition-all duration-300 group overflow-hidden`}>
-                  <div className={`absolute bottom-0 left-0 right-0 h-[3px] ${meta.color.replace('text-', 'bg-')}`} />
-                  <div className="relative">
-                    <div className={`w-10 h-10 rounded-xl ${meta.bg} border ${meta.border} flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform`}>
-                      <Icon className={`w-5 h-5 ${meta.color}`} />
-                    </div>
-                    <p className="text-2xl font-bold text-stone-900">{p.count}</p>
-                    <p className={`text-xs font-semibold mt-1 ${meta.color}`}>{p.stage}</p>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </div>
-        </motion.div>
-      )}
     </motion.div>
   );
 }

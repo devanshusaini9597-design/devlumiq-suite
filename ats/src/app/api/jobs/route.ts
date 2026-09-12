@@ -31,6 +31,13 @@ export const GET = withOrg(async (_req, _ctx, session: SessionUser) => {
       applicants: j._count.applications,
       status: j.status,
       postedAt: j.postedAt.toISOString(),
+      views: j.views ?? 0,
+      salaryMin: j.salaryMin,
+      salaryMax: j.salaryMax,
+      currency: j.salaryCurrency,
+      description: j.description,
+      requirements: j.requirements,
+      responsibilities: j.responsibilities,
       company: j.company,
     }));
 
@@ -44,7 +51,10 @@ export const GET = withOrg(async (_req, _ctx, session: SessionUser) => {
 export const POST = withOrgPermission('CREATE_JOB', async (request: NextRequest, _ctx, session) => {
   try {
     const body = await request.json();
-    const { title, department, location, type, status, description, requirements } = body;
+    const {
+      title, department, location, type, status, description, requirements,
+      responsibilities, salaryMin, salaryMax, currency, salaryPeriod,
+    } = body;
 
     if (!title) {
       return NextResponse.json({ error: 'Title is required' }, { status: 400 });
@@ -61,6 +71,12 @@ export const POST = withOrgPermission('CREATE_JOB', async (request: NextRequest,
     const company = await prisma.company.findUnique({ where: { id: session.organizationId! } });
     if (!company) return NextResponse.json({ error: 'Organization not found' }, { status: 404 });
 
+    const toInt = (v: unknown) => {
+      if (v === null || v === undefined || v === '') return undefined;
+      const n = typeof v === 'number' ? v : parseInt(String(v).replace(/[,\s]/g, ''), 10);
+      return Number.isFinite(n) ? n : undefined;
+    };
+
     const job = await prisma.job.create({
       data: {
         title,
@@ -70,6 +86,11 @@ export const POST = withOrgPermission('CREATE_JOB', async (request: NextRequest,
         status: status ?? 'Active',
         description,
         requirements,
+        ...(responsibilities != null && { responsibilities }),
+        ...(toInt(salaryMin) !== undefined && { salaryMin: toInt(salaryMin) }),
+        ...(toInt(salaryMax) !== undefined && { salaryMax: toInt(salaryMax) }),
+        ...(currency && { salaryCurrency: String(currency) }),
+        ...(salaryPeriod && { salaryPeriod: String(salaryPeriod) }),
         companyId: company.id,
       },
     });
@@ -97,6 +118,9 @@ export const POST = withOrgPermission('CREATE_JOB', async (request: NextRequest,
       applicants: 0,
       status: job.status,
       postedAt: job.postedAt.toISOString(),
+      salaryMin: job.salaryMin,
+      salaryMax: job.salaryMax,
+      currency: job.salaryCurrency,
     });
   } catch (e) {
     console.error('POST /api/jobs', e);

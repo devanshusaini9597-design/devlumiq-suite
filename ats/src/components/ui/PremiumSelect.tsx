@@ -324,7 +324,7 @@ export function PremiumSelect({
           else setOpen(true);
         }}
         onKeyDown={onTriggerKeyDown}
-        className={`w-full flex items-center justify-between gap-3 py-3 px-4 bg-white border rounded-xl text-sm text-left outline-none transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+        className={`w-full h-[46px] flex items-center justify-between gap-3 py-3 px-4 bg-white border rounded-xl text-sm text-left outline-none transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
           open
             ? 'border-brand-500 ring-2 ring-brand-500/20'
             : 'border-stone-200 hover:border-stone-300 focus:ring-2 focus:ring-brand-500/15 focus:border-brand-500'

@@ -16,7 +16,8 @@ import {
 import PageHeader from '@/components/ui/PageHeader';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import { useToast } from '@/components/ui/Toast';
-import { WeeklyChart, PipelineDoughnut } from '@/components/charts/DashboardCharts';
+import { WeeklyChart, MonthlyTrendChart, SourceDoughnut, ConversionRateChart, InterviewTypeChart, OfferPipelineChart, HorizontalRankChart } from '@/components/charts/DashboardCharts';
+import EnterprisePipelineOverview from '@/components/dashboard/EnterprisePipelineOverview';
 import DashboardWelcomeModal, { getShouldShowWelcome } from '@/components/DashboardWelcomeModal';
 import { useAuth } from '@/hooks/useAuth';
 import AdminDashboard from '@/components/dashboard/AdminDashboard';
@@ -39,10 +40,6 @@ const statusColors: Record<string, string> = {
   Joined: 'bg-brand-100 text-brand-700',
   Rejected: 'bg-red-100 text-red-700', 
   Dropped: 'bg-stone-100 text-stone-600',
-};
-const pipelineBarColors: Record<string, string> = {
-  Applied: 'bg-brand-500', Screening: 'bg-warm-500', Interview: 'bg-amber-500', Offer: 'bg-emerald-500',
-  Hired: 'bg-green-500', Joined: 'bg-brand-500', Rejected: 'bg-red-400', Dropped: 'bg-stone-400',
 };
 
 function formatTimeAgo(dateStr: string, t: (key: string, vars?: Record<string, string>) => string) {
@@ -90,6 +87,30 @@ type DashboardSummary = {
   topSources?: { source: string; count: number }[];
   lastMonth?: number;
   prevMonthHires?: number;
+  thisMonthHires?: number;
+  hiringGoal?: number;
+  goalProgress?: number;
+  funnel?: { stage: string; count: number }[];
+  funnelConversions?: { from: string; to: string; rate: number; fromCount: number; toCount: number }[];
+  monthlyTrend?: { month: string; applicants: number; hires: number }[];
+  interviewsThisWeek?: number;
+  interviewsCompleted?: number;
+  offersSent?: number;
+  offersAccepted?: number;
+  offerAcceptanceRate?: number;
+  assessmentsPending?: number;
+  assessmentsCompleted?: number;
+  assessmentPassRate?: number;
+  stageAging?: { id: string; candidate: string; position: string; stage: string; daysStuck: number }[];
+  teamPerformance?: { id: string; name: string; role: string; interviews: number }[];
+  activeApplications?: number;
+  openJobs?: { id: string; title: string; department: string; location: string; type: string; applicants: number }[];
+  jobsByDepartment?: { department: string; count: number }[];
+  interviewTypes?: { type: string; count: number }[];
+  interviewDaily?: { date: string; count: number }[];
+  offerPipeline?: { status: string; count: number }[];
+  qualityScore?: number;
+  updatedAt?: string;
 };
 
 type AIInsight = {
@@ -103,7 +124,7 @@ type AIInsight = {
 
 // Data cache key for session persistence
 const DASHBOARD_CACHE_KEY = 'dashboard_data_cache';
-const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+const CACHE_TTL = 2 * 60 * 1000; // 2 minutes — stay fresh
 
 function RecruiterDashboard() {
   const router = useRouter();
@@ -153,7 +174,6 @@ function RecruiterDashboard() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState<string>('all');
-  const [hiringGoal] = useState(20); // Monthly hiring goal
   const [isLive, setIsLive] = useState(true);
   
   // Load cached data on mount
@@ -219,12 +239,12 @@ function RecruiterDashboard() {
     }
   }, []);
   
-  // Smart auto-refresh every 30 seconds - only updates changed values
+  // Smart auto-refresh every 15 seconds so stats/graphs stay live
   useEffect(() => {
     loadDashboardData();
     const interval = setInterval(() => {
-      loadDashboardData(true); // Silent refresh
-    }, 30000);
+      loadDashboardData(true);
+    }, 15000);
     return () => clearInterval(interval);
   }, [loadDashboardData]);
   
@@ -417,6 +437,29 @@ function RecruiterDashboard() {
     topSources: [],
     lastMonth: 0,
     prevMonthHires: 0,
+    thisMonthHires: 0,
+    hiringGoal: 5,
+    goalProgress: 0,
+    funnel: [],
+    funnelConversions: [],
+    monthlyTrend: [],
+    interviewsThisWeek: 0,
+    interviewsCompleted: 0,
+    offersSent: 0,
+    offersAccepted: 0,
+    offerAcceptanceRate: 0,
+    assessmentsPending: 0,
+    assessmentsCompleted: 0,
+    assessmentPassRate: 0,
+    stageAging: [],
+    teamPerformance: [],
+    activeApplications: 0,
+    openJobs: [],
+    jobsByDepartment: [],
+    interviewTypes: [],
+    interviewDaily: [],
+    offerPipeline: [],
+    qualityScore: 0,
   };
 
   // Filter recent candidates with smart status mapping
@@ -439,8 +482,9 @@ function RecruiterDashboard() {
     });
   }, [safeData.recentCandidates, selectedFilter]);
 
-  // Calculate hiring goal progress
-  const goalProgress = Math.min((safeData.thisMonth / hiringGoal) * 100, 100);
+  const hiringGoal = safeData.hiringGoal ?? Math.max(safeData.openPositions, 5);
+  const goalProgress = safeData.goalProgress ?? Math.min(((safeData.thisMonthHires ?? 0) / hiringGoal) * 100, 100);
+  const thisMonthHires = safeData.thisMonthHires ?? 0;
 
   // Calculate MoM comparison data
   const momChange = displayData?.lastMonth ? ((displayData.thisMonth - displayData.lastMonth) / displayData.lastMonth) * 100 : 0;
@@ -514,7 +558,6 @@ function RecruiterDashboard() {
 
   // Use safeData for all calculations
   const d = safeData;
-  const maxPipeline = Math.max(...d.pipeline.map((p) => p.count), 1);
   const callbacks = d.callbacks ?? [];
   const activities = d.activities ?? [];
   const upcomingInterviews = d.upcomingInterviews ?? [];
@@ -551,12 +594,12 @@ function RecruiterDashboard() {
           {value}
         </motion.p>
         {/* Label */}
-        <p className="text-[11px] sm:text-sm font-medium text-stone-500 mt-1 leading-tight">{label}</p>
+        <p className="text-[11px] sm:text-sm font-medium text-stone-500 mt-1 leading-snug break-words">{label}</p>
         {/* Trend */}
         {trend !== undefined && trend !== null && (
-          <div className="flex items-center gap-1 mt-1.5 min-w-0">
+          <div className="flex items-center gap-1 mt-1.5 min-w-0 flex-wrap">
             {trend >= 0 ? <TrendingUp className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-600 flex-shrink-0" /> : <TrendingDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-red-500 flex-shrink-0" />}
-            <span className={`text-[10px] sm:text-xs font-bold truncate ${trend >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>{trend >= 0 ? '+' : ''}{trend}%<span className="hidden sm:inline font-normal"> {t('dashboard.trendVsLastMonth')}</span></span>
+            <span className={`text-[10px] sm:text-xs font-bold break-words ${trend >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>{trend >= 0 ? '+' : ''}{trend}%<span className="hidden sm:inline font-normal"> {t('dashboard.trendVsLastMonth')}</span></span>
           </div>
         )}
       </motion.div>
@@ -571,7 +614,7 @@ function RecruiterDashboard() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.3 }}
-        className="space-y-3 sm:space-y-4"
+        className="space-y-3 sm:space-y-4 w-full min-w-0 max-w-full overflow-x-hidden"
       >
       {/* Premium Header with Live Indicator - Repositioned for mobile */}
       <div className="flex flex-col gap-4">
@@ -884,10 +927,10 @@ function RecruiterDashboard() {
                   const percentage = Math.round((source.count / total) * 100);
                   const colors = ['from-brand-400 to-brand-600', 'from-warm-400 to-warm-500'];
                   return (
-                    <div key={source.source}>
-                      <div className="flex items-center justify-between text-sm mb-1">
-                        <span className="text-stone-600 font-medium">{source.source}</span>
-                        <span className="font-bold text-stone-900">{percentage}%</span>
+                    <div key={source.source} className="min-w-0">
+                      <div className="flex items-center justify-between text-sm mb-1 gap-2 min-w-0">
+                        <span className="text-stone-600 font-medium truncate">{source.source}</span>
+                        <span className="font-bold text-stone-900 flex-shrink-0">{percentage}%</span>
                       </div>
                       <div className="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
                         <motion.div 
@@ -926,26 +969,49 @@ function RecruiterDashboard() {
               <span className="text-xs font-bold text-emerald-700 px-2 py-1 bg-emerald-50 rounded-full border border-emerald-100">{t('dashboard.thisMonth')}</span>
             </div>
             <div className="space-y-3">
-              {/* Current User Performance */}
-              <div className="flex items-center gap-3 p-2 rounded-xl bg-gradient-to-r from-brand-50/50 to-transparent border border-brand-100/50">
-                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center text-sm font-bold text-white shadow-md flex-shrink-0">
-                  {displayName.slice(0, 2).toUpperCase()}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-stone-800 truncate">{displayName}</span>
-                    <span className="text-sm font-bold text-brand-600 ml-2">{d.thisMonth} {t('dashboard.added')}</span>
+              {(d.teamPerformance && d.teamPerformance.length > 0) ? (
+                d.teamPerformance.slice(0, 3).map((member) => {
+                  const maxIv = Math.max(...(d.teamPerformance?.map((m) => m.interviews) ?? [1]), 1);
+                  return (
+                    <div key={member.id} className="flex items-center gap-3 p-2 rounded-xl bg-gradient-to-r from-brand-50/50 to-transparent border border-brand-100/50">
+                      <div className="w-9 h-9 rounded-full bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center text-sm font-bold text-white shadow-md flex-shrink-0">
+                        {member.name.slice(0, 2).toUpperCase()}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-semibold text-stone-800 truncate">{member.name}</span>
+                          <span className="text-sm font-bold text-brand-600 ml-2">{member.interviews} iv</span>
+                        </div>
+                        <div className="w-full h-1.5 bg-stone-100 rounded-full mt-1.5 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-brand-400 to-brand-600 transition-all duration-500"
+                            style={{ width: `${Math.min((member.interviews / maxIv) * 100, 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="flex items-center gap-3 p-2 rounded-xl bg-gradient-to-r from-brand-50/50 to-transparent border border-brand-100/50">
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center text-sm font-bold text-white shadow-md flex-shrink-0">
+                    {displayName.slice(0, 2).toUpperCase()}
                   </div>
-                  <div className="w-full h-1.5 bg-stone-100 rounded-full mt-1.5 overflow-hidden">
-                    <div 
-                      className="h-full rounded-full bg-gradient-to-r from-brand-400 to-brand-600 transition-all duration-500" 
-                      style={{ width: d.totalCandidates > 0 ? `${Math.min((d.thisMonth / d.totalCandidates) * 100, 100)}%` : '0%' }}
-                    />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold text-stone-800 truncate">{displayName}</span>
+                      <span className="text-sm font-bold text-brand-600 ml-2">{d.thisMonth} {t('dashboard.added')}</span>
+                    </div>
+                    <div className="w-full h-1.5 bg-stone-100 rounded-full mt-1.5 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-brand-400 to-brand-600 transition-all duration-500"
+                        style={{ width: d.totalCandidates > 0 ? `${Math.min((d.thisMonth / d.totalCandidates) * 100, 100)}%` : '0%' }}
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
-              
-              {/* Conversion Rate Summary */}
+              )}
+
               <div className="flex items-center gap-3 p-2 rounded-xl bg-gradient-to-r from-emerald-50/50 to-transparent border border-emerald-100/50">
                 <div className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center text-sm font-bold text-white shadow-md flex-shrink-0">
                   <TrendingUp className="w-4 h-4" />
@@ -956,8 +1022,8 @@ function RecruiterDashboard() {
                     <span className="text-sm font-bold text-emerald-600 ml-2">{d.conversionRate}%</span>
                   </div>
                   <div className="w-full h-1.5 bg-stone-100 rounded-full mt-1.5 overflow-hidden">
-                    <div 
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-emerald-600 transition-all duration-500" 
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-emerald-600 transition-all duration-500"
                       style={{ width: `${Math.min(d.conversionRate, 100)}%` }}
                     />
                   </div>
@@ -1002,7 +1068,7 @@ function RecruiterDashboard() {
                   />
                 </div>
                 <div className="flex justify-between mt-1.5">
-                  <span className="text-xs text-stone-500">{d.thisMonth} hired</span>
+                  <span className="text-xs text-stone-500">{thisMonthHires} hired</span>
                   <span className="text-xs text-stone-500">Goal: {hiringGoal}</span>
                 </div>
               </div>
@@ -1041,34 +1107,167 @@ function RecruiterDashboard() {
         </motion.div>
       </div>
 
-      {/* Charts Section - 2/3 + 1/3 split on xl */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 sm:gap-4">
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: [0.25, 0.46, 0.45, 0.94], delay: 0.1 }}
-          className="xl:col-span-2 rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-6 shadow-sm hover:shadow-md transition-all duration-200"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base sm:text-lg font-bold text-stone-900">{t('dashboard.weeklyApplications')}</h2>
-            <Link href="/dashboard/analytics" className="text-sm font-semibold text-brand-600 hover:text-brand-700 flex items-center gap-1.5 group">
-              {t('dashboard.view')} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-            </Link>
+      {/* Weekly applications — full width */}
+      <motion.div 
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: [0.25, 0.46, 0.45, 0.94], delay: 0.1 }}
+        className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-6 shadow-sm hover:shadow-md transition-all duration-200 min-w-0"
+      >
+        <div className="flex items-center justify-between gap-2 mb-4 min-w-0">
+          <h2 className="text-base sm:text-lg font-bold text-stone-900 break-words">{t('dashboard.weeklyApplications')}</h2>
+          <Link href="/dashboard/analytics" className="text-sm font-semibold text-brand-600 hover:text-brand-700 flex items-center gap-1.5 group flex-shrink-0">
+            {t('dashboard.view')} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+          </Link>
+        </div>
+        <div className="h-56 sm:h-64 min-w-0 w-full">
+          <WeeklyChart key={`week-${lastUpdated?.getTime() ?? 0}`} dailySubmissions={d.dailySubmissions} />
+        </div>
+      </motion.div>
+
+      {/* Single pipeline board */}
+      <EnterprisePipelineOverview
+        pipeline={d.pipeline}
+        funnelConversions={d.funnelConversions}
+      />
+
+      {/* Enterprise Ops KPIs */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 min-w-0">
+        {[
+          { label: 'Interviews This Week', value: d.interviewsThisWeek ?? 0, icon: Video, tint: 'from-sky-50 to-blue-100', iconBg: 'bg-sky-100', iconColor: 'text-sky-600' },
+          { label: 'Offer Accept Rate', value: `${d.offerAcceptanceRate ?? 0}%`, icon: CheckCircle2, tint: 'from-emerald-50 to-teal-100', iconBg: 'bg-emerald-100', iconColor: 'text-emerald-600' },
+          { label: 'Assessments Pending', value: d.assessmentsPending ?? 0, icon: Target, tint: 'from-amber-50 to-orange-100', iconBg: 'bg-amber-100', iconColor: 'text-amber-600' },
+          { label: 'Active Pipeline', value: d.activeApplications ?? 0, icon: Activity, tint: 'from-violet-50 to-purple-100', iconBg: 'bg-violet-100', iconColor: 'text-violet-600' },
+        ].map((kpi) => {
+          const Icon = kpi.icon;
+          return (
+            <motion.div
+              key={kpi.label}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              className={`relative rounded-2xl p-3 sm:p-4 bg-gradient-to-br ${kpi.tint} border border-white/60 min-w-0`}
+            >
+              <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl ${kpi.iconBg} flex items-center justify-center mb-2 sm:mb-3`}>
+                <Icon className={`w-4 h-4 ${kpi.iconColor}`} />
+              </div>
+              <p className="text-lg sm:text-xl lg:text-2xl font-extrabold text-stone-800 tabular-nums break-all">{kpi.value}</p>
+              <p className="text-[10px] sm:text-xs font-medium text-stone-500 mt-1 leading-snug break-words">{kpi.label}</p>
+            </motion.div>
+          );
+        })}
+      </div>
+
+      {/* Quality score + assessment strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 min-w-0">
+        <motion.div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-sm min-w-0 sm:col-span-1">
+          <div className="flex items-center gap-2 mb-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-brand-50 flex items-center justify-center flex-shrink-0"><Award className="w-4 h-4 text-brand-600" /></div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-stone-900 break-words">Hiring Health</h3>
+              <p className="text-[11px] text-stone-500 break-words">Composite quality score</p>
+            </div>
           </div>
-          <div className="h-56 sm:h-64">
-            <WeeklyChart dailySubmissions={d.dailySubmissions} />
+          <p className="text-3xl font-extrabold text-stone-900 tabular-nums">{d.qualityScore ?? 0}<span className="text-base text-stone-400 font-semibold">/100</span></p>
+          <div className="mt-3 h-2 bg-stone-100 rounded-full overflow-hidden">
+            <div className="h-full rounded-full bg-gradient-to-r from-brand-400 to-teal-500 transition-all duration-700" style={{ width: `${Math.min(d.qualityScore ?? 0, 100)}%` }} />
           </div>
         </motion.div>
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: [0.25, 0.46, 0.45, 0.94], delay: 0.15 }}
-          className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-6 shadow-sm hover:shadow-md transition-all duration-200"
-        >
-          <h2 className="text-base sm:text-lg font-bold text-stone-900 mb-4">{t('dashboard.pipelineOverview')}</h2>
-          <div className="h-56 sm:h-64 flex items-center justify-center">
-            <PipelineDoughnut pipeline={d.pipeline} />
+        <motion.div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-sm min-w-0">
+          <p className="text-[11px] font-semibold text-stone-500 uppercase tracking-wide mb-1 break-words">Assessments done</p>
+          <p className="text-2xl font-extrabold text-stone-900 tabular-nums">{d.assessmentsCompleted ?? 0}</p>
+          <p className="text-xs text-stone-500 mt-1 break-words">Pass rate {d.assessmentPassRate ?? 0}%</p>
+        </motion.div>
+        <motion.div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-sm min-w-0">
+          <p className="text-[11px] font-semibold text-stone-500 uppercase tracking-wide mb-1 break-words">Rejection rate</p>
+          <p className="text-2xl font-extrabold text-stone-900 tabular-nums">{d.rejectionRate}%</p>
+          <p className="text-xs text-stone-500 mt-1 break-words">Open roles {d.openPositions}</p>
+        </motion.div>
+      </div>
+
+      {/* Monthly Trend */}
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-6 shadow-sm hover:shadow-md transition-all min-w-0"
+      >
+        <div className="flex items-center justify-between gap-2 mb-4 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-brand-50 flex items-center justify-center flex-shrink-0">
+              <BarChart2 className="w-4 h-4 text-brand-600" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-stone-900 break-words">Hiring Trend</h2>
+              <p className="text-xs text-stone-500 break-words">Applicants vs hires · last 6 months</p>
+            </div>
           </div>
+          <Link href="/dashboard/analytics" className="text-sm font-semibold text-brand-600 hover:text-brand-700 flex items-center gap-1 flex-shrink-0">
+            Analytics <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+        <div className="min-w-0 w-full">
+          <MonthlyTrendChart key={`trend-${lastUpdated?.getTime() ?? 0}`} monthlyTrend={d.monthlyTrend} />
+        </div>
+      </motion.div>
+
+      {/* Source mix + Stage aging SLA */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 min-w-0">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-6 shadow-sm hover:shadow-md transition-all min-w-0 overflow-hidden"
+        >
+          <div className="flex items-center gap-2.5 mb-4 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-warm-50 flex items-center justify-center flex-shrink-0">
+              <Globe className="w-4 h-4 text-warm-700" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-stone-900 truncate">Source Mix</h2>
+              <p className="text-xs text-stone-500 truncate">Where candidates come from</p>
+            </div>
+          </div>
+          <SourceDoughnut key={`src-${lastUpdated?.getTime() ?? 0}`} sources={d.topSources} />
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-6 shadow-sm hover:shadow-md transition-all min-w-0 overflow-hidden"
+        >
+          <div className="flex items-center justify-between gap-2 mb-4 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0">
+                <AlertTriangle className="w-4 h-4 text-amber-600" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-stone-900 truncate">SLA Watchlist</h2>
+                <p className="text-xs text-stone-500 truncate">Stuck in stage 14+ days</p>
+              </div>
+            </div>
+            <Link href="/dashboard/kanban" className="text-xs font-semibold text-brand-600 hover:text-brand-700 flex-shrink-0">Pipeline</Link>
+          </div>
+          {(d.stageAging?.length ?? 0) > 0 ? (
+            <div className="space-y-2">
+              {d.stageAging!.slice(0, 5).map((row) => (
+                <div key={row.id} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-stone-50 border border-stone-100 min-w-0">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-stone-800 truncate">{row.candidate}</p>
+                    <p className="text-xs text-stone-500 truncate">{row.position} · {row.stage}</p>
+                  </div>
+                  <span className={`text-xs font-bold px-2 py-1 rounded-lg flex-shrink-0 ${
+                    row.daysStuck >= 30 ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700'
+                  }`}>
+                    {row.daysStuck}d
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="py-10 text-center">
+              <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto mb-2" />
+              <p className="text-sm font-semibold text-stone-700">Pipeline is healthy</p>
+              <p className="text-xs text-stone-400 mt-1">No applications aging past 14 days</p>
+            </div>
+          )}
         </motion.div>
       </div>
 
@@ -1347,14 +1546,14 @@ function RecruiterDashboard() {
             <div className="space-y-4">
               {upcomingInterviews.map((inv) => (
                 <div key={inv.id} className="flex items-center gap-4 p-4 rounded-xl bg-stone-50/80 border border-stone-100 hover:border-brand-200/50 hover:bg-stone-50 hover:shadow-sm transition-all cursor-pointer">
-                  <div className="w-10 h-10 rounded-xl bg-brand-100 flex items-center justify-center font-bold text-brand-700 text-sm">{inv.candidate[0]}</div>
+                  <div className="w-10 h-10 rounded-xl bg-brand-100 flex items-center justify-center font-bold text-brand-700 text-sm flex-shrink-0">{inv.candidate[0]}</div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-stone-900">{inv.candidate}</p>
-                    <p className="text-xs text-stone-500">{inv.position} · {inv.type}</p>
+                    <p className="font-semibold text-stone-900 truncate">{inv.candidate}</p>
+                    <p className="text-xs text-stone-500 truncate">{inv.position} · {inv.type}</p>
                   </div>
-                  <div className="text-right">
+                  <div className="text-right flex-shrink-0 max-w-[36%] min-w-0">
                     <p className="font-bold text-stone-900 text-sm">{inv.time}</p>
-                    <p className="text-xs text-stone-500">{inv.interviewer}</p>
+                    <p className="text-xs text-stone-500 truncate">{inv.interviewer}</p>
                   </div>
                 </div>
               ))}
@@ -1365,50 +1564,135 @@ function RecruiterDashboard() {
         </motion.div>
       </div>
 
-      {/* Hiring Pipeline - Full Width */}
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: [0.25, 0.46, 0.45, 0.94], delay: 0.45 }}
-        className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-6 shadow-sm hover:shadow-md transition-all duration-200"
-      >
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-base sm:text-lg font-bold text-stone-900">{t('dashboard.hiringPipeline')}</h2>
-          <Link href="/dashboard/analytics" className="text-sm font-semibold text-brand-600 hover:text-brand-700 flex items-center gap-1.5">
-            {t('dashboard.viewAnalytics')} <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
-        <div className="space-y-4">
-          {d.pipeline.filter((p) => p.count > 0).length > 0 ? (
-            d.pipeline.filter((p) => p.count > 0).map((stage) => (
-              <div key={stage.stage} className="group">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-semibold text-stone-700">{stage.stage}</span>
-                  <span className="text-sm font-bold text-stone-900 tabular-nums">{stage.count}</span>
-                </div>
-                <div className="w-full bg-stone-100 rounded-full h-3 overflow-hidden">
-                  <div
-                    className={`h-3 rounded-full ${pipelineBarColors[stage.stage] || 'bg-brand-500'} transition-all duration-500 ease-out`}
-                    style={{ width: `${Math.max((stage.count / maxPipeline) * 100, 4)}%` }}
-                  />
-                </div>
-              </div>
-            ))
-          ) : (
-            <div className="flex flex-col items-center justify-center py-10 px-6 text-center">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-stone-100 to-stone-50 flex items-center justify-center mb-4 border border-stone-200">
-                <svg className="w-7 h-7 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                </svg>
-              </div>
-              <p className="text-stone-700 font-semibold">No Pipeline Data</p>
-              <p className="text-sm text-stone-500 mt-1 max-w-[280px]">Your hiring pipeline will appear here once candidates are added and moved through stages</p>
-              <Link href="/dashboard/kanban" className="mt-4 px-4 py-2 bg-brand-50 text-brand-700 text-sm font-semibold rounded-lg hover:bg-brand-100 transition-colors">
-                View Kanban Board
-              </Link>
+      {/* Conversion + Interview types + Offers */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 sm:gap-4 min-w-0">
+        <motion.div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-6 shadow-sm min-w-0 overflow-hidden">
+          <div className="flex items-center gap-2.5 mb-4 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-teal-50 flex items-center justify-center flex-shrink-0"><TrendingUp className="w-4 h-4 text-teal-600" /></div>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-stone-900 truncate">Stage Conversion</h2>
+              <p className="text-xs text-stone-500 truncate">Pass-through rates by stage</p>
             </div>
-          )}
+          </div>
+          <ConversionRateChart key={`conv-${lastUpdated?.getTime() ?? 0}`} conversions={d.funnelConversions} />
+        </motion.div>
+        <motion.div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-6 shadow-sm min-w-0 overflow-hidden">
+          <div className="flex items-center gap-2.5 mb-4 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-sky-50 flex items-center justify-center flex-shrink-0"><Video className="w-4 h-4 text-sky-600" /></div>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-stone-900 truncate">Interview Types</h2>
+              <p className="text-xs text-stone-500 truncate">This month · live mix</p>
+            </div>
+          </div>
+          <InterviewTypeChart key={`itype-${lastUpdated?.getTime() ?? 0}`} types={d.interviewTypes} />
+        </motion.div>
+        <motion.div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-6 shadow-sm min-w-0 overflow-hidden">
+          <div className="flex items-center gap-2.5 mb-4 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 flex items-center justify-center flex-shrink-0"><CheckCircle2 className="w-4 h-4 text-emerald-600" /></div>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-stone-900 truncate">Offer Pipeline</h2>
+              <p className="text-xs text-stone-500 truncate">Accept {d.offerAcceptanceRate ?? 0}% · {d.offersSent ?? 0} sent</p>
+            </div>
+          </div>
+          <OfferPipelineChart pipeline={d.offerPipeline} />
+        </motion.div>
+      </div>
+
+      {/* Interviews this week + Depts + Top positions */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 min-w-0">
+        <motion.div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-6 shadow-sm min-w-0 overflow-hidden">
+          <div className="flex items-center gap-2.5 mb-4 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-brand-50 flex items-center justify-center flex-shrink-0"><Calendar className="w-4 h-4 text-brand-600" /></div>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-stone-900 truncate">Interviews (7d)</h2>
+              <p className="text-xs text-stone-500 truncate">Daily interview volume</p>
+            </div>
+          </div>
+          <div className="h-52 min-w-0 w-full overflow-hidden">
+            <WeeklyChart key={`ivd-${lastUpdated?.getTime() ?? 0}`} dailySubmissions={d.interviewDaily} />
+          </div>
+        </motion.div>
+        <motion.div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-6 shadow-sm min-w-0 overflow-hidden">
+          <div className="flex items-center gap-2.5 mb-4 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-violet-50 flex items-center justify-center flex-shrink-0"><Briefcase className="w-4 h-4 text-violet-600" /></div>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-stone-900 truncate">Open by Department</h2>
+              <p className="text-xs text-stone-500 truncate">Active roles</p>
+            </div>
+          </div>
+          <HorizontalRankChart
+            key={`dept-${lastUpdated?.getTime() ?? 0}`}
+            items={(d.jobsByDepartment ?? []).map((x) => ({ label: x.department, count: x.count }))}
+            color="#8b5cf6"
+            emptyLabel="No open roles by department"
+          />
+        </motion.div>
+        <motion.div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-6 shadow-sm min-w-0 overflow-hidden">
+          <div className="flex items-center gap-2.5 mb-4 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0"><Star className="w-4 h-4 text-amber-600" /></div>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-stone-900 truncate">Top Positions</h2>
+              <p className="text-xs text-stone-500 truncate">By application volume</p>
+            </div>
+          </div>
+          <HorizontalRankChart
+            key={`pos-${lastUpdated?.getTime() ?? 0}`}
+            items={(d.topPositions ?? []).map((x) => ({ label: x.position, count: x.count }))}
+            color="#f59e0b"
+            emptyLabel="No position data yet"
+          />
+        </motion.div>
+      </div>
+
+      {/* Open jobs table */}
+      <motion.div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-6 shadow-sm min-w-0 overflow-hidden">
+        <div className="flex items-center justify-between gap-2 mb-4 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-brand-50 flex items-center justify-center flex-shrink-0"><FolderOpen className="w-4 h-4 text-brand-600" /></div>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-stone-900 truncate">Open Positions Board</h2>
+              <p className="text-xs text-stone-500 truncate">Live applicant counts per role</p>
+            </div>
+          </div>
+          <Link href="/dashboard/jobs" className="text-xs sm:text-sm font-semibold text-brand-600 hover:text-brand-700 flex-shrink-0">View all</Link>
         </div>
+        {(d.openJobs?.length ?? 0) > 0 ? (
+          <div className="overflow-x-auto -mx-1 px-1">
+            <table className="w-full min-w-[520px] text-left">
+              <thead>
+                <tr className="border-b border-stone-100 text-[11px] uppercase tracking-wide text-stone-400">
+                  <th className="py-2 pr-3 font-semibold">Role</th>
+                  <th className="py-2 pr-3 font-semibold">Department</th>
+                  <th className="py-2 pr-3 font-semibold hidden sm:table-cell">Location</th>
+                  <th className="py-2 pr-3 font-semibold">Type</th>
+                  <th className="py-2 font-semibold text-right">Applicants</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-50">
+                {d.openJobs!.map((job) => (
+                  <tr key={job.id} className="hover:bg-stone-50/80 transition-colors">
+                    <td className="py-3 pr-3 min-w-0">
+                      <Link href={`/dashboard/jobs/${job.id}`} className="text-sm font-semibold text-stone-800 hover:text-brand-700 break-words block">
+                        {job.title}
+                      </Link>
+                    </td>
+                    <td className="py-3 pr-3 text-xs text-stone-500 break-words">{job.department}</td>
+                    <td className="py-3 pr-3 text-xs text-stone-500 break-words hidden sm:table-cell">{job.location || '—'}</td>
+                    <td className="py-3 pr-3">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-stone-100 text-stone-600 whitespace-nowrap">{job.type}</span>
+                    </td>
+                    <td className="py-3 text-sm font-bold text-stone-900 text-right tabular-nums">{job.applicants}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="py-10 text-center">
+            <p className="text-sm font-semibold text-stone-600">No active positions</p>
+            <Link href="/dashboard/jobs" className="inline-block mt-3 text-xs font-semibold text-brand-600">Post a job</Link>
+          </div>
+        )}
       </motion.div>
     </motion.div>
     {/* --- Section: Dashboard Root - end --- */}

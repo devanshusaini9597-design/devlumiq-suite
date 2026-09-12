@@ -20,16 +20,39 @@ if (!url || !/^(postgres|postgresql|prisma\+postgres)/i.test(url)) {
   process.exit(1);
 }
 
-console.log('[migrate-if-vercel] Running prisma migrate deploy…');
-const r = spawnSync(
-  'npx',
-  ['prisma', 'migrate', 'deploy', '--schema', 'prisma/schema.prisma'],
-  {
-    stdio: 'inherit',
-    shell: true,
-    cwd: path.join(__dirname, '..'),
-    env: process.env,
-  },
-);
+function sleepSync(ms) {
+  spawnSync('sleep', [String(Math.ceil(ms / 1000))], { stdio: 'ignore' });
+}
 
-process.exit(r.status ?? 1);
+function runMigrate() {
+  return spawnSync(
+    'npx',
+    ['prisma', 'migrate', 'deploy', '--schema', 'prisma/schema.prisma'],
+    {
+      stdio: 'inherit',
+      shell: true,
+      cwd: path.join(__dirname, '..'),
+      env: {
+        ...process.env,
+        // Neon/serverless can hold advisory locks across idle connections
+        PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK: '1',
+      },
+    },
+  );
+}
+
+const maxAttempts = 4;
+const delaysMs = [0, 8000, 15000, 25000];
+
+console.log('[migrate-if-vercel] Running prisma migrate deploy…');
+
+for (let i = 0; i < maxAttempts; i++) {
+  const wait = delaysMs[i] ?? 20000;
+  if (wait > 0) {
+    console.log(`[migrate-if-vercel] retry ${i}/${maxAttempts - 1} after ${wait}ms…`);
+    sleepSync(wait);
+  }
+  const r = runMigrate();
+  if ((r.status ?? 1) === 0) process.exit(0);
+  if (i === maxAttempts - 1) process.exit(r.status ?? 1);
+}
