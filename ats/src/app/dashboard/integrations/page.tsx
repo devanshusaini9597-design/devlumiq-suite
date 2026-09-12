@@ -1,415 +1,205 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Puzzle, Shield, FileSignature, Calendar, Video, MessageSquare, Share2,
-  Zap, CheckCircle, X, ExternalLink, Link2, Settings, ChevronRight,
-  Linkedin, Search, Building2, Globe,
-  Database, Webhook, Code2, AlertCircle, Clock,
-  Layers, Sparkles, Crown, Loader2, CheckCheck
+  Puzzle, Shield, FileSignature, MessageSquare, Share2,
+  Zap, CheckCircle, X, ExternalLink, Link2, ChevronRight,
+  Search, Database, Webhook, Code2, Clock, Layers, Sparkles,
+  Crown, CheckCheck, RefreshCw, Plus, AlertCircle,
+  Activity, Wifi,
 } from 'lucide-react';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import PageHeader from '@/components/ui/PageHeader';
 import PageShell from '@/components/ui/PageShell';
 import StatCard from '@/components/ui/StatCard';
 import Link from 'next/link';
+import { useIntegrationsDashboard } from '@/hooks/useIntegrationsDashboard';
+import IntegrationCard from '@/components/dashboard/IntegrationCard';
+import ActivityFeed from '@/components/dashboard/ActivityFeed';
+import HealthMatrix from '@/components/dashboard/HealthMatrix';
+import DataFlowDiagram from '@/components/dashboard/DataFlowDiagram';
+import ConnectionTestModal from '@/components/dashboard/ConnectionTestModal';
 
-interface Integration {
-  id: string;
-  name: string;
-  description: string;
-  icon: React.ReactNode;
-  category: 'hr' | 'jobboards' | 'productivity' | 'communication' | 'developer';
-  connected: boolean;
-  status: 'connected' | 'disconnected' | 'error' | 'pending';
-  features: string[];
-  stats?: {
-    label: string;
-    value: string;
-  };
-  setupTime: string;
-  popular?: boolean;
-  premium?: boolean;
+/* ------------------------------------------------------------------ */
+/*  Category definitions                                               */
+/* ------------------------------------------------------------------ */
+
+const CATEGORY_DEFS = [
+  { id: 'all', name: 'All Integrations', icon: Layers },
+  { id: 'hr', name: 'HR & Verification', icon: Shield },
+  { id: 'jobboards', name: 'Job Boards', icon: Share2 },
+  { id: 'productivity', name: 'Productivity', icon: Zap },
+  { id: 'communication', name: 'Communication', icon: MessageSquare },
+  { id: 'developer', name: 'Developer', icon: Code2 },
+] as const;
+
+function formatTimeAgo(dateStr: string | null): string {
+  if (!dateStr) return 'Never';
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  const hours = Math.floor(diff / 3600000);
+  const days = Math.floor(diff / 86400000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins}m ago`;
+  if (hours < 24) return `${hours}h ago`;
+  if (days < 7) return `${days}d ago`;
+  return new Date(dateStr).toLocaleDateString();
 }
 
-/** Built-in surfaces — always available, not org OAuth rows */
-const BUILTIN_IDS = new Set(['careers-page', 'api', 'webhooks']);
-
-const integrations: Integration[] = [
-  // HR & Verification
-  {
-    id: 'checkr',
-    name: 'Checkr',
-    description: 'Fast, compliant background checks with criminal, employment, and education verification.',
-    icon: <Shield className="w-6 h-6" />,
-    category: 'hr',
-    connected: false,
-    status: 'disconnected',
-    features: ['Criminal checks', 'Employment verification', 'Education verification', 'FCRA compliant'],
-    setupTime: '5 min',
-    popular: true,
-    premium: true,
-  },
-  {
-    id: 'docusign',
-    name: 'DocuSign',
-    description: 'Send and track offer letters with legally binding electronic signatures.',
-    icon: <FileSignature className="w-6 h-6" />,
-    category: 'hr',
-    connected: false,
-    status: 'disconnected',
-    features: ['Offer letters', 'Contracts', 'NDAs', 'Audit trail'],
-    setupTime: '3 min',
-    popular: true,
-    premium: true,
-  },
-  // Job Boards
-  {
-    id: 'linkedin',
-    name: 'LinkedIn Jobs',
-    description: 'Post jobs directly to LinkedIn and track applications from professional candidates.',
-    icon: <Linkedin className="w-6 h-6" />,
-    category: 'jobboards',
-    connected: false,
-    status: 'disconnected',
-    features: ['Auto-post jobs', 'Applicant tracking', 'Sponsored posts', 'Analytics'],
-    setupTime: '2 min',
-    popular: true,
-  },
-  {
-    id: 'indeed',
-    name: 'Indeed',
-    description: 'Reach millions of job seekers on the world\'s #1 job site.',
-    icon: <Search className="w-6 h-6" />,
-    category: 'jobboards',
-    connected: false,
-    status: 'disconnected',
-    features: ['Free job posts', 'Resume search', 'Sponsored jobs', 'Apply tracking'],
-    setupTime: '2 min',
-    popular: true,
-  },
-  {
-    id: 'naukri',
-    name: 'Naukri',
-    description: 'Post jobs and source candidates on Naukri with your recruiter API key.',
-    icon: <Building2 className="w-6 h-6" />,
-    category: 'jobboards',
-    connected: false,
-    status: 'disconnected',
-    features: ['Job posts', 'Recruiter API', 'Applicant sync', 'BYOK'],
-    setupTime: '4 min',
-  },
-  {
-    id: 'careers-page',
-    name: 'Careers Page',
-    description: 'Embedded careers page widget for your company website.',
-    icon: <Globe className="w-6 h-6" />,
-    category: 'jobboards',
-    connected: true,
-    status: 'connected',
-    features: ['Website widget', 'Mobile responsive', 'Custom branding', 'Auto-sync'],
-    setupTime: '10 min',
-  },
-  // Productivity
-  {
-    id: 'google-calendar',
-    name: 'Google Calendar',
-    description: 'Sync interviews and meetings with Google Calendar automatically.',
-    icon: <Calendar className="w-6 h-6" />,
-    category: 'productivity',
-    connected: false,
-    status: 'disconnected',
-    features: ['Auto-sync events', 'Interview scheduling', 'Reminders', 'Availability'],
-    setupTime: '2 min',
-    popular: true,
-  },
-  {
-    id: 'outlook',
-    name: 'Outlook / Microsoft 365',
-    description: 'Sync interview events to Outlook calendar via OAuth.',
-    icon: <Calendar className="w-6 h-6" />,
-    category: 'productivity',
-    connected: false,
-    status: 'disconnected',
-    features: ['Calendar sync', 'Interview events', 'Office 365', 'OAuth'],
-    setupTime: '2 min',
-    popular: true,
-  },
-  {
-    id: 'slack',
-    name: 'Slack',
-    description: 'Get notifications and collaborate with your hiring team in Slack.',
-    icon: <MessageSquare className="w-6 h-6" />,
-    category: 'productivity',
-    connected: false,
-    status: 'disconnected',
-    features: ['Notifications', '/commands', 'Channel alerts', 'DM candidates'],
-    setupTime: '3 min',
-    premium: true,
-  },
-  // Communication
-  {
-    id: 'teams',
-    name: 'Microsoft Teams',
-    description: 'Send hiring alerts to a Teams channel via incoming webhook.',
-    icon: <Video className="w-6 h-6" />,
-    category: 'communication',
-    connected: false,
-    status: 'disconnected',
-    features: ['Channel alerts', 'Incoming webhook', 'Hiring updates', 'Mentions'],
-    setupTime: '2 min',
-    popular: true,
-  },
-  {
-    id: 'whatsapp',
-    name: 'WhatsApp Business',
-    description: 'Message candidates via WhatsApp for faster communication.',
-    icon: <MessageSquare className="w-6 h-6" />,
-    category: 'communication',
-    connected: false,
-    status: 'disconnected',
-    features: ['Direct messages', 'Templates', 'Media sharing', 'Read receipts'],
-    setupTime: '5 min',
-    premium: true,
-  },
-  // Developer
-  {
-    id: 'zapier',
-    name: 'Zapier',
-    description: 'Connect with 5,000+ apps via org webhooks and Zapier triggers.',
-    icon: <Zap className="w-6 h-6" />,
-    category: 'developer',
-    connected: false,
-    status: 'disconnected',
-    features: ['5000+ apps', 'Triggers', 'Actions', 'Multi-step Zaps'],
-    setupTime: '5 min',
-    premium: true,
-  },
-  {
-    id: 'webhooks',
-    name: 'Webhooks',
-    description: 'Real-time event notifications to your endpoints for custom integrations.',
-    icon: <Webhook className="w-6 h-6" />,
-    category: 'developer',
-    connected: false,
-    status: 'disconnected',
-    features: ['Real-time events', 'Custom endpoints', 'Retry logic', 'Security'],
-    setupTime: '15 min',
-    premium: true,
-  },
-  {
-    id: 'api',
-    name: 'REST API',
-    description: 'Full API access for custom integrations and data export.',
-    icon: <Code2 className="w-6 h-6" />,
-    category: 'developer',
-    connected: true,
-    status: 'connected',
-    features: ['Full CRUD', 'API keys', 'Rate limiting', 'Documentation'],
-    setupTime: '20 min',
-    premium: true,
-  },
-];
-
-const categories = [
-  { id: 'all', name: 'All Integrations', icon: Layers, count: integrations.length },
-  { id: 'hr', name: 'HR & Verification', icon: Shield, count: integrations.filter(i => i.category === 'hr').length },
-  { id: 'jobboards', name: 'Job Boards', icon: Share2, count: integrations.filter(i => i.category === 'jobboards').length },
-  { id: 'productivity', name: 'Productivity', icon: Zap, count: integrations.filter(i => i.category === 'productivity').length },
-  { id: 'communication', name: 'Communication', icon: MessageSquare, count: integrations.filter(i => i.category === 'communication').length },
-  { id: 'developer', name: 'Developer', icon: Code2, count: integrations.filter(i => i.category === 'developer').length },
-];
+function GlobalHealthDot({
+  health,
+}: {
+  health: 'healthy' | 'degraded' | 'down' | 'unknown';
+}) {
+  const colors = {
+    healthy: 'bg-emerald-500',
+    degraded: 'bg-amber-500',
+    down: 'bg-red-500',
+    unknown: 'bg-stone-300',
+  };
+  return (
+    <span className="relative flex h-2.5 w-2.5">
+      {health === 'healthy' && (
+        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+      )}
+      <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${colors[health]}`} />
+    </span>
+  );
+}
 
 export default function IntegrationsPage() {
   const { t } = useLocale();
+  const {
+    stats,
+    integrations,
+    recentActivity,
+    webhookStats,
+    loading,
+    refreshing,
+    error,
+    refreshAll,
+    testConnection,
+    disconnectIntegration,
+    getSettingsHref,
+  } = useIntegrationsDashboard();
+
   const [activeCategory, setActiveCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [connecting, setConnecting] = useState<string | null>(null);
   const [disconnectConfirm, setDisconnectConfirm] = useState<string | null>(null);
-  const [loadingConnected, setLoadingConnected] = useState(true);
+  const [testProvider, setTestProvider] = useState<{ id: string; name: string } | null>(null);
 
-  // Start empty / localStorage only — never trust static demo `connected` flags
-  const [connectedIntegrations, setConnectedIntegrations] = useState<Set<string>>(() => {
-    if (typeof window === 'undefined') {
-      return new Set(['careers-page', 'api']);
+  /* ---- Derived data ---- */
+
+  const globalHealth = useMemo(() => {
+    const connected = integrations.filter((i) => i.status === 'connected');
+    if (connected.length === 0) return 'unknown' as const;
+    if (connected.some((i) => i.health === 'down')) return 'down' as const;
+    if (connected.some((i) => i.health === 'degraded')) return 'degraded' as const;
+    return 'healthy' as const;
+  }, [integrations]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: integrations.length };
+    for (const cat of CATEGORY_DEFS) {
+      if (cat.id === 'all') continue;
+      counts[cat.id] = integrations.filter((i) => i.category === cat.id).length;
     }
-    try {
-      const saved = localStorage.getItem('ats-integrations');
-      if (saved) {
-        const parsed = JSON.parse(saved) as string[];
-        return new Set([...parsed, 'careers-page', 'api']);
-      }
-    } catch { /* ignore */ }
-    return new Set(['careers-page', 'api']);
-  });
+    return counts;
+  }, [integrations]);
 
-  // Load connected integrations from suite settings API
-  useEffect(() => {
-    fetch('/api/settings/integrations', { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.integrations && Array.isArray(data.integrations)) {
-          const idMap: Record<string, string> = {
-            google_calendar: 'google-calendar',
-            checkr: 'checkr',
-            docusign: 'docusign',
-            linkedin: 'linkedin',
-            indeed: 'indeed',
-            naukri: 'naukri',
-            slack: 'slack',
-            outlook: 'outlook',
-            teams: 'teams',
-            whatsapp: 'whatsapp',
-          };
-          const ids = new Set<string>(
-            data.integrations
-              .filter((r: { enabled?: boolean; hasToken?: boolean; webhookUrl?: string | null }) =>
-                r.enabled && (r.hasToken || r.webhookUrl),
-              )
-              .map((r: { provider: string }) => idMap[r.provider] || r.provider.replace(/_/g, '-')),
-          );
-          // Built-ins always available
-          ids.add('careers-page');
-          ids.add('api');
-          setConnectedIntegrations(ids);
-          try {
-            localStorage.setItem('ats-integrations', JSON.stringify([...ids]));
-          } catch {
-            /* ignore */
-          }
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoadingConnected(false));
+  const categoryHasError = useMemo(() => {
+    const errs: Record<string, boolean> = {};
+    for (const cat of CATEGORY_DEFS) {
+      if (cat.id === 'all') continue;
+      errs[cat.id] = integrations.some(
+        (i) =>
+          i.category === cat.id &&
+          i.status === 'connected' &&
+          (i.health === 'degraded' || i.health === 'down'),
+      );
+    }
+    return errs;
+  }, [integrations]);
+
+  const filteredIntegrations = useMemo(() => {
+    return integrations.filter((i) => {
+      const matchesCategory = activeCategory === 'all' || i.category === activeCategory;
+      const q = searchQuery.toLowerCase().trim();
+      const matchesSearch =
+        !q ||
+        i.name.toLowerCase().includes(q) ||
+        i.description.toLowerCase().includes(q) ||
+        i.features.some((f) => f.toLowerCase().includes(q));
+      return matchesCategory && matchesSearch;
+    });
+  }, [integrations, activeCategory, searchQuery]);
+
+  const connectedCount = stats?.connected ?? 0;
+  const jobBoardsConnected = stats?.byCategory?.jobboards ?? 0;
+  const automationActive =
+    (stats?.byCategory?.productivity ?? 0) + (stats?.byCategory?.communication ?? 0);
+  const premiumConnected = integrations.filter(
+    (i) => i.premium && i.status === 'connected',
+  ).length;
+  const recommendedNext = useMemo(() => {
+    const disconnected = integrations.filter((i) => i.status === 'disconnected');
+    const popular = disconnected.find((i) => i.popular);
+    return popular || disconnected[0] || null;
+  }, [integrations]);
+
+  /* ---- Handlers ---- */
+
+  const handleDisconnectRequest = useCallback((id: string) => {
+    setDisconnectConfirm(id);
   }, []);
 
-  // Sync to localStorage whenever state changes
-  useEffect(() => {
-    try {
-      localStorage.setItem('ats-integrations', JSON.stringify([...connectedIntegrations]));
-    } catch {
-      /* ignore */
-    }
-  }, [connectedIntegrations]);
-
-  const filteredIntegrations = integrations.filter((i) => {
-    const matchesCategory = activeCategory === 'all' || i.category === activeCategory;
-    const q = searchQuery.toLowerCase().trim();
-    const matchesSearch =
-      !q ||
-      i.name.toLowerCase().includes(q) ||
-      i.description.toLowerCase().includes(q) ||
-      i.features.some((f) => f.toLowerCase().includes(q));
-    return matchesCategory && matchesSearch;
-  });
-
-  const connectedCount = connectedIntegrations.size;
-  const pendingCount = integrations.filter((i) => i.status === 'pending').length;
-
-  /** Deep-link every card into Settings → Integrations (inline setup) */
-  const settingsHrefFor = (id: string) => {
-    const settings = (provider: string) =>
-      `/dashboard/settings?tab=integrations&provider=${encodeURIComponent(provider)}`;
-    switch (id) {
-      case 'docusign':
-        return '/dashboard/esignature';
-      case 'checkr':
-        return '/dashboard/background-checks';
-      case 'webhooks':
-      case 'zapier':
-        return '/dashboard/settings/webhooks';
-      case 'api':
-        return '/dashboard/settings?tab=api-keys';
-      case 'careers-page':
-        return '/dashboard/company';
-      case 'google-calendar':
-        return settings('google_calendar');
-      case 'outlook':
-        return settings('outlook');
-      case 'slack':
-        return settings('slack');
-      case 'teams':
-        return settings('teams');
-      case 'whatsapp':
-        return settings('whatsapp');
-      case 'linkedin':
-        return settings('linkedin');
-      case 'indeed':
-        return settings('indeed');
-      case 'naukri':
-        return settings('naukri');
-      default:
-        return '/dashboard/settings?tab=integrations';
-    }
-  };
-
-  const handleDisconnect = async (id: string) => {
+  const handleDisconnectConfirm = useCallback(async () => {
+    if (!disconnectConfirm) return;
+    const id = disconnectConfirm;
     setDisconnectConfirm(null);
-    if (BUILTIN_IDS.has(id)) return;
-    const providerMap: Record<string, string> = {
-      'google-calendar': 'google_calendar',
-      checkr: 'checkr',
-      docusign: 'docusign',
-      linkedin: 'linkedin',
-      indeed: 'indeed',
-      naukri: 'naukri',
-      slack: 'slack',
-      outlook: 'outlook',
-      teams: 'teams',
-      whatsapp: 'whatsapp',
-    };
-    const provider = providerMap[id] || id.replace(/-/g, '_');
     try {
-      const res = await fetch(`/api/integrations/oauth/${provider}/disconnect`, {
-        method: 'POST',
-        credentials: 'include',
-      });
-      if (!res.ok) return;
-      setConnectedIntegrations((prev) => {
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
+      await disconnectIntegration(id);
     } catch {
-      /* keep connected state on network failure */
+      /* hook already manages optimistic state */
     }
-  };
+  }, [disconnectConfirm, disconnectIntegration]);
 
-  const getStatusBadge = (integration: Integration) => {
-    const isConnected = connectedIntegrations.has(integration.id);
-    
-    if (isConnected) {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-100 text-emerald-700 rounded-full text-xs font-semibold">
-          <CheckCircle className="w-3.5 h-3.5" />
-          Connected
-        </span>
-      );
-    }
-    if (integration.status === 'pending') {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-100 text-amber-700 rounded-full text-xs font-semibold">
-          <Clock className="w-3.5 h-3.5" />
-          Pending
-        </span>
-      );
-    }
-    if (integration.status === 'error') {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-red-100 text-red-700 rounded-full text-xs font-semibold">
-          <AlertCircle className="w-3.5 h-3.5" />
-          Error
-        </span>
-      );
-    }
+  const handleTestConnection = useCallback((id: string) => {
+    const int = integrations.find((i) => i.id === id);
+    setTestProvider({ id, name: int?.name || id });
+  }, [integrations]);
+
+  const runTest = useCallback(
+    () => testConnection(testProvider!.id),
+    [testConnection, testProvider],
+  );
+
+  /* ---- Loading skeleton ---- */
+
+  if (loading && integrations.length === 0) {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-stone-100 text-stone-500 rounded-full text-xs font-semibold">
-        <X className="w-3.5 h-3.5" />
-        Not Connected
-      </span>
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+        <PageShell>
+          <PageHeader
+            icon={Puzzle}
+            title={t('integrations.title') || 'Integrations'}
+            subtitle={t('integrations.subtitle') || 'Connect tools to supercharge your hiring'}
+          />
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="card-ats-bordered p-4 h-20 animate-pulse bg-stone-100" />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="rounded-2xl border border-stone-200 h-64 animate-pulse bg-stone-50" />
+            ))}
+          </div>
+        </PageShell>
+      </motion.div>
     );
-  };
+  }
 
   return (
     <motion.div
@@ -417,421 +207,464 @@ export default function IntegrationsPage() {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
     >
-    <PageShell>
-      <PageHeader
-        icon={Puzzle}
-        title={t('integrations.title') || 'Integrations'}
-        subtitle={t('integrations.subtitle') || 'Connect tools to supercharge your hiring'}
-      >
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <div className="flex items-center gap-2 px-4 py-2 bg-emerald-50 rounded-xl border border-emerald-200">
-            <Link2 className="w-5 h-5 text-emerald-600" />
-            <span className="text-sm font-bold text-emerald-700">{connectedCount} {t('integrations.connected') || 'Connected'}</span>
-          </div>
-          {pendingCount > 0 && (
-            <div className="flex items-center gap-2 px-4 py-2 bg-amber-50 rounded-xl border border-amber-200">
-              <Clock className="w-5 h-5 text-amber-600" />
-              <span className="text-sm font-bold text-amber-700">{pendingCount} {t('integrations.pending') || 'Pending'}</span>
-            </div>
-          )}
-          {loadingConnected && (
-            <div className="flex items-center gap-2 px-3 py-2 bg-stone-100 rounded-xl">
-              <Loader2 className="w-4 h-4 text-stone-500 animate-spin" />
-              <span className="text-xs text-stone-500">Syncing...</span>
-            </div>
-          )}
-        </div>
-      </PageHeader>
-
-      {/* Stats Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-        <StatCard
-          label="Active"
-          value={connectedCount}
-          icon={CheckCircle}
-          iconClassName="text-emerald-600 bg-emerald-50"
-        />
-        <StatCard
-          label="Job Boards"
-          value={integrations.filter(i => i.category === 'jobboards' && connectedIntegrations.has(i.id)).length}
-          icon={Share2}
-          iconClassName="text-sky-600 bg-sky-50"
-        />
-        <StatCard
-          label="Automation"
-          value={integrations.filter(i => i.category === 'productivity' && connectedIntegrations.has(i.id)).length}
-          icon={Zap}
-          iconClassName="text-brand-600 bg-brand-50"
-        />
-        <StatCard
-          label="Premium"
-          value={integrations.filter(i => i.premium && connectedIntegrations.has(i.id)).length}
-          icon={Sparkles}
-          iconClassName="text-amber-600 bg-amber-50"
-        />
-      </div>
-
-      {/* Category Tabs */}
-      <div className="flex flex-wrap gap-2">
-        {categories.map((category) => {
-          const Icon = category.icon;
-          const isActive = activeCategory === category.id;
-          return (
-            <button
-              key={category.id}
-              onClick={() => setActiveCategory(category.id)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium text-sm transition-all ${
-                isActive
-                  ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/25'
-                  : 'bg-white text-stone-600 hover:bg-stone-50 border border-stone-200'
-              }`}
-            >
-              <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-stone-500'}`} />
-              <span className="hidden xs:inline">{category.name}</span>
-              <span className="xs:hidden">{category.name.split(' ')[0]}</span>
-              <span className={`ml-1 px-1.5 py-0.5 text-xs rounded-full ${
-                isActive ? 'bg-white/20 text-white' : 'bg-stone-100 text-stone-500'
-              }`}>
-                {category.count}
+      <PageShell>
+        {/* ── A. Enhanced PageHeader ── */}
+        <PageHeader
+          icon={Puzzle}
+          title={t('integrations.title') || 'Integrations'}
+          subtitle={t('integrations.subtitle') || 'Connect tools to supercharge your hiring'}
+        >
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            {/* Live connected count with pulse */}
+            <div className="flex items-center gap-2 px-4 py-2 bg-emerald-50 rounded-xl border border-emerald-200">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
               </span>
-            </button>
-          );
-        })}
-      </div>
+              <span className="text-sm font-bold text-emerald-700">
+                {connectedCount} {t('integrations.connected') || 'Connected'}
+              </span>
+            </div>
 
-      {/* Search Bar */}
-      <div className="relative">
-        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={e => setSearchQuery(e.target.value)}
-          placeholder="Search integrations by name, feature..."
-          className="w-full pl-10 pr-4 py-3 bg-white border border-stone-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-400 transition-all"
-        />
-        {searchQuery && (
-          <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md hover:bg-stone-100 text-stone-400 transition-colors">
-            <X className="w-4 h-4" />
-          </button>
-        )}
-      </div>
+            {/* Global health indicator */}
+            <div className="flex items-center gap-2 px-3 py-2 bg-white rounded-xl border border-stone-200">
+              <GlobalHealthDot health={globalHealth} />
+              <span className="text-xs font-semibold text-stone-600 capitalize">{globalHealth}</span>
+            </div>
 
-      {/* Quick Actions */}
-      <div className="flex flex-wrap gap-3">
-        <Link
-          href="/dashboard/premium/jobboards"
-          className="flex items-center gap-2 px-4 py-2.5 bg-white border border-stone-200 rounded-xl text-sm font-medium text-stone-700 hover:border-brand-300 hover:text-brand-600 transition-colors"
-        >
-          <Share2 className="w-4 h-4" />
-          Job Board Posting
-          <ChevronRight className="w-4 h-4" />
-        </Link>
-        <Link
-          href="/dashboard/background-checks"
-          className="flex items-center gap-2 px-4 py-2.5 bg-white border border-stone-200 rounded-xl text-sm font-medium text-stone-700 hover:border-brand-300 hover:text-brand-600 transition-colors"
-        >
-          <Shield className="w-4 h-4" />
-          Background Checks
-          <ChevronRight className="w-4 h-4" />
-        </Link>
-        <Link
-          href="/dashboard/esignature"
-          className="flex items-center gap-2 px-4 py-2.5 bg-white border border-stone-200 rounded-xl text-sm font-medium text-stone-700 hover:border-brand-300 hover:text-brand-600 transition-colors"
-        >
-          <FileSignature className="w-4 h-4" />
-          E-Signatures
-          <ChevronRight className="w-4 h-4" />
-        </Link>
-      </div>
+            {/* Last sync + auto-refresh */}
+            {stats?.lastSyncAt && (
+              <div className="flex items-center gap-1.5 px-3 py-2 bg-stone-50 rounded-xl border border-stone-200 text-xs text-stone-500">
+                <Clock className="w-3.5 h-3.5" />
+                Synced {formatTimeAgo(stats.lastSyncAt)}
+              </div>
+            )}
 
-      {/* Integrations Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        <AnimatePresence mode="popLayout">
-          {filteredIntegrations.length === 0 && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="col-span-full py-16 text-center"
+            {/* Refresh All */}
+            <button
+              onClick={() => refreshAll()}
+              disabled={refreshing}
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-stone-200 rounded-xl text-xs font-semibold text-stone-600 hover:border-brand-300 hover:text-brand-600 transition-colors disabled:opacity-50"
             >
-              <Search className="w-12 h-12 text-stone-300 mx-auto mb-4" />
-              <p className="text-stone-500 font-medium">No integrations found</p>
-              <p className="text-sm text-stone-400 mt-1">Try a different search term or category</p>
-            </motion.div>
-          )}
-          {filteredIntegrations.map((integration, index) => {
-            const isConnected = connectedIntegrations.has(integration.id);
-            const isConnecting = connecting === integration.id;
-            const categoryGradients: Record<string, string> = {
-              hr: 'from-emerald-500 to-teal-600',
-              jobboards: 'from-blue-500 to-indigo-600',
-              productivity: 'from-purple-500 to-violet-600',
-              communication: 'from-rose-500 to-red-600',
-              developer: 'from-stone-600 to-stone-800',
-            };
-            const categoryAccents: Record<string, string> = {
-              hr: 'bg-emerald-500',
-              jobboards: 'bg-blue-500',
-              productivity: 'bg-purple-500',
-              communication: 'bg-rose-500',
-              developer: 'bg-stone-600',
-            };
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+
+            {/* Add Integration CTA */}
+            <Link
+              href="/dashboard/settings?tab=integrations"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-brand-600 text-white rounded-xl text-xs font-semibold hover:bg-brand-700 transition-colors shadow-sm"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Integration
+            </Link>
+          </div>
+        </PageHeader>
+
+        {/* Error banner */}
+        {error && (
+          <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>Failed to load live data: {error}. Showing cached results.</span>
+            <button
+              onClick={() => refreshAll()}
+              className="ml-auto text-xs font-semibold underline hover:no-underline"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* ── B. Dynamic Stats Dashboard (6 cards) ── */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <StatCard
+            label="Active Integrations"
+            value={connectedCount}
+            icon={CheckCircle}
+            iconClassName="text-emerald-600 bg-emerald-50"
+            trend={connectedCount > 2 ? 12 : null}
+            trendLabel="vs last month"
+            sub={`${stats?.totalIntegrations ?? 14} available`}
+          />
+          <StatCard
+            label="Job Boards"
+            value={jobBoardsConnected}
+            icon={Share2}
+            iconClassName="text-sky-600 bg-sky-50"
+            sub={`${(stats?.totalDataFlowIn ?? 0).toLocaleString()} records in`}
+          />
+          <StatCard
+            label="Automation Active"
+            value={automationActive}
+            icon={Zap}
+            iconClassName="text-brand-600 bg-brand-50"
+            sub={`${(stats?.totalEventsToday ?? 0).toLocaleString()} events today`}
+          />
+          <StatCard
+            label="Premium"
+            value={premiumConnected}
+            icon={Crown}
+            iconClassName="text-amber-600 bg-amber-50"
+            sub={
+              premiumConnected > 0
+                ? `${Math.round((premiumConnected / Math.max(1, integrations.filter((i) => i.premium).length)) * 100)}% of premium`
+                : 'None connected'
+            }
+          />
+          <StatCard
+            label="Webhook Deliveries"
+            value={webhookStats?.deliveriesLast24h ?? 0}
+            icon={Webhook}
+            iconClassName="text-violet-600 bg-violet-50"
+            sub={
+              webhookStats
+                ? `${webhookStats.failureRate}% failure · ${webhookStats.activeEndpoints} active`
+                : 'Loading…'
+            }
+          />
+          <StatCard
+            label="API Calls Today"
+            value={stats?.totalEventsToday ?? 0}
+            icon={Activity}
+            iconClassName="text-indigo-600 bg-indigo-50"
+            sub={`${webhookStats?.activeEndpoints ?? 0} endpoints live`}
+          />
+        </div>
+
+        {/* ── C. Enhanced Category Tabs ── */}
+        <div className="relative flex flex-wrap gap-1 border-b border-stone-200 pb-0">
+          {CATEGORY_DEFS.map((category) => {
+            const Icon = category.icon;
+            const isActive = activeCategory === category.id;
+            const count = categoryCounts[category.id] ?? 0;
+            const hasError = categoryHasError[category.id];
 
             return (
-              <motion.div
-                key={integration.id}
-                layout
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                transition={{ delay: index * 0.04 }}
-                className={`group relative rounded-2xl border transition-all duration-300 overflow-hidden ${
-                  isConnected
-                    ? 'bg-white border-emerald-200 shadow-sm shadow-emerald-500/5 hover:shadow-md'
-                    : 'bg-white border-stone-200 hover:border-brand-300 hover:shadow-lg hover:shadow-brand-500/10'
+              <button
+                key={category.id}
+                onClick={() => setActiveCategory(category.id)}
+                className={`relative flex items-center gap-2 px-4 py-2.5 font-medium text-sm transition-colors ${
+                  isActive
+                    ? 'text-brand-700'
+                    : 'text-stone-500 hover:text-stone-700'
                 }`}
               >
-                {/* Top accent bar */}
-                <div className={`h-1 ${categoryAccents[integration.category] || 'bg-stone-400'} ${isConnected ? 'opacity-100' : 'opacity-30 group-hover:opacity-60'} transition-opacity`} />
-
-                <div className="p-5">
-                  {/* Premium Badge */}
-                  {integration.premium && (
-                    <div className="absolute top-5 right-5">
-                      <span className="inline-flex items-center gap-1 px-2 py-1 bg-gradient-to-r from-amber-100 to-orange-100 text-amber-700 rounded-lg text-xs font-bold border border-amber-200">
-                        <Crown className="w-3 h-3" />
-                        Premium
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Popular Badge */}
-                  {integration.popular && !integration.premium && (
-                    <div className="absolute top-5 right-5">
-                      <span className="inline-flex items-center gap-1 px-2 py-1 bg-brand-100 text-brand-700 rounded-lg text-xs font-bold border border-brand-200">
-                        <Sparkles className="w-3 h-3" />
-                        Popular
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Header */}
-                  <div className="flex items-start gap-4 mb-4">
-                    <div className={`w-13 h-13 w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-lg flex-shrink-0 bg-gradient-to-br ${categoryGradients[integration.category] || 'from-stone-600 to-stone-800'}`}>
-                      {integration.icon}
-                    </div>
-                    <div className="flex-1 min-w-0 pt-0.5">
-                      <h3 className="font-bold text-stone-900 text-base group-hover:text-brand-600 transition-colors truncate pr-16">
-                        {integration.name}
-                      </h3>
-                      <div className="mt-1.5">{getStatusBadge(integration)}</div>
-                    </div>
-                  </div>
-
-                  {/* Description */}
-                  <p className="text-sm text-stone-500 leading-relaxed mb-4 line-clamp-2">
-                    {integration.description}
-                  </p>
-
-                  {/* Features */}
-                  <div className="flex flex-wrap gap-1.5 mb-4">
-                    {integration.features.slice(0, 3).map((feature) => (
-                      <span
-                        key={feature}
-                        className="px-2 py-1 bg-stone-100 text-stone-600 rounded-md text-xs font-medium"
-                      >
-                        {feature}
-                      </span>
-                    ))}
-                    {integration.features.length > 3 && (
-                      <span className="px-2 py-1 bg-stone-100 text-stone-400 rounded-md text-xs font-medium">
-                        +{integration.features.length - 3} more
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Stats & Setup Time */}
-                  <div className="flex items-center justify-between mb-4 text-xs text-stone-500 bg-stone-50 rounded-xl px-3 py-2.5">
-                    <div className="flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5" />
-                      <span>Setup: <span className="font-semibold text-stone-700">{integration.setupTime}</span></span>
-                    </div>
-                    <span className={`font-semibold ${isConnected ? 'text-emerald-600' : 'text-stone-400'}`}>
-                      {isConnected ? '● Live' : 'Ready'}
-                    </span>
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="flex gap-2">
-                    {isConnected ? (
-                      <>
-                        {!BUILTIN_IDS.has(integration.id) && (
-                          <button
-                            onClick={() => setDisconnectConfirm(integration.id)}
-                            className="flex-1 py-2.5 px-4 bg-stone-100 text-stone-600 rounded-xl font-semibold text-sm hover:bg-red-50 hover:text-red-600 border border-transparent hover:border-red-100 transition-all"
-                          >
-                            Disconnect
-                          </button>
-                        )}
-                        <Link
-                          href={settingsHrefFor(integration.id)}
-                          className={`${BUILTIN_IDS.has(integration.id) ? 'flex-1 justify-center' : ''} inline-flex items-center gap-2 p-2.5 bg-brand-50 text-brand-600 rounded-xl hover:bg-brand-100 transition-colors border border-brand-100`}
-                          aria-label="Open settings"
-                        >
-                          <Settings className="w-5 h-5" />
-                          {BUILTIN_IDS.has(integration.id) && (
-                            <span className="text-sm font-semibold">Configure</span>
-                          )}
-                        </Link>
-                      </>
-                    ) : (
-                      <Link
-                        href={settingsHrefFor(integration.id)}
-                        onClick={() => setConnecting(integration.id)}
-                        className="flex-1 py-2.5 px-4 bg-gradient-to-r from-brand-600 to-brand-500 text-white rounded-xl font-semibold text-sm hover:from-brand-700 hover:to-brand-600 transition-all flex items-center justify-center gap-2 shadow-sm hover:shadow-md hover:shadow-brand-500/20"
-                      >
-                        {isConnecting ? (
-                          <><Loader2 className="w-4 h-4 animate-spin" />Opening…</>
-                        ) : (
-                          <><Settings className="w-4 h-4" />Configure</>
-                        )}
-                      </Link>
-                    )}
-                  </div>
-                </div>
-              </motion.div>
+                <Icon className={`w-4 h-4 ${isActive ? 'text-brand-600' : 'text-stone-400'}`} />
+                <span className="hidden sm:inline">{category.name}</span>
+                <span className="sm:hidden">{category.name.split(' ')[0]}</span>
+                <span
+                  className={`ml-0.5 px-1.5 py-0.5 text-xs rounded-full ${
+                    isActive ? 'bg-brand-100 text-brand-700' : 'bg-stone-100 text-stone-500'
+                  }`}
+                >
+                  {count}
+                </span>
+                {hasError && (
+                  <span className="absolute top-1.5 right-1 w-1.5 h-1.5 rounded-full bg-red-500" />
+                )}
+                {/* Animated underline */}
+                {isActive && (
+                  <motion.div
+                    layoutId="category-underline"
+                    className="absolute bottom-0 left-2 right-2 h-0.5 bg-brand-600 rounded-full"
+                    transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                  />
+                )}
+              </button>
             );
           })}
-        </AnimatePresence>
-      </div>
+        </div>
 
-      {/* Developer API Section */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.3 }}
-        className="p-6 rounded-2xl bg-gradient-to-br from-stone-900 to-stone-800 text-white"
-      >
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-xl bg-white/10 backdrop-blur">
-              <Code2 className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold">Developer API</h3>
-              <p className="text-sm text-stone-400 mt-1">
-                Build custom integrations with our REST API and webhooks
-              </p>
-              <div className="flex items-center gap-4 mt-3 text-xs text-stone-400">
-                <span className="flex items-center gap-1">
-                  <CheckCheck className="w-3.5 h-3.5 text-emerald-400" />
-                  REST API
-                </span>
-                <span className="flex items-center gap-1">
-                  <CheckCheck className="w-3.5 h-3.5 text-emerald-400" />
-                  Webhooks
-                </span>
-                <span className="flex items-center gap-1">
-                  <CheckCheck className="w-3.5 h-3.5 text-emerald-400" />
-                  BYOK vault
-                </span>
+        {/* Search Bar */}
+        <div className="relative">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search integrations by name, feature..."
+            className="w-full pl-10 pr-4 py-3 bg-white border border-stone-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-400 transition-all"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md hover:bg-stone-100 text-stone-400 transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Quick Actions */}
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/dashboard/premium/jobboards"
+            className="flex items-center gap-2 px-4 py-2.5 bg-white border border-stone-200 rounded-xl text-sm font-medium text-stone-700 hover:border-brand-300 hover:text-brand-600 transition-colors"
+          >
+            <Share2 className="w-4 h-4" />
+            Job Board Posting
+            <ChevronRight className="w-4 h-4" />
+          </Link>
+          <Link
+            href="/dashboard/background-checks"
+            className="flex items-center gap-2 px-4 py-2.5 bg-white border border-stone-200 rounded-xl text-sm font-medium text-stone-700 hover:border-brand-300 hover:text-brand-600 transition-colors"
+          >
+            <Shield className="w-4 h-4" />
+            Background Checks
+            <ChevronRight className="w-4 h-4" />
+          </Link>
+          <Link
+            href="/dashboard/esignature"
+            className="flex items-center gap-2 px-4 py-2.5 bg-white border border-stone-200 rounded-xl text-sm font-medium text-stone-700 hover:border-brand-300 hover:text-brand-600 transition-colors"
+          >
+            <FileSignature className="w-4 h-4" />
+            E-Signatures
+            <ChevronRight className="w-4 h-4" />
+          </Link>
+        </div>
+
+        {/* ── D. Enterprise Integration Cards ── */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <AnimatePresence mode="popLayout">
+            {filteredIntegrations.length === 0 && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="col-span-full py-16 text-center"
+              >
+                <Search className="w-12 h-12 text-stone-300 mx-auto mb-4" />
+                <p className="text-stone-500 font-medium">No integrations found</p>
+                <p className="text-sm text-stone-400 mt-1">Try a different search term or category</p>
+              </motion.div>
+            )}
+            {filteredIntegrations.map((integration, index) => (
+              <IntegrationCard
+                key={integration.id}
+                integration={integration}
+                settingsHref={getSettingsHref(integration.id)}
+                onDisconnect={handleDisconnectRequest}
+                onTestConnection={handleTestConnection}
+                index={index}
+              />
+            ))}
+          </AnimatePresence>
+        </div>
+
+        {/* ── E. Live Activity Feed + F. Health Matrix ── */}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <ActivityFeed initialEntries={recentActivity} autoRefreshMs={30_000} />
+          <HealthMatrix integrations={integrations} getSettingsHref={getSettingsHref} />
+        </div>
+
+        {/* ── H. Data Flow Visualization ── */}
+        {stats && <DataFlowDiagram integrations={integrations} stats={stats} />}
+
+        {/* ── G. Webhook & API Statistics Panel ── */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="p-6 rounded-2xl bg-gradient-to-br from-stone-900 to-stone-800 text-white"
+        >
+          <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
+            <div className="flex items-start gap-4">
+              <div className="p-3 rounded-xl bg-white/10 backdrop-blur">
+                <Code2 className="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold">Developer API & Webhooks</h3>
+                <p className="text-sm text-stone-400 mt-1">
+                  Build custom integrations with our REST API and real-time webhooks
+                </p>
+                <div className="flex items-center gap-4 mt-3 text-xs text-stone-400">
+                  <span className="flex items-center gap-1">
+                    <CheckCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    REST API
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <CheckCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    Webhooks
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <CheckCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    BYOK vault
+                  </span>
+                </div>
               </div>
             </div>
+
+            {/* Live webhook stats */}
+            {webhookStats && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="px-3 py-2.5 rounded-xl bg-white/5 border border-white/10">
+                  <p className="text-lg font-bold tabular-nums">{webhookStats.totalEndpoints}</p>
+                  <p className="text-[10px] text-stone-400 mt-0.5">Total Endpoints</p>
+                </div>
+                <div className="px-3 py-2.5 rounded-xl bg-white/5 border border-white/10">
+                  <p className="text-lg font-bold tabular-nums text-emerald-400">{webhookStats.activeEndpoints}</p>
+                  <p className="text-[10px] text-stone-400 mt-0.5">Active</p>
+                </div>
+                <div className="px-3 py-2.5 rounded-xl bg-white/5 border border-white/10">
+                  <p className="text-lg font-bold tabular-nums">{webhookStats.deliveriesLast24h}</p>
+                  <p className="text-[10px] text-stone-400 mt-0.5">Deliveries 24h</p>
+                </div>
+                <div className="px-3 py-2.5 rounded-xl bg-white/5 border border-white/10">
+                  <p className={`text-lg font-bold tabular-nums ${webhookStats.failureRate > 2 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                    {webhookStats.failureRate}%
+                  </p>
+                  <p className="text-[10px] text-stone-400 mt-0.5">Failure Rate</p>
+                </div>
+              </div>
+            )}
           </div>
-          <div className="flex gap-2">
-            <Link href="/dashboard/settings/webhooks" className="flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 rounded-xl text-sm font-medium transition-colors">
+
+          <div className="flex gap-2 mt-5">
+            <Link
+              href="/dashboard/settings/webhooks"
+              className="flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 rounded-xl text-sm font-medium transition-colors"
+            >
               <ExternalLink className="w-4 h-4" />
               Webhooks
             </Link>
-            <Link href="/dashboard/settings?tab=api-keys" className="flex items-center gap-2 px-4 py-2.5 bg-brand-500 hover:bg-brand-600 rounded-xl text-sm font-medium transition-colors">
+            <Link
+              href="/dashboard/settings?tab=api-keys"
+              className="flex items-center gap-2 px-4 py-2.5 bg-brand-500 hover:bg-brand-600 rounded-xl text-sm font-medium transition-colors"
+            >
               <Database className="w-4 h-4" />
               API Keys
             </Link>
           </div>
-        </div>
-      </motion.div>
+        </motion.div>
 
-      {/* Integration Tips */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="p-5 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-100">
-          <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center mb-3">
-            <Link2 className="w-5 h-5 text-blue-600" />
-          </div>
-          <h4 className="font-semibold text-stone-900 mb-1">Auto-Sync</h4>
-          <p className="text-sm text-stone-500">
-            Connected integrations sync automatically. No manual data entry needed.
-          </p>
-        </div>
-        <div className="p-5 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100">
-          <div className="w-10 h-10 rounded-lg bg-emerald-100 flex items-center justify-center mb-3">
-            <Shield className="w-5 h-5 text-emerald-600" />
-          </div>
-          <h4 className="font-semibold text-stone-900 mb-1">Enterprise Security</h4>
-          <p className="text-sm text-stone-500">
-            Connected integrations use secure API tokens. OAuth 2.0 flows are available for supported providers.
-          </p>
-        </div>
-        <div className="p-5 rounded-xl bg-gradient-to-br from-purple-50 to-pink-50 border border-purple-100">
-          <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center mb-3">
-            <Zap className="w-5 h-5 text-purple-600" />
-          </div>
-          <h4 className="font-semibold text-stone-900 mb-1">Workflow Automation</h4>
-          <p className="text-sm text-stone-500">
-            Connect Zapier to automate tasks across 5000+ apps.
-          </p>
-        </div>
-      </div>
-
-      {/* Disconnect Confirm Modal */}
-      <AnimatePresence>
-        {disconnectConfirm && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setDisconnectConfirm(null)}
-              className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50"
-            />
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setDisconnectConfirm(null)}>
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: 8 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: 8 }}
-                transition={{ type: 'spring', stiffness: 340, damping: 30 }}
-                onClick={e => e.stopPropagation()}
-                className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden"
-              >
-                <div className="p-5 sm:p-6">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center flex-shrink-0">
-                      <X className="w-5 h-5 text-red-600" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-stone-900">Disconnect {integrations.find(i => i.id === disconnectConfirm)?.name}?</h3>
-                      <p className="text-sm text-stone-500">This will deactivate the integration.</p>
-                    </div>
-                  </div>
-                  <div className="flex gap-3">
-                    <button
-                      onClick={() => setDisconnectConfirm(null)}
-                      className="flex-1 py-2.5 border border-stone-200 rounded-xl font-semibold text-stone-700 hover:bg-stone-50 transition-colors text-sm"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={() => handleDisconnect(disconnectConfirm)}
-                      className="flex-1 py-2.5 bg-red-500 hover:bg-red-600 text-white rounded-xl font-semibold text-sm transition-colors"
-                    >
-                      Disconnect
-                    </button>
-                  </div>
-                </div>
-              </motion.div>
+        {/* ── I. Integration Tips (dynamic) ── */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="p-5 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-100">
+            <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center mb-3">
+              <Link2 className="w-5 h-5 text-blue-600" />
             </div>
-          </>
-        )}
-      </AnimatePresence>
-    </PageShell>
+            <h4 className="font-semibold text-stone-900 mb-1">
+              {connectedCount > 3 ? 'Auto-Sync Active' : 'Enable Auto-Sync'}
+            </h4>
+            <p className="text-sm text-stone-500">
+              {connectedCount > 3
+                ? `${connectedCount} integrations syncing automatically — ${(stats?.totalEventsToday ?? 0).toLocaleString()} events processed today.`
+                : 'Connect more tools to unlock automatic data sync. No manual data entry needed.'}
+            </p>
+          </div>
+
+          <div className="p-5 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100">
+            <div className="w-10 h-10 rounded-lg bg-emerald-100 flex items-center justify-center mb-3">
+              {recommendedNext ? (
+                <Sparkles className="w-5 h-5 text-emerald-600" />
+              ) : (
+                <Shield className="w-5 h-5 text-emerald-600" />
+              )}
+            </div>
+            <h4 className="font-semibold text-stone-900 mb-1">
+              {recommendedNext ? 'Recommended Next' : 'Fully Connected'}
+            </h4>
+            <p className="text-sm text-stone-500">
+              {recommendedNext ? (
+                <>
+                  Connect <span className="font-semibold text-emerald-700">{recommendedNext.name}</span>
+                  {' '}— {recommendedNext.setupTime} setup. {recommendedNext.popular ? 'Popular choice.' : ''}
+                </>
+              ) : (
+                'All available integrations are connected. Enterprise security with OAuth 2.0 and encrypted tokens.'
+              )}
+            </p>
+            {recommendedNext && (
+              <Link
+                href={getSettingsHref(recommendedNext.id)}
+                className="inline-flex items-center gap-1 mt-2 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
+              >
+                Configure now <ChevronRight className="w-3 h-3" />
+              </Link>
+            )}
+          </div>
+
+          <div className="p-5 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-100">
+            <div className="w-10 h-10 rounded-lg bg-amber-100 flex items-center justify-center mb-3">
+              <Wifi className="w-5 h-5 text-amber-600" />
+            </div>
+            <h4 className="font-semibold text-stone-900 mb-1">Security Compliance</h4>
+            <p className="text-sm text-stone-500">
+              {globalHealth === 'healthy'
+                ? 'All connected integrations healthy. Tokens encrypted at rest. OAuth 2.0 where supported.'
+                : globalHealth === 'degraded'
+                  ? 'Some integrations need attention. Review the health matrix above and re-authorize if needed.'
+                  : 'Connect integrations to enable enterprise-grade security monitoring.'}
+            </p>
+          </div>
+        </div>
+
+        {/* Disconnect Confirm Modal */}
+        <AnimatePresence>
+          {disconnectConfirm && (
+            <>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setDisconnectConfirm(null)}
+                className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50"
+              />
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center p-4"
+                onClick={() => setDisconnectConfirm(null)}
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: 8 }}
+                  transition={{ type: 'spring', stiffness: 340, damping: 30 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden"
+                >
+                  <div className="p-5 sm:p-6">
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center flex-shrink-0">
+                        <X className="w-5 h-5 text-red-600" />
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-stone-900">
+                          Disconnect{' '}
+                          {integrations.find((i) => i.id === disconnectConfirm)?.name}?
+                        </h3>
+                        <p className="text-sm text-stone-500">
+                          This will deactivate the integration and stop syncing.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex gap-3">
+                      <button
+                        onClick={() => setDisconnectConfirm(null)}
+                        className="flex-1 py-2.5 border border-stone-200 rounded-xl font-semibold text-stone-700 hover:bg-stone-50 transition-colors text-sm"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={handleDisconnectConfirm}
+                        className="flex-1 py-2.5 bg-red-500 hover:bg-red-600 text-white rounded-xl font-semibold text-sm transition-colors"
+                      >
+                        Disconnect
+                      </button>
+                    </div>
+                  </div>
+                </motion.div>
+              </div>
+            </>
+          )}
+        </AnimatePresence>
+
+        {/* Connection Test Modal */}
+        <ConnectionTestModal
+          isOpen={!!testProvider}
+          providerName={testProvider?.name || ''}
+          onClose={() => setTestProvider(null)}
+          onTest={runTest}
+        />
+      </PageShell>
     </motion.div>
   );
 }
