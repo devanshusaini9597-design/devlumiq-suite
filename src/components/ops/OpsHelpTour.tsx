@@ -14,34 +14,34 @@ export type TourStep = {
 const DEFAULT_STEPS: TourStep[] = [
   {
     id: 'welcome',
-    title: 'Welcome to the Command Center',
-    body: 'This is your platform operations console for this installation. Use the sidebar to move between Overview, Organizations, Licenses, and Audit — the same workflows enterprise operators expect.',
+    title: 'Command Center',
+    body: 'This is the control plane for the installation: live posture, organization directory, licensing, and the operator audit trail.',
   },
   {
     id: 'metrics',
-    title: 'Operational metrics',
-    body: 'Registry figures come from this installation’s database. Live ATS and Live HRMS figures are pulled from connected applications. Empty registry with live activity usually means demo data has not been synced yet.',
+    title: 'Live telemetry',
+    body: 'Organization and user counts come from the platform registry. Requisitions, candidates, and workforce figures stream from connected ATS and HRMS services.',
     target: '[data-tour="metrics"]',
     tab: 'overview',
   },
   {
     id: 'tenants',
     title: 'Organization directory',
-    body: 'Organizations are companies that registered on this domain. They are not software buyers on other domains. Open a row to manage plans, modules, impersonation, and suspension.',
+    body: 'These are companies registered on this installation. Open a row to govern plans, modules, impersonation, and lifecycle status. Software buyers on separate installs are not listed here.',
     target: '[data-tour="tenants"]',
     tab: 'tenants',
   },
   {
     id: 'licenses',
-    title: 'Vendor licenses',
-    body: 'On your vendor hub, issue license keys to client installations. You will see their domain, last heartbeat, and organization count only — never their end-customer records.',
+    title: 'License administration',
+    body: 'On a vendor hub, issue entitlement keys to client installations. You will see domain, heartbeat, and organization count only — never their end-customer records.',
     target: '[data-tour="tab-licenses"]',
     tab: 'licenses',
   },
   {
     id: 'sync',
-    title: 'Sync registry',
-    body: 'Import existing ATS and HRMS organizations into the platform registry so they appear in the organization directory and can be managed from one place.',
+    title: 'Registry synchronization',
+    body: 'Import existing ATS and HRMS organizations into the platform registry so they can be administered from a single control plane.',
     target: '[data-tour="sync"]',
   },
 ];

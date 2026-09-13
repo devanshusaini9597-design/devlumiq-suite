@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   KeyRound, Loader2, Plus, Copy, Check, ChevronDown, ChevronRight, Ban,
+  ShieldCheck, Radio, Building2, CircleOff,
 } from 'lucide-react';
 
 interface VendorInstallRow {
@@ -134,10 +135,10 @@ export default function LicensesPanel({ onFlash }: { onFlash: (msg: string) => v
     return (
       <div className="ops-card p-8 text-center max-w-lg mx-auto">
         <KeyRound className="w-10 h-10 mx-auto mb-4" style={{ color: 'var(--ops-fg-subtle)' }} />
-        <h3 className="text-sm font-semibold mb-2" style={{ color: 'var(--ops-fg)' }}>Vendor mode is not enabled</h3>
+        <h3 className="text-sm font-semibold mb-2" style={{ color: 'var(--ops-fg)' }}>Vendor authority is not enabled</h3>
         <p className="text-xs leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>
-          Set <code className="ops-badge">PLATFORM_VENDOR_MODE=true</code> on your sales hub to issue and manage licenses.
-          Client installations should use <code className="ops-badge">PLATFORM_LICENSE_KEY</code> and
+          Set <code className="ops-badge">PLATFORM_VENDOR_MODE=true</code> on the sales hub to issue and administer client entitlements.
+          Client installations should present <code className="ops-badge">PLATFORM_LICENSE_KEY</code> and
           <code className="ops-badge">PLATFORM_VENDOR_HUB_URL</code> instead.
         </p>
       </div>
@@ -149,14 +150,17 @@ export default function LicensesPanel({ onFlash }: { onFlash: (msg: string) => v
       {summary && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { label: 'Active licenses', value: summary.active },
-            { label: 'Revoked', value: summary.revoked },
-            { label: 'Installs', value: summary.installs },
-            { label: 'Online (24h)', value: summary.online24h },
+            { label: 'Active entitlements', value: summary.active, icon: ShieldCheck },
+            { label: 'Revoked keys', value: summary.revoked, icon: CircleOff },
+            { label: 'Client installations', value: summary.installs, icon: Building2 },
+            { label: 'Online in 24 hours', value: summary.online24h, icon: Radio },
           ].map((s) => (
             <div key={s.label} className="ops-card p-4">
-              <p className="text-2xl font-semibold tabular-nums" style={{ color: 'var(--ops-fg)' }}>{s.value}</p>
-              <p className="text-xs mt-1" style={{ color: 'var(--ops-fg-subtle)' }}>{s.label}</p>
+              <div className="ops-icon-tile mb-3">
+                <s.icon className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+              </div>
+              <p className="text-2xl font-semibold tabular-nums tracking-tight" style={{ color: 'var(--ops-fg)' }}>{s.value}</p>
+              <p className="text-xs mt-1 font-medium" style={{ color: 'var(--ops-fg-subtle)' }}>{s.label}</p>
             </div>
           ))}
         </div>
@@ -186,7 +190,7 @@ export default function LicensesPanel({ onFlash }: { onFlash: (msg: string) => v
       <form onSubmit={create} className="ops-card p-5 space-y-3">
         <div className="flex items-center gap-2 mb-1">
           <Plus className="w-4 h-4" style={{ color: 'var(--ops-accent)' }} />
-          <h3 className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>Issue a license</h3>
+          <h3 className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>Issue entitlement key</h3>
         </div>
         <div className="grid sm:grid-cols-2 gap-3">
           <div>
@@ -238,15 +242,15 @@ export default function LicensesPanel({ onFlash }: { onFlash: (msg: string) => v
         </div>
         <button type="submit" disabled={creating} className="ops-btn ops-btn-primary">
           {creating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
-          Create license key
+          Issue license key
         </button>
       </form>
 
       <div className="ops-card overflow-hidden">
         <div className="px-5 py-4 border-b" style={{ borderColor: 'var(--ops-border)' }}>
-          <h3 className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>Issued licenses</h3>
+          <h3 className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>Issued entitlements</h3>
           <p className="text-xs mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>
-            Client installations report domain and organization count only. End-customer records remain on their deployment.
+            Client installations report domain, heartbeat, and organization count only. End-customer records remain on their deployment.
           </p>
         </div>
         {licenses.length === 0 ? (

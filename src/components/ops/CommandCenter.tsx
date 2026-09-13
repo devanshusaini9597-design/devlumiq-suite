@@ -8,7 +8,8 @@ import {
   X, LogIn, ScrollText, RotateCcw, CreditCard, ToggleLeft, ToggleRight,
   Database, AlertTriangle, WifiOff, Link2, KeyRound, Trash2, Sparkles,
   LayoutDashboard, Activity, ChevronRight, Menu, PanelLeftClose,
-  CheckCircle2, CircleDot, Download, Columns3, Rows3, Filter, CheckSquare,
+  CheckCircle2, Download, Columns3, Rows3, Filter, CheckSquare,
+  Clock, Globe, Radio, Gauge, Network, Shield, CalendarClock,
 } from 'lucide-react';
 import { OpsThemeProvider, OpsThemeToggle } from '@/components/ops/OpsTheme';
 import LicensesPanel from '@/components/ops/LicensesPanel';
@@ -37,6 +38,8 @@ interface Stats {
     platformTenants: number;
     platformUsers: number;
     newTenantsLast30d: number;
+    atsTenants?: number | null;
+    hrmsTenants?: number | null;
     atsJobs: number | null;
     atsCandidates: number | null;
     hrmsEmployees: number | null;
@@ -208,10 +211,10 @@ const NAV_ITEMS: Array<{
   tour?: string;
   description: string;
 }> = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard, description: 'Health, KPIs, and system status' },
-  { id: 'tenants', label: 'Organizations', icon: Building2, tour: 'tenants', description: 'Directory, plans, and lifecycle' },
-  { id: 'licenses', label: 'Licenses', icon: KeyRound, tour: 'tab-licenses', description: 'Vendor keys and install heartbeats' },
-  { id: 'audit', label: 'Audit log', icon: ScrollText, tour: 'audit', description: 'Operator actions and changes' },
+  { id: 'overview', label: 'Command Center', icon: LayoutDashboard, description: 'Live installation posture' },
+  { id: 'tenants', label: 'Organizations', icon: Building2, tour: 'tenants', description: 'Tenants, plans, and access' },
+  { id: 'licenses', label: 'Licensing', icon: KeyRound, tour: 'tab-licenses', description: 'Keys, entitlements, installs' },
+  { id: 'audit', label: 'Audit trail', icon: ScrollText, tour: 'audit', description: 'Operator change history' },
 ];
 
 function moduleMeta(key: string) {
@@ -233,6 +236,22 @@ function initials(name: string) {
     .slice(0, 2)
     .map((p) => p[0]?.toUpperCase() ?? '')
     .join('') || 'OP';
+}
+
+function relativeTime(date: Date | null) {
+  if (!date) return 'Awaiting first refresh';
+  const seconds = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000));
+  if (seconds < 8) return 'Updated just now';
+  if (seconds < 60) return `Updated ${seconds}s ago`;
+  if (seconds < 3600) return `Updated ${Math.floor(seconds / 60)}m ago`;
+  return `Updated ${Math.floor(seconds / 3600)}h ago`;
+}
+
+function greetingFor(now: Date) {
+  const hour = now.getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
 }
 
 function CommandCenterInner() {
@@ -289,6 +308,9 @@ function CommandCenterInner() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [prefsReady, setPrefsReady] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [nowTick, setNowTick] = useState(() => new Date());
+  const [silentRefreshing, setSilentRefreshing] = useState(false);
 
   useEffect(() => {
     setHost(window.location.host);
@@ -326,8 +348,10 @@ function CommandCenterInner() {
     setTenantPage(1);
   }, [debouncedSearch]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
+    const silent = !!opts?.silent;
+    if (silent) setSilentRefreshing(true);
+    else setLoading(true);
     try {
       const sessionRes = await fetch('/api/platform/session');
       const session = await sessionRes.json();
@@ -337,9 +361,9 @@ function CommandCenterInner() {
       }
       setOperator({ email: session.user.email, name: session.user.name });
       const [statsRes, tenantsRes, licRes] = await Promise.all([
-        fetch('/api/platform/super-admin/stats'),
-        fetch(`/api/platform/super-admin/tenants?search=${encodeURIComponent(debouncedSearch)}&page=${tenantPage}&limit=25`),
-        fetch('/api/platform/license/status'),
+        fetch('/api/platform/super-admin/stats', { cache: 'no-store' }),
+        fetch(`/api/platform/super-admin/tenants?search=${encodeURIComponent(debouncedSearch)}&page=${tenantPage}&limit=25`, { cache: 'no-store' }),
+        fetch('/api/platform/license/status', { cache: 'no-store' }),
       ]);
       if (statsRes.ok) setStats(await statsRes.json());
       if (tenantsRes.ok) {
@@ -352,41 +376,63 @@ function CommandCenterInner() {
         }
       }
       if (licRes.ok) setLicenseStatus(await licRes.json());
+      setLastUpdated(new Date());
       void maybeSendLicenseHeartbeat({
         operatorEmail: session.user.email,
         force: false,
       });
     } finally {
-      setLoading(false);
+      if (silent) setSilentRefreshing(false);
+      else setLoading(false);
     }
   }, [router, debouncedSearch, tenantPage]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    const clock = window.setInterval(() => setNowTick(new Date()), 1000);
+    return () => window.clearInterval(clock);
+  }, []);
+
+  useEffect(() => {
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      void load({ silent: true });
+    }, 30000);
+    return () => window.clearInterval(poll);
+  }, [load]);
 
   const loadAudit = useCallback(async () => {
     setAuditLoading(true);
     try {
-      const res = await fetch('/api/platform/super-admin/audit?limit=100');
+      const res = await fetch('/api/platform/super-admin/audit?limit=100', { cache: 'no-store' });
       if (res.ok) setAudit((await res.json()).entries);
     } finally {
       setAuditLoading(false);
     }
   }, []);
 
-  useEffect(() => { if (tab === 'audit') loadAudit(); }, [tab, loadAudit]);
+  useEffect(() => { if (tab === 'audit') void loadAudit(); }, [tab, loadAudit]);
 
-  // Prefetch a short audit preview for the overview
   useEffect(() => {
     if (tab !== 'overview' || audit.length > 0) return;
     void (async () => {
       try {
-        const res = await fetch('/api/platform/super-admin/audit?limit=5');
+        const res = await fetch('/api/platform/super-admin/audit?limit=5', { cache: 'no-store' });
         if (res.ok) setAudit((await res.json()).entries);
       } catch {
         /* ignore */
       }
     })();
   }, [tab, audit.length]);
+
+  useEffect(() => {
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      if (tab === 'audit' || tab === 'overview') void loadAudit();
+    }, 30000);
+    return () => window.clearInterval(poll);
+  }, [tab, loadAudit]);
 
   const flash = (msg: string) => {
     setNotice(msg);
@@ -711,7 +757,7 @@ function CommandCenterInner() {
     const atsOk = conn?.ats?.ok;
     const hrmsOk = conn?.hrms?.ok;
     if (atsOk === undefined && hrmsOk === undefined) return { label: 'Checking…', tone: 'muted' as const };
-    if (atsOk && hrmsOk) return { label: 'All systems linked', tone: 'ok' as const };
+    if (atsOk && hrmsOk) return { label: 'Operational', tone: 'ok' as const };
     if (atsOk || hrmsOk) return { label: 'Partial connectivity', tone: 'warn' as const };
     return { label: 'Apps unreachable', tone: 'danger' as const };
   }, [conn]);
@@ -719,59 +765,138 @@ function CommandCenterInner() {
   const recentAuditPreview = audit.slice(0, 5);
 
   const renderKpiGrid = () => (
-    <div className="grid grid-cols-2 xl:grid-cols-4 gap-3" data-tour="metrics">
+    <div className="ops-metric-grid" data-tour="metrics">
       {[
-        { label: 'Organizations', source: 'Registry', value: fmt(ov?.platformTenants), icon: Building2 },
-        { label: 'Platform users', source: 'Registry', value: fmt(ov?.platformUsers), icon: Users },
-        { label: 'Open positions', source: 'Live ATS', value: fmt(ov?.atsJobs), icon: Briefcase, offline: !!(conn?.ats && !conn.ats.ok) },
-        { label: 'Workforce', source: 'Live HRMS', value: fmt(ov?.hrmsEmployees), icon: UserCheck, offline: !!(conn?.hrms && !conn.hrms.ok) },
+        { label: 'Registered organizations', source: 'Platform registry', value: fmt(ov?.platformTenants), icon: Building2 },
+        { label: 'Workspace users', source: 'Identity directory', value: fmt(ov?.platformUsers), icon: Users },
+        { label: 'Open requisitions', source: 'Live ATS', value: fmt(ov?.atsJobs), icon: Briefcase, offline: !!(conn?.ats && !conn.ats.ok) },
+        { label: 'Active workforce', source: 'Live HRMS', value: fmt(ov?.hrmsEmployees), icon: UserCheck, offline: !!(conn?.hrms && !conn.hrms.ok) },
       ].map((s) => (
-        <div key={s.label} className="ops-card ops-kpi">
-          <div className="flex items-center justify-between mb-3">
+        <div key={s.label} className="ops-card ops-kpi ops-metric-card">
+          <div className="flex items-center justify-between mb-4">
             <div className="ops-icon-tile">
               <s.icon className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
             </div>
             <span className={`ops-badge ${s.offline ? 'ops-badge-warn' : 'ops-badge-accent'}`}>
-              {s.offline ? 'Offline' : s.source}
+              {s.offline ? 'Unreachable' : s.source}
             </span>
           </div>
           <p className="ops-kpi-value">{loading && !stats ? '…' : s.value}</p>
-          <p className="text-xs mt-1.5 font-medium" style={{ color: 'var(--ops-fg-subtle)' }}>{s.label}</p>
+          <p className="text-xs mt-2 font-medium" style={{ color: 'var(--ops-fg-subtle)' }}>{s.label}</p>
         </div>
       ))}
     </div>
   );
 
   const renderSecondaryStats = () => (
-    <div className="grid sm:grid-cols-3 gap-3">
+    <div className="ops-posture">
       {[
-        { icon: TrendingUp, value: fmt(ov?.newTenantsLast30d), label: 'New organizations · 30 days' },
-        { icon: Ban, value: fmt(ov?.suspendedTenants), label: 'Suspended organizations' },
-        { icon: Layers, value: fmt(ov?.atsCandidates), label: 'Candidates · Live ATS' },
+        { icon: TrendingUp, value: fmt(ov?.newTenantsLast30d), label: 'New organizations', hint: 'Last 30 days' },
+        { icon: Ban, value: fmt(ov?.suspendedTenants), label: 'Suspended tenants', hint: 'Access restricted' },
+        { icon: Layers, value: fmt(ov?.atsCandidates), label: 'Talent pipeline', hint: 'Candidates in ATS' },
+        { icon: Gauge, value: fmt(tenantTotal || ov?.platformTenants), label: 'Directory records', hint: 'Paginated registry' },
+        { icon: Shield, value: licenseStatus?.vendorMode ? fmt(licenseStatus.summary?.activeLicenses) : (licenseStatus?.status && licenseStatus.status !== 'NONE' ? licenseStatus.status : 'SaaS'), label: 'License posture', hint: licenseStatus?.vendorMode ? 'Vendor authority' : 'Installation mode' },
+        { icon: Activity, value: connectionSummary.label, label: 'Service health', hint: 'ATS + HRMS fabric' },
       ].map((s) => (
-        <div key={s.label} className="ops-card ops-stat-row">
+        <div key={s.label} className="ops-card ops-posture-item">
           <div className="ops-icon-tile ops-icon-tile-muted">
             <s.icon className="w-4 h-4" style={{ color: 'var(--ops-fg-subtle)' }} />
           </div>
           <div className="min-w-0">
-            <p className="text-xl font-semibold tabular-nums tracking-tight" style={{ color: 'var(--ops-fg)' }}>
+            <p className="text-lg font-semibold tabular-nums tracking-tight truncate" style={{ color: 'var(--ops-fg)' }}>
               {loading && !stats ? '…' : s.value}
             </p>
-            <p className="text-[11px] mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>{s.label}</p>
+            <p className="text-[11px] font-medium mt-0.5" style={{ color: 'var(--ops-fg)' }}>{s.label}</p>
+            <p className="text-[10px] mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>{s.hint}</p>
           </div>
         </div>
       ))}
     </div>
   );
 
+  const renderRegistryCoverage = () => {
+    const platform = ov?.platformTenants ?? 0;
+    const atsOrgs = ov?.atsTenants;
+    const hrmsOrgs = ov?.hrmsTenants;
+    const linkedAts = tenants.filter((t) => t.linked?.ats).length;
+    const linkedHrms = tenants.filter((t) => t.linked?.hrms).length;
+    const atsGap = typeof atsOrgs === 'number' ? Math.max(0, atsOrgs - platform) : null;
+    const hrmsGap = typeof hrmsOrgs === 'number' ? Math.max(0, hrmsOrgs - platform) : null;
+    const needsSync = (atsGap ?? 0) > 0 || (hrmsGap ?? 0) > 0;
+
+    const rows = [
+      {
+        icon: Building2,
+        product: 'Platform registry',
+        count: fmt(ov?.platformTenants),
+        note: 'Authoritative tenant records on this control plane',
+        tone: 'ok' as const,
+      },
+      {
+        icon: Briefcase,
+        product: 'ATS organizations',
+        count: conn?.ats && !conn.ats.ok ? '—' : fmt(atsOrgs),
+        note: atsGap && atsGap > 0
+          ? `${atsGap} ATS companies are not in the registry yet`
+          : `${linkedAts} directory rows on this page are ATS-linked`,
+        tone: atsGap && atsGap > 0 ? 'warn' as const : 'ok' as const,
+      },
+      {
+        icon: Users,
+        product: 'HRMS companies',
+        count: conn?.hrms && !conn.hrms.ok ? '—' : fmt(hrmsOrgs),
+        note: hrmsGap && hrmsGap > 0
+          ? `${hrmsGap} HRMS companies are not in the registry yet`
+          : `${linkedHrms} directory rows on this page are HRMS-linked`,
+        tone: hrmsGap && hrmsGap > 0 ? 'warn' as const : 'ok' as const,
+      },
+    ];
+
+    return (
+      <div className="ops-card p-5">
+        <div className="flex items-start justify-between gap-3 flex-wrap mb-4">
+          <div>
+            <h3 className="ops-panel-title">Registry coverage</h3>
+            <p className="ops-panel-sub">
+              Compare the platform directory with live ATS and HRMS tenant inventories
+            </p>
+          </div>
+          {needsSync ? (
+            <button type="button" onClick={syncRegistry} disabled={syncing} className="ops-btn ops-btn-primary">
+              {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Database className="w-3.5 h-3.5" />}
+              Import missing tenants
+            </button>
+          ) : (
+            <span className="ops-badge ops-badge-ok">Aligned</span>
+          )}
+        </div>
+        <div className="grid md:grid-cols-3 gap-3">
+          {rows.map((row) => (
+            <div key={row.product} className="ops-conn-card">
+              <div className="flex items-start justify-between gap-2">
+                <div className="ops-icon-tile">
+                  <row.icon className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+                </div>
+                <span className={`ops-badge ${row.tone === 'warn' ? 'ops-badge-warn' : 'ops-badge-ok'}`}>
+                  {row.tone === 'warn' ? 'Drift' : 'Live'}
+                </span>
+              </div>
+              <p className="ops-kpi-value mt-3">{loading && !stats ? '…' : row.count}</p>
+              <p className="text-sm font-semibold mt-1" style={{ color: 'var(--ops-fg)' }}>{row.product}</p>
+              <p className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--ops-fg-subtle)' }}>{row.note}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
   const renderTenantsPanel = () => (
     <div className="ops-card overflow-hidden" data-tour="tenants">
       <div className="ops-panel-head">
         <div className="min-w-0">
           <h3 className="ops-panel-title">Organization directory</h3>
-          <p className="ops-panel-sub">
-            SaaS customers on this installation only. Suspend and delete never touch Codester buyers on separate servers.
-          </p>
+          <p className="ops-panel-sub">Tenants provisioned on this installation</p>
         </div>
         <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
           <div className="relative">
@@ -1106,9 +1231,7 @@ function CommandCenterInner() {
       <div className="ops-panel-head">
         <div>
           <h3 className="ops-panel-title">Operator audit trail</h3>
-          <p className="ops-panel-sub">
-            Plan changes, suspensions, impersonation, and registry sync · retained for compliance review on this install
-          </p>
+          <p className="ops-panel-sub">Plan changes, access events, and registry synchronization</p>
         </div>
         <div className="flex items-center gap-1.5">
           <button
@@ -1160,250 +1283,305 @@ function CommandCenterInner() {
     </div>
   );
 
-  const renderOverview = () => (
-    <div className="space-y-5">
-      <div className="ops-hero">
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
-          <div className="min-w-0">
-            <p className="ops-kicker">Operations control plane</p>
+  const renderOverview = () => {
+    const pulseTone = connectionSummary.tone === 'ok' ? '' : connectionSummary.tone === 'warn' ? 'is-warn' : connectionSummary.tone === 'danger' ? 'is-danger' : '';
+    return (
+      <div className="space-y-5">
+        <section className="ops-hero ops-cc-hero">
+          <div className="relative z-[1]">
+            <p className="ops-kicker">Platform control plane</p>
             <h2 className="ops-hero-title">
-              {operator ? `Welcome back, ${operator.name.split(' ')[0]}` : 'Platform Command Center'}
+              {greetingFor(nowTick)}, {operator?.name?.split(' ')[0] || 'Operator'}
             </h2>
             <p className="ops-hero-sub">
-              Monitor installation health, manage SaaS organizations, assign plans and modules, and review operator activity — all from one enterprise console.
+              Monitor service health, tenant entitlements, and licensing for this installation.
+              Metrics refresh automatically from the live ATS, HRMS, and platform registry.
             </p>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
-            <span className={`ops-status-pill ops-status-${connectionSummary.tone}`}>
-              <CircleDot className="w-3.5 h-3.5" />
-              {connectionSummary.label}
-            </span>
-            <button type="button" onClick={syncRegistry} disabled={syncing} className="ops-btn ops-btn-primary" data-tour="sync">
-              {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Database className="w-3.5 h-3.5" />}
-              Sync registry
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {renderKpiGrid()}
-      {renderSecondaryStats()}
-
-      <div className="grid lg:grid-cols-3 gap-4">
-        <div className="ops-card p-5 lg:col-span-2">
-          <div className="flex items-center justify-between gap-3 mb-4">
-            <div>
-              <h3 className="ops-panel-title">Application connectivity</h3>
-              <p className="ops-panel-sub">Live reachability of ATS and HRMS service endpoints</p>
+            <div className="flex flex-wrap items-center gap-2 mt-5">
+              <button type="button" onClick={syncRegistry} disabled={syncing} className="ops-btn ops-btn-primary" data-tour="sync">
+                {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Database className="w-3.5 h-3.5" />}
+                Synchronize registry
+              </button>
+              <button type="button" className="ops-btn" onClick={() => void load()}>
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                Refresh telemetry
+              </button>
+              <button type="button" className="ops-btn" onClick={() => navigateTab('tenants')}>
+                <Building2 className="w-3.5 h-3.5" />
+                Open directory
+              </button>
             </div>
-            <Activity className="w-4 h-4" style={{ color: 'var(--ops-accent)' }} />
           </div>
-          <div className="grid sm:grid-cols-2 gap-3">
-            {([
-              { key: 'ats' as const, label: 'ATS', detail: 'Hiring & talent stack' },
-              { key: 'hrms' as const, label: 'HRMS', detail: 'People operations stack' },
-            ]).map((app) => {
-              const c = conn?.[app.key];
-              const ok = c?.ok;
-              return (
-                <div key={app.key} className="ops-conn-card">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>{app.label}</p>
-                      <p className="text-[11px] mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>{app.detail}</p>
+          <div className="ops-cc-meta relative z-[1]">
+            <div className="ops-cc-meta-item">
+              <span><Radio className="w-3 h-3" /> Fabric status</span>
+              <strong className={`ops-conn-health ns-status-${connectionSummary.tone}`}>
+                  <span className={`ops-live-dot ${pulseTone}`} />
+                {connectionSummary.label}
+              </strong>
+            </div>
+            <div className="ops-cc-meta-item">
+              <span><Clock className="w-3 h-3" /> Local time</span>
+              <strong>{nowTick.toLocaleTimeString()}</strong>
+            </div>
+            <div className="ops-cc-meta-item">
+              <span><CalendarClock className="w-3 h-3" /> Telemetry</span>
+              <strong>{silentRefreshing ? 'Refreshing…' : relativeTime(lastUpdated)}</strong>
+            </div>
+            <div className="ops-cc-meta-item">
+              <span><Globe className="w-3 h-3" /> Host</span>
+              <strong>{host || '—'}</strong>
+            </div>
+          </div>
+        </section>
+
+        {renderKpiGrid()}
+        {renderSecondaryStats()}
+        {renderRegistryCoverage()}
+
+        <div className="grid lg:grid-cols-3 gap-4">
+          <div className="ops-card p-5 lg:col-span-2">
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 className="ops-panel-title">Application fabric</h3>
+                <p className="ops-panel-sub">Live connectivity to hiring and people-operations services</p>
+              </div>
+              <div className="ops-icon-tile">
+                <Network className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+              </div>
+            </div>
+            <div className="grid sm:grid-cols-2 gap-3">
+              {([
+                { key: 'ats' as const, label: 'Applicant Tracking', detail: 'Requisitions, pipeline, and talent operations' },
+                { key: 'hrms' as const, label: 'Human Resources', detail: 'Workforce, payroll-adjacent, and people records' },
+              ]).map((app) => {
+                const c = conn?.[app.key];
+                const ok = c?.ok;
+                return (
+                  <div key={app.key} className="ops-conn-card">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div className="ops-icon-tile">
+                          {app.key === 'ats'
+                            ? <Briefcase className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+                            : <Users className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>{app.label}</p>
+                          <p className="text-[11px] mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>{app.detail}</p>
+                        </div>
+                      </div>
+                      {ok === undefined ? (
+                        <span className="ops-badge">Checking</span>
+                      ) : ok ? (
+                        <span className="ops-badge ops-badge-ok">Connected</span>
+                      ) : (
+                        <span className="ops-badge ops-badge-warn">Unreachable</span>
+                      )}
                     </div>
-                    {ok === undefined ? (
-                      <span className="ops-badge">…</span>
-                    ) : ok ? (
-                      <span className="ops-badge ops-badge-ok">Connected</span>
-                    ) : (
-                      <span className="ops-badge ops-badge-warn">Offline</span>
+                    <p className="text-xs mt-4 break-all font-mono" style={{ color: 'var(--ops-fg-muted)' }}>
+                      {c?.url || 'Endpoint is not configured'}
+                    </p>
+                    {c && !c.ok && c.error && (
+                      <p className="text-xs mt-2 flex items-start gap-1.5" style={{ color: 'var(--ops-warn)' }}>
+                        <WifiOff className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                        <span>{c.error}</span>
+                      </p>
                     )}
                   </div>
-                  <p className="text-xs mt-3 break-all" style={{ color: 'var(--ops-fg-muted)' }}>
-                    {c?.url || 'URL not configured'}
-                  </p>
-                  {c && !c.ok && c.error && (
-                    <p className="text-xs mt-2 flex items-start gap-1.5" style={{ color: 'var(--ops-warn)' }}>
-                      <WifiOff className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                      <span>{c.error}</span>
-                    </p>
-                  )}
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="ops-card p-5">
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 className="ops-panel-title">License administration</h3>
+                <p className="ops-panel-sub">Entitlement and install authority</p>
+              </div>
+              <div className="ops-icon-tile">
+                <KeyRound className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+              </div>
+            </div>
+            {licenseStatus?.vendorMode ? (
+              <div className="space-y-3">
+                <span className="ops-badge ops-badge-accent">Vendor hub</span>
+                <p className="text-3xl font-semibold tabular-nums tracking-tight" style={{ color: 'var(--ops-fg)' }}>
+                  {licenseStatus.summary?.activeLicenses ?? 0}
+                </p>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>
+                  Active client licenses. {licenseStatus.summary?.installs ?? 0} installations are reporting heartbeats.
+                </p>
+                <button type="button" className="ops-btn w-full justify-center mt-2" onClick={() => navigateTab('licenses')}>
+                  Administer licenses <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : licenseStatus?.status && licenseStatus.status !== 'NONE' ? (
+              <div className="space-y-3">
+                <span className={`ops-badge ${
+                  licenseStatus.status === 'ACTIVE' ? 'ops-badge-ok'
+                    : licenseStatus.status === 'REVOKED' || licenseStatus.status === 'INVALID' ? 'ops-badge-danger'
+                      : 'ops-badge-warn'
+                }`}>
+                  {licenseStatus.status}
+                </span>
+                <p className="text-sm font-medium" style={{ color: 'var(--ops-fg)' }}>
+                  {licenseStatus.label || 'Client entitlement'}
+                </p>
+                {licenseStatus.keyPrefix && (
+                  <p className="text-xs font-mono" style={{ color: 'var(--ops-fg-subtle)' }}>{licenseStatus.keyPrefix}…</p>
+                )}
+                {licenseStatus.message && (
+                  <p className="text-xs leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>{licenseStatus.message}</p>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <span className="ops-badge ops-badge-accent">SaaS control plane</span>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>
+                  This installation is operating as a multi-tenant SaaS environment. Enable vendor mode on a sales hub to issue and govern client license keys.
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="ops-card p-5">
-          <div className="flex items-center justify-between gap-3 mb-4">
-            <div>
-              <h3 className="ops-panel-title">License posture</h3>
-              <p className="ops-panel-sub">Vendor or client license state</p>
+        <div className="grid lg:grid-cols-2 gap-4">
+          <div className="ops-card p-5">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="ops-panel-title">Operator workflows</h3>
+                <p className="ops-panel-sub">High-frequency control-plane tasks</p>
+              </div>
             </div>
-            <KeyRound className="w-4 h-4" style={{ color: 'var(--ops-accent)' }} />
-          </div>
-          {licenseStatus?.vendorMode ? (
-            <div className="space-y-3">
-              <span className="ops-badge ops-badge-accent">Vendor hub</span>
-              <p className="text-2xl font-semibold tabular-nums tracking-tight" style={{ color: 'var(--ops-fg)' }}>
-                {licenseStatus.summary?.activeLicenses ?? 0}
-              </p>
-              <p className="text-xs" style={{ color: 'var(--ops-fg-muted)' }}>
-                Active licenses · {licenseStatus.summary?.installs ?? 0} client installs reporting
-              </p>
-              <button type="button" className="ops-btn w-full justify-center mt-2" onClick={() => navigateTab('licenses')}>
-                Manage licenses <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ) : licenseStatus?.status && licenseStatus.status !== 'NONE' ? (
-            <div className="space-y-3">
-              <span className={`ops-badge ${
-                licenseStatus.status === 'ACTIVE' ? 'ops-badge-ok'
-                  : licenseStatus.status === 'REVOKED' || licenseStatus.status === 'INVALID' ? 'ops-badge-danger'
-                    : 'ops-badge-warn'
-              }`}>
-                {licenseStatus.status}
-              </span>
-              <p className="text-sm font-medium" style={{ color: 'var(--ops-fg)' }}>
-                {licenseStatus.label || 'Client license'}
-              </p>
-              {licenseStatus.keyPrefix && (
-                <p className="text-xs font-mono" style={{ color: 'var(--ops-fg-subtle)' }}>{licenseStatus.keyPrefix}…</p>
-              )}
-              {licenseStatus.message && (
-                <p className="text-xs" style={{ color: 'var(--ops-fg-muted)' }}>{licenseStatus.message}</p>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <span className="ops-badge">Unlicensed / SaaS mode</span>
-              <p className="text-xs leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>
-                Multi-tenant control plane for this installation. Enable vendor mode to issue keys, or set a client license key on licensed installs.
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="grid lg:grid-cols-2 gap-4">
-        <div className="ops-card p-5">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="ops-panel-title">Quick actions</h3>
-              <p className="ops-panel-sub">Common operator workflows</p>
-            </div>
-          </div>
-          <div className="grid sm:grid-cols-2 gap-2">
-            {[
-              { label: 'Browse organizations', desc: 'Search, suspend, manage plans', tab: 'tenants' as const, icon: Building2 },
-              { label: 'Issue licenses', desc: 'Vendor keys and install tracking', tab: 'licenses' as const, icon: KeyRound },
-              { label: 'Review audit log', desc: 'Operator change history', tab: 'audit' as const, icon: ScrollText },
-              { label: 'Sync registry', desc: 'Import ATS/HRMS orgs', action: 'sync' as const, icon: Database },
-            ].map((a) => (
-              <button
-                key={a.label}
-                type="button"
-                className="ops-quick-action"
-                onClick={() => {
-                  if ('action' in a && a.action === 'sync') void syncRegistry();
-                  else if ('tab' in a) navigateTab(a.tab);
-                }}
-              >
-                <div className="ops-icon-tile">
-                  <a.icon className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
-                </div>
-                <div className="min-w-0 text-left">
-                  <p className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>{a.label}</p>
-                  <p className="text-[11px]" style={{ color: 'var(--ops-fg-subtle)' }}>{a.desc}</p>
-                </div>
-                <ChevronRight className="w-4 h-4 shrink-0 ml-auto" style={{ color: 'var(--ops-fg-subtle)' }} />
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="ops-card p-5">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="ops-panel-title">Recent operator activity</h3>
-              <p className="ops-panel-sub">Latest audit events on this install</p>
-            </div>
-            <button type="button" className="ops-btn" onClick={() => { navigateTab('audit'); void loadAudit(); }}>
-              View all
-            </button>
-          </div>
-          {recentAuditPreview.length === 0 ? (
-            <div className="py-8 text-center">
-              <CheckCircle2 className="w-8 h-8 mx-auto mb-2" style={{ color: 'var(--ops-fg-subtle)' }} />
-              <p className="text-sm" style={{ color: 'var(--ops-fg-subtle)' }}>No recent entries yet</p>
-              <button
-                type="button"
-                className="ops-btn mt-3"
-                onClick={() => { navigateTab('audit'); void loadAudit(); }}
-              >
-                Load audit trail
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {recentAuditPreview.map((e) => (
-                <div key={e.id} className="ops-mini-audit">
-                  <span className="ops-badge font-mono">{e.app}</span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium truncate" style={{ color: 'var(--ops-fg)' }}>{e.action}</p>
-                    <p className="text-[11px] truncate" style={{ color: 'var(--ops-fg-subtle)' }}>
-                      {e.targetTenantName ?? '—'} · {new Date(e.createdAt).toLocaleString()}
-                    </p>
+            <div className="grid sm:grid-cols-2 gap-2">
+              {[
+                { label: 'Organization directory', desc: 'Plans, modules, and access', tab: 'tenants' as const, icon: Building2 },
+                { label: 'License administration', desc: 'Keys and client installs', tab: 'licenses' as const, icon: KeyRound },
+                { label: 'Audit trail', desc: 'Privileged change history', tab: 'audit' as const, icon: ScrollText },
+                { label: 'Synchronize registry', desc: 'Import ATS and HRMS tenants', action: 'sync' as const, icon: Database },
+              ].map((a) => (
+                <button
+                  key={a.label}
+                  type="button"
+                  className="ops-quick-action"
+                  onClick={() => {
+                    if ('action' in a && a.action === 'sync') void syncRegistry();
+                    else if ('tab' in a) navigateTab(a.tab);
+                  }}
+                >
+                  <div className="ops-icon-tile">
+                    <a.icon className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
                   </div>
-                </div>
+                  <div className="min-w-0 text-left">
+                    <p className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>{a.label}</p>
+                    <p className="text-[11px]" style={{ color: 'var(--ops-fg-subtle)' }}>{a.desc}</p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 shrink-0 ml-auto" style={{ color: 'var(--ops-fg-subtle)' }} />
+                </button>
               ))}
             </div>
+          </div>
+
+          <div className="ops-card p-5">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="ops-panel-title">Recent privileged activity</h3>
+                <p className="ops-panel-sub">Latest operator events across this installation</p>
+              </div>
+              <button type="button" className="ops-btn" onClick={() => { navigateTab('audit'); void loadAudit(); }}>
+                View trail
+              </button>
+            </div>
+            {recentAuditPreview.length === 0 ? (
+              <div className="py-8 text-center">
+                <CheckCircle2 className="w-8 h-8 mx-auto mb-2" style={{ color: 'var(--ops-fg-subtle)' }} />
+                <p className="text-sm" style={{ color: 'var(--ops-fg)' }}>No privileged activity recorded</p>
+                <p className="text-xs mt-1" style={{ color: 'var(--ops-fg-subtle)' }}>Plan changes, impersonation, and registry sync appear here.</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {recentAuditPreview.map((e) => (
+                  <div key={e.id} className="ops-mini-audit">
+                    <span className="ops-badge font-mono">{e.app}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium truncate" style={{ color: 'var(--ops-fg)' }}>{e.action}</p>
+                      <p className="text-[11px] truncate" style={{ color: 'var(--ops-fg-subtle)' }}>
+                        {e.targetTenantName ?? 'Platform'} · {new Date(e.createdAt).toLocaleString()}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="ops-card overflow-hidden">
+          <div className="ops-panel-head">
+            <div>
+              <h3 className="ops-panel-title">Tenant snapshot</h3>
+              <p className="ops-panel-sub">Most recent organizations in the platform registry</p>
+            </div>
+            <button type="button" className="ops-btn" onClick={() => navigateTab('tenants')}>
+              Open full directory <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          {tenants.length === 0 ? (
+            <div className="px-6 py-12 text-center">
+              <Building2 className="w-8 h-8 mx-auto mb-3" style={{ color: 'var(--ops-fg-subtle)' }} />
+              <p className="text-sm font-medium" style={{ color: 'var(--ops-fg)' }}>No organizations in the registry</p>
+              <p className="text-xs mt-1 max-w-md mx-auto" style={{ color: 'var(--ops-fg-subtle)' }}>
+                Synchronize the registry to import existing ATS and HRMS companies, or complete a new registration.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="ops-table w-full text-sm">
+                <thead>
+                  <tr>
+                    <th>Organization</th>
+                    <th>Primary contact</th>
+                    <th>ATS plan</th>
+                    <th>HRMS plan</th>
+                    <th>Lifecycle</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tenants.slice(0, 8).map((t) => (
+                    <tr
+                      key={t.id}
+                      className="ops-table-row"
+                      onClick={() => { navigateTab('tenants'); void openTenant(t.id); }}
+                    >
+                      <td>
+                        <div className="flex items-center gap-3">
+                          <span className="ops-avatar">{initials(t.name)}</span>
+                          <div className="min-w-0">
+                            <p className="font-semibold truncate" style={{ color: 'var(--ops-fg)' }}>{t.name}</p>
+                            <p className="text-[11px] truncate" style={{ color: 'var(--ops-fg-subtle)' }}>{t.slug}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td style={{ color: 'var(--ops-fg-muted)' }}>{t.primaryContact?.email || 'Not on file'}</td>
+                      <td><span className="ops-badge">{t.atsPlan}</span></td>
+                      <td><span className="ops-badge">{t.hrmsPlan}</span></td>
+                      <td>
+                        {t.isSuspended
+                          ? <span className="ops-badge ops-badge-danger">Suspended</span>
+                          : <span className="ops-badge ops-badge-ok">Active</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       </div>
-
-      <div className="ops-card overflow-hidden">
-        <div className="ops-panel-head">
-          <div>
-            <h3 className="ops-panel-title">Organizations snapshot</h3>
-            <p className="ops-panel-sub">Most recent tenants in the platform registry</p>
-          </div>
-          <button type="button" className="ops-btn" onClick={() => navigateTab('tenants')}>
-            Full directory <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-        {tenants.length === 0 ? (
-          <p className="text-center py-10 text-sm" style={{ color: 'var(--ops-fg-subtle)' }}>
-            No organizations yet. Use Sync registry or open /register.
-          </p>
-        ) : (
-          <div className="divide-y" style={{ borderColor: 'var(--ops-border)' }}>
-            {tenants.slice(0, 6).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                className="ops-snapshot-row"
-                onClick={() => { navigateTab('tenants'); void openTenant(t.id); }}
-              >
-                <div className="ops-avatar">{initials(t.name)}</div>
-                <div className="min-w-0 flex-1 text-left">
-                  <p className="text-sm font-semibold truncate" style={{ color: 'var(--ops-fg)' }}>{t.name}</p>
-                  <p className="text-xs truncate" style={{ color: 'var(--ops-fg-subtle)' }}>
-                    {t.primaryContact?.email || t.slug} · ATS {t.atsPlan} · HRMS {t.hrmsPlan}
-                  </p>
-                </div>
-                {t.isSuspended
-                  ? <span className="ops-badge ops-badge-danger">Suspended</span>
-                  : <span className="ops-badge ops-badge-ok">Active</span>}
-                <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--ops-fg-subtle)' }} />
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className={`ops-layout ${sidebarCollapsed ? 'is-collapsed' : ''}`}>
@@ -1426,10 +1604,10 @@ function CommandCenterInner() {
           {!sidebarCollapsed && (
             <div className="min-w-0">
               <p className="text-sm font-semibold tracking-tight truncate" style={{ color: 'var(--ops-fg)' }}>
-                Command Center
+                Devlumiq
               </p>
               <p className="text-[11px] truncate" style={{ color: 'var(--ops-fg-subtle)' }}>
-                Platform operator
+                Platform operations
               </p>
               <div className="mt-1">
                 <EntEnvBadge host={host} variant="ops" />
@@ -1489,7 +1667,7 @@ function CommandCenterInner() {
           )}
           <div className={`flex items-center gap-1.5 ${sidebarCollapsed ? 'flex-col' : ''}`}>
             <OpsThemeToggle />
-            <button type="button" onClick={load} className="ops-icon-btn" aria-label="Refresh data">
+            <button type="button" onClick={() => void load()} className="ops-icon-btn" aria-label="Refresh data">
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             </button>
             <button type="button" onClick={logout} className="ops-icon-btn" aria-label="Sign out">
@@ -1516,10 +1694,14 @@ function CommandCenterInner() {
                   {activeNav.label}
                 </h1>
                 <span className="ops-badge ops-badge-ok">{envLabel}</span>
-                {host && <span className="ops-badge hidden sm:inline-flex">{host}</span>}
+                {host && <span className="ops-badge hidden sm:inline-flex"><Globe className="w-3 h-3" />{host}</span>}
+                <span className="ops-badge hidden md:inline-flex">
+                  <span className={`ops-live-dot ${connectionSummary.tone === 'warn' ? 'is-warn' : connectionSummary.tone === 'danger' ? 'is-danger' : ''}`} />
+                  {connectionSummary.label}
+                </span>
               </div>
               <p className="text-xs truncate mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>
-                {activeNav.description}
+                {activeNav.description} · {silentRefreshing ? 'Refreshing telemetry…' : relativeTime(lastUpdated)}
               </p>
             </div>
           </div>
@@ -1531,9 +1713,9 @@ function CommandCenterInner() {
             )}
             <button type="button" onClick={syncRegistry} disabled={syncing} className="ops-btn" data-tour="sync">
               {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Database className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">Sync</span>
+              <span className="hidden sm:inline">Synchronize</span>
             </button>
-            <button type="button" onClick={load} className="ops-icon-btn" aria-label="Refresh">
+            <button type="button" onClick={() => void load()} className="ops-icon-btn" aria-label="Refresh">
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             </button>
             <button type="button" onClick={logout} className="ops-btn hidden sm:inline-flex">
@@ -1577,14 +1759,16 @@ function CommandCenterInner() {
             <div className="space-y-4">
               <div className="flex items-end justify-between gap-3 flex-wrap">
                 <div>
-                  <p className="ops-kicker">Tenant lifecycle</p>
                   <h2 className="text-xl font-semibold tracking-tight" style={{ color: 'var(--ops-fg)' }}>
-                    Organization management
+                    Organization directory
                   </h2>
+                  <p className="text-xs mt-1" style={{ color: 'var(--ops-fg-subtle)' }}>
+                    Govern tenant plans, module entitlements, impersonation, and lifecycle status.
+                  </p>
                 </div>
                 <button type="button" onClick={syncRegistry} disabled={syncing} className="ops-btn ops-btn-primary" data-tour="sync">
                   {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Database className="w-3.5 h-3.5" />}
-                  Sync registry
+                  Synchronize registry
                 </button>
               </div>
               {renderTenantsPanel()}
@@ -1593,12 +1777,11 @@ function CommandCenterInner() {
           {tab === 'licenses' && (
             <div className="space-y-4">
               <div>
-                <p className="ops-kicker">Vendor licensing</p>
                 <h2 className="text-xl font-semibold tracking-tight" style={{ color: 'var(--ops-fg)' }}>
-                  License authority
+                  License administration
                 </h2>
-                <p className="text-sm mt-1" style={{ color: 'var(--ops-fg-muted)' }}>
-                  Issue keys, track client installs, and revoke access without touching end-customer data.
+                <p className="text-xs mt-1" style={{ color: 'var(--ops-fg-subtle)' }}>
+                  Issue entitlements, monitor client installations, and revoke access when required.
                 </p>
               </div>
               <LicensesPanel onFlash={flash} />
@@ -1607,10 +1790,12 @@ function CommandCenterInner() {
           {tab === 'audit' && (
             <div className="space-y-4">
               <div>
-                <p className="ops-kicker">Compliance</p>
                 <h2 className="text-xl font-semibold tracking-tight" style={{ color: 'var(--ops-fg)' }}>
-                  Audit log
+                  Audit trail
                 </h2>
+                <p className="text-xs mt-1" style={{ color: 'var(--ops-fg-subtle)' }}>
+                  Immutable operator history for plan changes, access, and registry events.
+                </p>
               </div>
               {renderAuditPanel()}
             </div>
@@ -1621,8 +1806,9 @@ function CommandCenterInner() {
             {licenseStatus?.vendorMode
               ? ' · Vendor license authority'
               : licenseStatus?.status && licenseStatus.status !== 'NONE'
-                ? ` · Client license ${licenseStatus.status}`
+                ? ` · Client entitlement ${licenseStatus.status}`
                 : ' · Multi-tenant SaaS control plane'}
+            {' · Telemetry refreshes every 30 seconds'}
           </p>
         </main>
       </div>
