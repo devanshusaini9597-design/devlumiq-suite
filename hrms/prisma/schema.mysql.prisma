@@ -31,6 +31,17 @@ model Company {
   /// Set from the Platform Command Center; blocks a feature even if the plan allows it.
   disabledModulesJson      String?                    @db.Text
   maxEmployees             Int                        @default(50)
+  /// Max active AuthUsers with role HR_ADMIN
+  maxHrAdmins              Int                        @default(1)
+  /// Document / asset storage used (MB)
+  storageUsedMb            Int                        @default(0)
+  /// Storage quota (MB) — synced from plan
+  maxStorageMb             Int                        @default(100)
+  /// After PAST_DUE: access locked when this timestamp has passed
+  gracePeriodEndsAt        DateTime?
+  /// SELF_HOSTED = Codester / legacy buyers (full product, no hard plan gates).
+  /// SAAS = metered multi-tenant billing with plan feature gates.
+  billingMode              String                     @default("SELF_HOSTED")
   /// When true, all org users must complete MFA before a session is issued
   mfaRequired              Boolean                    @default(false)
   createdAt                DateTime                   @default(now())
@@ -1698,6 +1709,8 @@ model HRMSSubscription {
   cancelAtPeriodEnd Boolean       @default(false)
   /// Max employees allowed under this plan
   seats             Int           @default(10)
+  /// Mirrored from Company when payment fails (dunning grace window)
+  gracePeriodEndsAt DateTime?
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 

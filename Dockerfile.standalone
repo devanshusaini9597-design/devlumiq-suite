@@ -28,6 +28,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_PUBLIC_ATS_URL=https://ats.workflow.mk
 ENV NEXT_PUBLIC_HRMS_URL=https://hr.workflow.mk
 ENV NEXT_PUBLIC_PRODUCT_NAME=Workflow
+ENV JWT_SECRET=ci-build-only-jwt-secret-not-for-production-use-32chars
+ENV SESSION_SECRET=ci-build-only-session-secret-not-for-production-32
+ENV PLATFORM_SESSION_SECRET=ci-build-only-platform-secret-not-for-prod-32
 RUN npx prisma generate && npm run build
 
 # ----- ATS -----
@@ -44,6 +47,9 @@ COPY ats/ .
 ENV DATABASE_URL="mysql://user:pass@127.0.0.1:3306/ats"
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_PUBLIC_PRODUCT_NAME=Workflow
+ENV JWT_SECRET=ci-build-only-jwt-secret-not-for-production-use-32chars
+ENV SESSION_SECRET=ci-build-only-session-secret-not-for-production-32
+ENV PLATFORM_SESSION_SECRET=ci-build-only-platform-secret-not-for-prod-32
 RUN npx prisma generate --schema=prisma/schema.mysql.prisma && \
     cp prisma/schema.mysql.prisma prisma/schema.prisma && \
     npm run build
@@ -62,6 +68,9 @@ COPY hrms/ .
 ENV DATABASE_URL="mysql://user:pass@127.0.0.1:3306/hrms"
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_PUBLIC_PRODUCT_NAME=Workflow
+ENV JWT_SECRET=ci-build-only-jwt-secret-not-for-production-use-32chars
+ENV SESSION_SECRET=ci-build-only-session-secret-not-for-production-32
+ENV PLATFORM_SESSION_SECRET=ci-build-only-platform-secret-not-for-prod-32
 RUN npx prisma generate --schema=prisma/schema.mysql.prisma && \
     cp prisma/schema.mysql.prisma prisma/schema.prisma && \
     npm run build
