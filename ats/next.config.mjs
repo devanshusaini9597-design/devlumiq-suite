@@ -11,9 +11,16 @@ const securityHeaders = [
   // CSP is set per-request in middleware with a script nonce (no 'unsafe-inline' for scripts).
 ];
 
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
+  // Keep tracing inside ats/ when monorepo root also has a lockfile
+  outputFileTracingRoot: path.join(__dirname),
   reactStrictMode: true,
   // Prevent jsdom (via isomorphic-dompurify) from being bundled incorrectly during page data collection.
   serverExternalPackages: ['isomorphic-dompurify', 'jsdom'],

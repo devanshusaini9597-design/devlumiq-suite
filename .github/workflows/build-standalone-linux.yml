@@ -18,6 +18,12 @@ env:
   NEXT_PUBLIC_PRODUCT_NAME: Workflow
   NEXT_PUBLIC_ATS_URL: https://ats.workflow.mk
   NEXT_PUBLIC_HRMS_URL: https://hr.workflow.mk
+  NEXT_PUBLIC_APP_URL: https://ats.workflow.mk
+  # Dummy secrets for Next page-data collection at build time only.
+  # Real secrets stay on the server .env files — never use these in production.
+  JWT_SECRET: ci-build-only-jwt-secret-not-for-production-use-32chars
+  SESSION_SECRET: ci-build-only-session-secret-not-for-production-32
+  PLATFORM_SESSION_SECRET: ci-build-only-platform-secret-not-for-prod-32
   # Dummy URLs — prisma generate only; real DB stays on the server
   DATABASE_URL: mysql://build:build@127.0.0.1:3306/build
 
