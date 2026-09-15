@@ -12,6 +12,9 @@ on:
       - 'next.config.mjs'
       - 'ats/next.config.mjs'
       - 'hrms/next.config.mjs'
+      - 'prisma/schema.mysql.prisma'
+      - 'ats/prisma/schema.mysql.prisma'
+      - 'hrms/prisma/schema.mysql.prisma'
 
 env:
   NEXT_TELEMETRY_DISABLED: '1'
