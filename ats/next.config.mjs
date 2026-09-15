@@ -13,6 +13,7 @@ const securityHeaders = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  output: 'standalone',
   reactStrictMode: true,
   // Prevent jsdom (via isomorphic-dompurify) from being bundled incorrectly during page data collection.
   serverExternalPackages: ['isomorphic-dompurify', 'jsdom'],

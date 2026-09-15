@@ -3,8 +3,10 @@
 // To use MySQL, change provider to "mysql".
 
 generator client {
-  provider = "prisma-client-js"
-  output   = "../src/generated/prisma"
+  provider      = "prisma-client-js"
+  output        = "../src/generated/prisma"
+  // native = build machine; rhel/debian = cPanel/CloudLinux and common VPS
+  binaryTargets = ["native", "rhel-openssl-3.0.x", "debian-openssl-3.0.x"]
 }
 
 datasource db {
@@ -230,4 +232,14 @@ model VendorInstall {
   @@unique([licenseId, installId])
   @@index([domain])
   @@index([lastSeenAt])
+}
+
+model PlatformSiteConfig {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+
+  @@index([key])
 }

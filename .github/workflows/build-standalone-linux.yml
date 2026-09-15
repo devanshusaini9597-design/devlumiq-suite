@@ -1,0 +1,79 @@
+# Build Linux standalone packages for cPanel upload (avoids EMFILE on shared hosting).
+name: Build Standalone Linux
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-standalone-linux.yml'
+      - 'Dockerfile.standalone'
+      - 'scripts/collect-standalone-deploy.js'
+      - 'scripts/standalone-server/**'
+      - 'next.config.mjs'
+      - 'ats/next.config.mjs'
+      - 'hrms/next.config.mjs'
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+  NEXT_PUBLIC_PRODUCT_NAME: Workflow
+  NEXT_PUBLIC_ATS_URL: https://ats.workflow.mk
+  NEXT_PUBLIC_HRMS_URL: https://hr.workflow.mk
+  # Dummy URLs — prisma generate only; real DB stays on the server
+  DATABASE_URL: mysql://build:build@127.0.0.1:3306/build
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ats/package-lock.json
+            hrms/package-lock.json
+
+      - name: Build landing
+        run: |
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.prisma={schema:'prisma/schema.mysql.prisma'};fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');"
+          npm ci --no-fund --no-audit || npm install --no-fund --no-audit
+          npx prisma generate
+          npx next build
+
+      - name: Build ATS
+        working-directory: ats
+        run: |
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.prisma={schema:'prisma/schema.mysql.prisma'};fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');"
+          npm ci --no-fund --no-audit || npm install --no-fund --no-audit
+          npx prisma generate
+          npx next build
+
+      - name: Build HRMS
+        working-directory: hrms
+        run: |
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.prisma={schema:'prisma/schema.mysql.prisma'};fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');"
+          npm ci --no-fund --no-audit || npm install --no-fund --no-audit
+          npx prisma generate
+          npx next build
+
+      - name: Collect standalone deploy folder
+        run: node scripts/collect-standalone-deploy.js
+
+      - name: Zip artifact
+        run: |
+          cd deploy-standalone
+          zip -r ../Workflow-MK-Standalone-Linux.zip .
+          ls -lh ../Workflow-MK-Standalone-Linux.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Workflow-MK-Standalone-Linux
+          path: Workflow-MK-Standalone-Linux.zip
+          retention-days: 14

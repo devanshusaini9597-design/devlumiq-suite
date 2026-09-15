@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x", "debian-openssl-3.0.x"]
 }
 
 datasource db {
@@ -474,6 +475,8 @@ model JobBoardIntegration {
 enum JobBoard {
   LINKEDIN
   INDEED
+  NAUKRI
+  WEBSITE
   GLASSDOOR
   ZIPRECRUITER
   MONSTER
@@ -1719,6 +1722,9 @@ model UserSettings {
   language              String   @default("en")
   dateFormat            String   @default("MM/DD/YYYY")
   timeFormat            String   @default("12h") // 12h, 24h
+
+  // Extended UI prefs (notifications detail, density, etc.) — portable Json
+  preferences           Json?
   
   // Privacy
   showOnlineStatus      Boolean  @default(true)

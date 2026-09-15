@@ -19,7 +19,8 @@
     "setup": "node scripts/setup-suite.js",
     "setup:landing": "node setup.js",
     "setup:all": "node scripts/setup-suite.js",
-    "release:zip": "node scripts/build-codester-zip.js"
+    "release:zip": "node scripts/build-codester-zip.js",
+    "release:standalone": "powershell -ExecutionPolicy Bypass -File scripts/build-standalone-deploy.ps1"
   },
   "dependencies": {
     "@prisma/client": "^6.0.0",
@@ -29,7 +30,7 @@
     "jose": "^6.2.3",
     "jsonwebtoken": "^9.0.2",
     "lucide-react": "^0.562.0",
-    "next": "^15.5.21",
+    "next": "^15.5.25",
     "nodemailer": "^9.1.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

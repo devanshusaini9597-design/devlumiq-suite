@@ -13,6 +13,7 @@ const securityHeaders = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  output: 'standalone',
   reactStrictMode: true,
   serverExternalPackages: ['isomorphic-dompurify', 'jsdom'],
   env: {
