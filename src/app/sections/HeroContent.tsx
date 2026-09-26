@@ -6,6 +6,7 @@ import { Sparkles, Zap, Play, Brain, Shield, Globe, ArrowRight } from 'lucide-re
 import { fadeUp } from '@/lib/landing-animations';
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
 import { useLandingCms } from '@/components/providers/LandingCmsProvider';
+import { tList } from '@/lib/landing-i18n-helpers';
 
 const pillIcons = [Brain, Shield, Globe];
 
