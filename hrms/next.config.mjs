@@ -44,6 +44,16 @@ const nextConfig = {
   outputFileTracingIncludes: {
     '/api/admin/seed-demo': ['./prisma/seed.ts', './src/lib/payroll-engine.ts', './src/lib/payroll-compliance.ts'],
   },
+  webpack: (config, { isServer }) => {
+    if (!isServer) {
+      config.resolve.fallback = {
+        ...(config.resolve.fallback || {}),
+        fs: false,
+        path: false,
+      };
+    }
+    return config;
+  },
   async headers() {
     return [
       {
