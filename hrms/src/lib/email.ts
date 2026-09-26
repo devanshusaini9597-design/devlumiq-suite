@@ -162,7 +162,7 @@ export function generateLeaveStatusEmail(
   days: number,
   startDate: string,
   endDate: string,
-  status: `APPROVED' | 'REJECTED',
+  status: 'APPROVED' | 'REJECTED',
   comments?: string | null,
 ): { subject: string; html: string; text: string } {
   const c = brandColors();
@@ -291,7 +291,7 @@ export function generateNewApplicationNotificationEmail(
       <div class="detail-row"><span><strong>Position:</strong></span><span>${jobTitle}</span></div>
       <div class="detail-row"><span><strong>Applied:</strong></span><span>${new Date().toLocaleString()}</span></div>
     </div>
-    <a href="${process.env.NEXT_PUBLIC_APP_URL || `https://hr.devlumiq.com'}/dashboard/candidates/${jobId}" class="button">View in Dashboard</a>
+    <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://hr.workflow.mk'}/dashboard/candidates/${jobId}" class="button">View in Dashboard</a>
   `;
   const html = emailWrapper('New Application Received', body);
   const text = `New Application Received\n\nCandidate: ${candidateName}\nEmail: ${candidateEmail}\nPosition: ${jobTitle}\nApplied: ${new Date().toLocaleString()}\n\nView in Dashboard: ${process.env.NEXT_PUBLIC_APP_URL || 'https://hr.devlumiq.com'}/dashboard/candidates/${jobId}`;
