@@ -91,7 +91,7 @@ function emailWrapper(title: string, bodyHtml: string) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${title}</title>
   <style>
-    body { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI`,Roboto,sans-serif; line-height: 1.6; color: ${c.text}; }
+    body { font-family: -apple-system, BlinkMacSystemFont, Roboto, sans-serif; line-height: 1.6; color: ${c.text}; }
     .container { max-width: 600px; margin: 0 auto; padding: 20px; }
     .header { background: linear-gradient(135deg, ${c.primary}, ${c.primaryLight}); padding: 30px; border-radius: 12px 12px 0 0; text-align: center; }
     .header h1 { color: ${c.white}; margin: 0; font-size: 24px; }
