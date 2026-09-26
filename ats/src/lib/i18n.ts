@@ -41,4 +41,4 @@ export const localeLabels: Record<Locale, string> = {
   ru: 'Русский',
 };
 
-export const defaultLocale: Locale = 'en';
+export const defaultLocale: Locale = 'mk';

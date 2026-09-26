@@ -33,7 +33,7 @@ const baseEn: TranslationMap = {
   'hero.badge': 'Full-Stack HR & Recruitment Platform',
   'hero.headline1': 'Hire Smarter.',
   'hero.headline2': 'Manage Better.',
-  'hero.sub': 'One signup for linked ATS + HRMS workspaces — hiring pipeline, AI screening, attendance, payroll, and people ops in one suite.',
+  'hero.sub': 'Recruitment and people operations in one workspace. Create your company, hire in ATS, and manage employees in HRMS — with Macedonian and English support.',
   'hero.cta.start': 'Create Workspace',
   'hero.cta.demo': 'Try Demo',
   'hero.pill.ai': 'AI-Powered',
@@ -47,9 +47,9 @@ const baseEn: TranslationMap = {
   'footer.status': 'Status',
 
   // Pricing page
-  'pricing.title': 'Simple, Transparent Pricing',
-  'pricing.sub': 'One license. Full source code. No recurring license fees.',
-  'pricing.cta': 'Get Instant Access',
+  'pricing.title': 'ATS + HRMS SaaS Plans',
+  'pricing.sub': 'One signup for both apps. Start free, upgrade when you need more seats and modules.',
+  'pricing.cta': 'Create Workspace',
 
   // Features page
   'features.title': 'Everything You Need to Hire & Manage',

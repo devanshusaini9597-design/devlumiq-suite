@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { CheckCircle2, XCircle, AlertTriangle, RefreshCw, Database, Server, Settings } from 'lucide-react';
 import Link from 'next/link';
+import { PRODUCT_NAME } from '@/lib/product';
 
 type HealthStatus = 'ok' | 'degraded' | 'error' | 'loading';
 
@@ -76,7 +77,7 @@ export default function HealthPage() {
         {/* Header */}
         <div className="text-center mb-8">
           <h1 className="text-4xl font-extrabold text-stone-900 mb-2">System Health Check</h1>
-          <p className="text-stone-600">Verify your DevLumiq Suite deployment status</p>
+          <p className="text-stone-600">Verify your {PRODUCT_NAME} deployment status</p>
         </div>
 
         {/* Overall Status Card */}

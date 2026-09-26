@@ -25,6 +25,23 @@
   --glow-warm: rgba(245, 158, 11, 0.1);
 }
 
+/* Enterprise density preference (set from Settings → Appearance) */
+html[data-density='compact'] .rounded-2xl {
+  --settings-pad: 1rem;
+}
+html[data-density='compact'] .p-6 {
+  padding: 1rem;
+}
+html[data-density='compact'] .sm\:p-8 {
+  padding: 1.25rem;
+}
+html[data-density='compact'] .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1rem;
+}
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -393,11 +410,24 @@
   
   /* Input styling — consistent py/focus across settings + admin forms */
   .input-ats {
-    @apply w-full px-4 py-2.5 rounded-xl border border-stone-200 bg-stone-50 text-sm text-stone-900 placeholder:text-stone-400 focus:bg-white focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none transition-all;
+    @apply w-full py-2.5 rounded-xl border border-stone-200 bg-stone-50 text-sm text-stone-900 placeholder:text-stone-400 focus:bg-white focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none transition-all;
+    padding-left: 1rem;
+    padding-right: 1rem;
     background-clip: padding-box;
   }
+  /* Leading / trailing icon slots — beat px conflict with utilities */
+  .input-ats.input-icon-left {
+    padding-left: 2.75rem;
+  }
+  .input-ats.input-icon-right {
+    padding-right: 2.75rem;
+  }
+  .input-ats.input-icon-both {
+    padding-left: 2.75rem;
+    padding-right: 2.75rem;
+  }
   
-  /* Fix autofill text overlapping with left icons (e.g., pl-11 inputs) */
+  /* Fix autofill text overlapping with left icons */
   .input-ats:-webkit-autofill,
   .input-ats:-webkit-autofill:hover,
   .input-ats:-webkit-autofill:focus,
@@ -406,6 +436,9 @@
     box-shadow: 0 0 0 30px #fafaf9 inset !important;
     -webkit-text-fill-color: #292524 !important;
     background-clip: padding-box !important;
+  }
+  .input-ats.input-icon-left:-webkit-autofill,
+  .input-ats.input-icon-both:-webkit-autofill {
     padding-left: 2.75rem !important;
   }
   
@@ -548,6 +581,9 @@
   .calendar-ats .fc-event .fc-event-main-frame { @apply w-full; }
   .calendar-ats .fc-event .enterprise-event-chip { @apply bg-white border border-stone-200/80 shadow-sm; }
   .calendar-ats .fc-event:hover .enterprise-event-chip { @apply border-brand-300/60 shadow-md; }
+  .calendar-ats .fc-event.fc-event-cancelled .enterprise-event-chip { @apply opacity-50 line-through; }
+  .calendar-ats .fc-highlight { @apply bg-brand-100/60; }
+  .calendar-ats .fc-timegrid-now-indicator-line { border-color: #0d9488; }
   .calendar-ats .fc-more-link { @apply text-[11px] font-medium text-stone-500 hover:text-brand-600; }
   .calendar-ats .fc-popover { @apply rounded-lg border border-stone-200 shadow-xl; }
   .calendar-ats .fc-popover-header { @apply px-4 py-2.5 border-b border-stone-100 text-xs font-semibold text-stone-600 uppercase tracking-wider; }

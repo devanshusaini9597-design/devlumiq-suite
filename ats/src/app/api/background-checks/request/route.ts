@@ -43,6 +43,8 @@ export const POST = withOrgPermission('RUN_BACKGROUND_CHECKS', async (request: N
       applicationId,
       requestedById,
       checkTypes = ['criminal', 'employment', 'education'],
+      packageType,
+      notes,
     } = await request.json();
 
     const ownership = await assertCandidateInOrg(candidateId, session.organizationId);
@@ -61,8 +63,10 @@ export const POST = withOrgPermission('RUN_BACKGROUND_CHECKS', async (request: N
         applicationId,
         provider: 'CHECKR',
         status: 'pending',
-        requestedById: requestedById || session.id,
-        checkTypes,
+        requestedById: session.id,
+        checkTypes: Array.isArray(checkTypes) ? checkTypes : ['criminal', 'employment'],
+        packageType: typeof packageType === 'string' ? packageType : null,
+        notes: typeof notes === 'string' ? notes : null,
         consentObtained: true,
       },
     });

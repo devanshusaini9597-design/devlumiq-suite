@@ -19,7 +19,7 @@ import {
   Columns3, LayoutList, FileSpreadsheet, FileText, Sparkles, Users, Star, FileText as FileTextIcon,
   MessageCircle, Phone, Trash2, Eye, Edit3, Send, Copy, Download,
   Linkedin, ExternalLink, RefreshCw, CheckCircle2, Settings2, X,
-  CheckSquare, Square
+  CheckSquare, Square, SlidersHorizontal
 } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import { useLocale } from '@/components/providers/LocaleProvider';
@@ -34,6 +34,7 @@ import {
   type CandidateFieldOptions,
   type FieldOptionKind,
   loadFieldOptions,
+  subscribeFieldOptions,
   formatExperienceBandLabel,
   statusLabelToStage,
 } from '@/lib/candidate-field-options';
@@ -405,7 +406,13 @@ export default function CandidatesPage() {
     setColumnVisibility(loadColumnVisibility());
     setFieldOptions(loadFieldOptions());
     setColumnsHydrated(true);
+    return subscribeFieldOptions(setFieldOptions);
   }, []);
+
+  useEffect(() => {
+    if (!addModalOpen && !fieldManagerOpen) return;
+    setFieldOptions(loadFieldOptions());
+  }, [addModalOpen, fieldManagerOpen]);
 
   useEffect(() => {
     if (!exportMenuOpen) return;
@@ -1012,6 +1019,13 @@ export default function CandidatesPage() {
                 document.body,
               )}
           </div>
+          <Link
+            href="/dashboard/skills?section=lists"
+            className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-semibold border-2 border-stone-200 bg-white text-stone-700 text-sm hover:border-brand-300"
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+            Field library
+          </Link>
           <PermissionGate permission="CREATE_CANDIDATE">
             <motion.button
               type="button"
@@ -1248,7 +1262,22 @@ export default function CandidatesPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-stone-600 mb-1.5 uppercase tracking-wide">Experience</label>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-xs font-semibold text-stone-600 uppercase tracking-wide">Experience</label>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openFieldManager('experienceBands')}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700"
+                    >
+                      <Settings2 className="w-3.5 h-3.5" />
+                      Manage
+                    </button>
+                    <Link href="/dashboard/skills?section=lists&tab=experienceBands" className="text-xs font-semibold text-stone-500 hover:text-brand-700">
+                      Library
+                    </Link>
+                  </div>
+                </div>
                 <PremiumSelect
                   value={advancedFilters.experience}
                   onChange={(v) => setAdvancedFilters({ ...advancedFilters, experience: v })}
@@ -1755,14 +1784,19 @@ export default function CandidatesPage() {
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <label className="block text-sm font-semibold text-stone-700">Job title</label>
-              <button
-                type="button"
-                onClick={() => openFieldManager('positions')}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700"
-              >
-                <Settings2 className="w-3.5 h-3.5" />
-                Manage
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openFieldManager('positions')}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700"
+                >
+                  <Settings2 className="w-3.5 h-3.5" />
+                  Manage
+                </button>
+                <Link href="/dashboard/skills?section=lists&tab=positions" className="text-xs font-semibold text-stone-500 hover:text-brand-700">
+                  Library
+                </Link>
+              </div>
             </div>
             <input
               type="text"
@@ -1842,14 +1876,19 @@ export default function CandidatesPage() {
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <label className="block text-sm font-semibold text-stone-700">{t('candidates.formSource')}</label>
-              <button
-                type="button"
-                onClick={() => openFieldManager('sources')}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700"
-              >
-                <Settings2 className="w-3.5 h-3.5" />
-                Manage
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openFieldManager('sources')}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700"
+                >
+                  <Settings2 className="w-3.5 h-3.5" />
+                  Manage
+                </button>
+                <Link href="/dashboard/skills?section=lists&tab=sources" className="text-xs font-semibold text-stone-500 hover:text-brand-700">
+                  Library
+                </Link>
+              </div>
             </div>
             <PremiumSelect
               value={formSource}
@@ -1863,14 +1902,19 @@ export default function CandidatesPage() {
               <label className="block text-sm font-semibold text-stone-700">
                 {t('candidates.status') || 'Status'}
               </label>
-              <button
-                type="button"
-                onClick={() => openFieldManager('statuses')}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700"
-              >
-                <Settings2 className="w-3.5 h-3.5" />
-                Manage
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openFieldManager('statuses')}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700"
+                >
+                  <Settings2 className="w-3.5 h-3.5" />
+                  Manage
+                </button>
+                <Link href="/dashboard/skills?section=lists&tab=statuses" className="text-xs font-semibold text-stone-500 hover:text-brand-700">
+                  Library
+                </Link>
+              </div>
             </div>
             <PremiumSelect
               value={formStatus}
@@ -1902,14 +1946,19 @@ export default function CandidatesPage() {
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <label className="block text-sm font-semibold text-stone-700">Skills</label>
-              <button
-                type="button"
-                onClick={() => openFieldManager('skills')}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700"
-              >
-                <Settings2 className="w-3.5 h-3.5" />
-                Manage
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openFieldManager('skills')}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700"
+                >
+                  <Settings2 className="w-3.5 h-3.5" />
+                  Manage
+                </button>
+                <Link href="/dashboard/skills?section=lists&tab=skills" className="text-xs font-semibold text-stone-500 hover:text-brand-700">
+                  Library
+                </Link>
+              </div>
             </div>
             <input
               type="text"

@@ -3,6 +3,7 @@
  */
 
 import { prisma } from '@/lib/prisma';
+import { PRODUCT_NAME } from '@/lib/product';
 
 export function getRecallBaseUrl(): string {
   const region = (process.env.RECALL_REGION || 'us-east-1').trim();
@@ -72,7 +73,7 @@ export async function createRecallBot(
 
   const body: Record<string, unknown> = {
     meeting_url: params.meetingUrl,
-    bot_name: params.botName || 'DevLumiq Notes',
+    bot_name: params.botName || `${PRODUCT_NAME} Notes`,
     metadata: { interviewId: params.interviewId },
     recording_config: {
       transcript: {

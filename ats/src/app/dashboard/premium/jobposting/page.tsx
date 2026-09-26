@@ -8,50 +8,57 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Briefcase, Plus, Building2, MapPin, Clock, CheckCircle, Sparkles,
-  Eye, Users, FileText, Trash2, Pencil, Loader2, Pause, Play,
-  ExternalLink, Wand2, RotateCcw, Copy, Share2, Link2, Search,
+  Eye, Users, FileText, Loader2,
+  Wand2, RotateCcw, Copy, Share2, ExternalLink,
   X, Check, Globe, DollarSign, ListChecks, Layers, ArrowUpRight,
   ArrowLeft, ArrowRight, Save,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/Toast';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import PremiumSelect from '@/components/ui/PremiumSelect';
 import { PageTour, type PageTourStep } from '@/components/dashboard/PageTour';
+import PageHeader from '@/components/ui/PageHeader';
+import PageShell from '@/components/ui/PageShell';
+import StatCard from '@/components/ui/StatCard';
+import { loadFieldOptions, subscribeFieldOptions } from '@/lib/candidate-field-options';
+import { useLocale } from '@/components/providers/LocaleProvider';
 
 const DRAFT_KEY = 'ats-jobposting-draft-v3';
 
-const TOUR_STEPS: PageTourStep[] = [
-  {
-    id: 'welcome',
-    title: 'Job Posting Studio',
-    body: 'Create roles step by step. Your draft autosaves. The live preview updates as you go.',
-  },
-  {
-    id: 'steps',
-    title: 'Guided steps',
-    body: 'Basics → Pay → Description → Publish. Finish one step, then continue.',
-    target: '[data-tour="jp-steps"]',
-  },
-  {
-    id: 'composer',
-    title: 'Compose panel',
-    body: 'Aligned fields, templates, and AI fill. Draft status shows when autosave runs.',
-    target: '[data-tour="jp-composer"]',
-  },
-  {
-    id: 'preview',
-    title: 'Live preview',
-    body: 'See the careers posting before you publish.',
-    target: '[data-tour="jp-preview"]',
-  },
-  {
-    id: 'library',
-    title: 'Role library',
-    body: 'Search, edit, duplicate, pause, or open any published role.',
-    target: '[data-tour="jp-list"]',
-  },
-];
+function getTourSteps(t: (key: string, vars?: Record<string, string>) => string): PageTourStep[] {
+  return [
+    {
+      id: 'welcome',
+      title: t('jobposting.tour.welcomeTitle'),
+      body: t('jobposting.tour.welcomeBody'),
+    },
+    {
+      id: 'steps',
+      title: t('jobposting.tour.stepsTitle'),
+      body: t('jobposting.tour.stepsBody'),
+      target: '[data-tour="jp-steps"]',
+    },
+    {
+      id: 'composer',
+      title: t('jobposting.tour.composerTitle'),
+      body: t('jobposting.tour.composerBody'),
+      target: '[data-tour="jp-composer"]',
+    },
+    {
+      id: 'preview',
+      title: t('jobposting.tour.previewTitle'),
+      body: t('jobposting.tour.previewBody'),
+      target: '[data-tour="jp-preview"]',
+    },
+    {
+      id: 'library',
+      title: t('jobposting.tour.libraryTitle'),
+      body: t('jobposting.tour.libraryBody'),
+    },
+  ];
+}
 
 type JobRow = {
   id: string;
@@ -73,15 +80,22 @@ type JobRow = {
 
 type ComposeStep = 0 | 1 | 2 | 3;
 
-const STEPS = [
-  { id: 0 as const, label: 'Basics', hint: 'Title & role info' },
-  { id: 1 as const, label: 'Pay', hint: 'Salary & openings' },
-  { id: 2 as const, label: 'Description', hint: 'JD & skills' },
-  { id: 3 as const, label: 'Publish', hint: 'Review & go live' },
-];
+type JobTemplate = {
+  titleKey: string;
+  title: string;
+  department: string;
+  level: string;
+  skills: string[];
+  description: string;
+  responsibilities: string;
+  requirements: string;
+  benefits: string;
+};
 
-const TEMPLATES = [
+/** Template JD bodies stay English (content seed); button titles use titleKey via t(). */
+const TEMPLATES: JobTemplate[] = [
   {
+    titleKey: 'jobposting.template.sse',
     title: 'Senior Software Engineer',
     department: 'Engineering',
     level: 'Senior',
@@ -103,6 +117,7 @@ const TEMPLATES = [
     benefits: 'Competitive salary · Equity · Remote-friendly · Health benefits · Learning budget',
   },
   {
+    titleKey: 'jobposting.template.pd',
     title: 'Product Designer',
     department: 'Design',
     level: 'Mid-level',
@@ -124,6 +139,7 @@ const TEMPLATES = [
     benefits: 'Creative autonomy · Learning budget · Latest tools · Hybrid work',
   },
   {
+    titleKey: 'jobposting.template.ae',
     title: 'Account Executive',
     department: 'Sales',
     level: 'Mid-level',
@@ -152,11 +168,6 @@ const TYPES = ['Full-time', 'Part-time', 'Contract', 'Internship'];
 const LEVELS = ['Entry', 'Junior', 'Mid-level', 'Senior', 'Lead', 'Director', 'VP'];
 const STATUSES = ['Draft', 'Active', 'Paused', 'Closed'];
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'INR', 'AED', 'CAD', 'AUD', 'SGD', 'JPY'];
-const PERIODS = [
-  { value: 'yearly', label: 'Per year' },
-  { value: 'monthly', label: 'Per month' },
-  { value: 'hourly', label: 'Per hour' },
-];
 const WORK_MODES = ['Remote', 'Hybrid', 'On-site'];
 const PRIORITIES = ['Standard', 'High', 'Critical'];
 
@@ -186,29 +197,37 @@ function linesToList(s: string) {
   return s.split('\n').map((l) => l.trim()).filter(Boolean);
 }
 
-function formatSalary(min?: string, max?: string, currency = 'USD', period = 'yearly') {
+function formatSalary(
+  min: string | undefined,
+  max: string | undefined,
+  currency: string,
+  period: string,
+  perHr: string,
+  perMo: string,
+  perYr: string,
+) {
   const a = min?.replace(/[^\d]/g, '');
   const b = max?.replace(/[^\d]/g, '');
   if (!a && !b) return '';
   const fmt = (n: string) => Number(n).toLocaleString();
   const range = a && b ? `${fmt(a)} – ${fmt(b)}` : fmt(a || b || '');
-  const per = period === 'hourly' ? '/hr' : period === 'monthly' ? '/mo' : '/yr';
+  const per = period === 'hourly' ? perHr : period === 'monthly' ? perMo : perYr;
   return `${currency} ${range} ${per}`;
 }
 
 export default function JobPostingPage() {
+  const { t } = useLocale();
   const toast = useToast();
+  const router = useRouter();
   const [jobs, setJobs] = useState<JobRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
-  const [companyName, setCompanyName] = useState('Your Company');
+  const [companyName, setCompanyName] = useState('');
   const [companyLogo, setCompanyLogo] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [deleteConfirm, setDeleteConfirm] = useState<{ open: boolean; jobId: string; jobTitle: string } | null>(null);
+  const [resetConfirm, setResetConfirm] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [listQuery, setListQuery] = useState('');
-  const [listStatus, setListStatus] = useState('');
   const [previewTab, setPreviewTab] = useState<'candidate' | 'internal'>('candidate');
   const [skillInput, setSkillInput] = useState('');
   const [step, setStep] = useState<ComposeStep>(0);
@@ -235,6 +254,61 @@ export default function JobPostingPage() {
   const [benefits, setBenefits] = useState('');
   const [skills, setSkills] = useState<string[]>([]);
   const [aiNotes, setAiNotes] = useState('');
+  const [aiStatus, setAiStatus] = useState<{ enabled: boolean; model: string | null; sourceLabel: string | null } | null>(null);
+  const [titleSuggestions, setTitleSuggestions] = useState<string[]>([]);
+  const [skillSuggestions, setSkillSuggestions] = useState<string[]>([]);
+
+  const displayCompany = companyName || t('jobposting.yourCompany');
+  const tourSteps = useMemo(() => getTourSteps(t), [t]);
+  const STEPS = useMemo(
+    () => [
+      { id: 0 as const, label: t('jobposting.step.basics'), hint: t('jobposting.step.basicsHint') },
+      { id: 1 as const, label: t('jobposting.step.pay'), hint: t('jobposting.step.payHint') },
+      { id: 2 as const, label: t('jobposting.step.description'), hint: t('jobposting.step.descriptionHint') },
+      { id: 3 as const, label: t('jobposting.step.publish'), hint: t('jobposting.step.publishHint') },
+    ],
+    [t],
+  );
+  const PERIODS = useMemo(
+    () => [
+      { value: 'yearly', label: t('jobposting.period.yearly') },
+      { value: 'monthly', label: t('jobposting.period.monthly') },
+      { value: 'hourly', label: t('jobposting.period.hourly') },
+    ],
+    [t],
+  );
+  const deptOpts = useMemo(
+    () => DEPARTMENTS.map((d) => ({ value: d, label: t(`jobposting.dept.${d}`) })),
+    [t],
+  );
+  const typeOpts = useMemo(
+    () => TYPES.map((v) => ({ value: v, label: t(`jobposting.type.${v}`) })),
+    [t],
+  );
+  const levelOpts = useMemo(
+    () => LEVELS.map((v) => ({ value: v, label: t(`jobposting.level.${v}`) })),
+    [t],
+  );
+  const statusOpts = useMemo(
+    () => STATUSES.map((v) => ({ value: v, label: t(`jobposting.status.${v}`) })),
+    [t],
+  );
+  const workModeOpts = useMemo(
+    () => WORK_MODES.map((v) => ({ value: v, label: t(`jobposting.workMode.${v}`) })),
+    [t],
+  );
+  const priorityOpts = useMemo(
+    () => PRIORITIES.map((v) => ({ value: v, label: t(`jobposting.priority.${v}`) })),
+    [t],
+  );
+  const locationOpts = useMemo(
+    () =>
+      LOCATIONS.map((l) => ({
+        value: l,
+        label: WORK_MODES.includes(l) ? t(`jobposting.workMode.${l}`) : l,
+      })),
+    [t],
+  );
 
   const draftPayload = useMemo(
     () => ({
@@ -292,11 +366,40 @@ export default function JobPostingPage() {
       }));
       setJobs(list);
     } catch {
-      toast.error('Failed to load jobs');
+      toast.error(t('jobposting.toast.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, t]);
+
+  useEffect(() => {
+    setTitleSuggestions(loadFieldOptions().positions);
+    return subscribeFieldOptions((opts) => setTitleSuggestions(opts.positions));
+  }, []);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const res = await fetch('/api/skills?limit=80', { credentials: 'include' });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && Array.isArray(data.skills)) {
+          setSkillSuggestions(data.skills.map((s: { name?: string }) => String(s.name || '')).filter(Boolean));
+        }
+      } catch { /* ignore */ }
+    })();
+  }, []);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const res = await fetch('/api/ai/status', { credentials: 'include' });
+        if (res.ok) {
+          const s = await res.json();
+          setAiStatus({ enabled: !!s.enabled, model: s.model || null, sourceLabel: s.sourceLabel || null });
+        }
+      } catch { /* ignore */ }
+    })();
+  }, []);
 
   useEffect(() => {
     void fetchJobs();
@@ -346,7 +449,7 @@ export default function JobPostingPage() {
     const hasContent = !!(title.trim() || description.trim() || requirements.trim() || skills.length);
     if (!hasContent && step === 0) return;
     setDraftSaving(true);
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       try {
         const payload = { ...draftPayload, savedAt: new Date().toISOString() };
         localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
@@ -354,7 +457,7 @@ export default function JobPostingPage() {
       } catch { /* ignore */ }
       setDraftSaving(false);
     }, 500);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [draftPayload, editingId, step, title, description, requirements, skills.length]);
 
   const resetForm = (clearDraft = true) => {
@@ -386,17 +489,17 @@ export default function JobPostingPage() {
     }
   };
 
-  const applyTemplate = (t: (typeof TEMPLATES)[0]) => {
-    setTitle(t.title);
-    setDepartment(t.department);
-    setLevel(t.level);
-    setDescription(t.description);
-    setResponsibilities(t.responsibilities);
-    setRequirements(t.requirements);
-    setBenefits(t.benefits);
-    setSkills(t.skills);
+  const applyTemplate = (tpl: JobTemplate) => {
+    setTitle(tpl.title);
+    setDepartment(tpl.department);
+    setLevel(tpl.level);
+    setDescription(tpl.description);
+    setResponsibilities(tpl.responsibilities);
+    setRequirements(tpl.requirements);
+    setBenefits(tpl.benefits);
+    setSkills(tpl.skills);
     setStep(2);
-    toast.success('Template loaded', 'Review Description, then Publish.');
+    toast.success(t('jobposting.toast.templateLoaded'), t('jobposting.toast.templateLoadedDesc'));
   };
 
   const addSkill = () => {
@@ -408,7 +511,7 @@ export default function JobPostingPage() {
 
   const generateAI = async () => {
     if (!title.trim()) {
-      toast.error('Enter a job title on Basics first');
+      toast.error(t('jobposting.toast.enterTitleFirst'));
       setStep(0);
       return;
     }
@@ -423,28 +526,28 @@ export default function JobPostingPage() {
           department,
           level,
           type,
-          notes: [aiNotes, skills.length ? `Must-have skills: ${skills.join(', ')}` : '', workMode]
+          notes: [aiNotes, skills.length ? t('jobposting.mustHaveSkills', { skills: skills.join(', ') }) : '', workMode]
             .filter(Boolean)
             .join('. ') || undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Generation failed');
+      if (!res.ok) throw new Error(data.error || t('jobposting.toast.generationFailed'));
       if (data.description) setDescription(String(data.description));
       if (Array.isArray(data.responsibilities)) setResponsibilities(data.responsibilities.join('\n'));
       if (Array.isArray(data.requirements)) setRequirements(data.requirements.join('\n'));
       if (Array.isArray(data.niceToHave) && data.niceToHave.length) {
         setRequirements((prev) => {
-          const nice = data.niceToHave.map((n: string) => `Nice to have: ${n}`).join('\n');
+          const nice = data.niceToHave.map((n: string) => t('jobposting.niceToHave', { item: n })).join('\n');
           return prev ? `${prev}\n${nice}` : nice;
         });
       }
       if (Array.isArray(data.skills) && data.skills.length) {
         setSkills((prev) => Array.from(new Set([...prev, ...data.skills.map(String)])).slice(0, 30));
       }
-      toast.success(data.method === 'ai' ? 'AI draft ready' : 'Template JD ready');
+      toast.success(data.method === 'ai' ? t('jobposting.toast.aiDraftReady') : t('jobposting.toast.templateJdReady'));
     } catch (err: unknown) {
-      toast.error('Could not generate JD', err instanceof Error ? err.message : undefined);
+      toast.error(t('jobposting.toast.generateFailed'), err instanceof Error ? err.message : undefined);
     } finally {
       setGenerating(false);
     }
@@ -453,11 +556,11 @@ export default function JobPostingPage() {
   const composedDescription = useMemo(() => {
     const parts: string[] = [];
     if (description.trim()) parts.push(description.trim());
-    if (level) parts.push(`\n\nLevel: ${level}`);
-    if (skills.length) parts.push(`\n\nKey skills: ${skills.join(', ')}`);
+    if (level) parts.push(`\n\n${t('jobposting.meta.level', { level })}`);
+    if (skills.length) parts.push(`\n\n${t('jobposting.meta.keySkills', { skills: skills.join(', ') })}`);
     if (benefits.trim()) {
       parts.push(
-        '\n\nWhat we offer:\n' +
+        `\n\n${t('jobposting.meta.whatWeOffer')}\n` +
           benefits
             .split(/[·\n,]/)
             .map((l) => l.trim())
@@ -477,7 +580,7 @@ export default function JobPostingPage() {
     };
     parts.push(`\n\n<<<ATS_INTERNAL>>>\n${JSON.stringify(meta)}\n<<<END_ATS_INTERNAL>>>`);
     return parts.join('').trim();
-  }, [description, skills, benefits, level, priority, headcount, hiringManager]);
+  }, [description, skills, benefits, level, priority, headcount, hiringManager, t]);
 
   const buildLocation = () => {
     const loc = location.trim();
@@ -498,17 +601,17 @@ export default function JobPostingPage() {
 
   const checklist = useMemo(() => {
     const items = [
-      { id: 'title', label: 'Title', ok: title.trim().length >= 3 },
-      { id: 'dept', label: 'Department', ok: !!department },
-      { id: 'overview', label: 'Overview', ok: description.trim().length >= 40 },
-      { id: 'resp', label: 'Responsibilities', ok: linesToList(responsibilities).length >= 2 },
-      { id: 'req', label: 'Requirements', ok: linesToList(requirements).length >= 2 },
-      { id: 'skills', label: 'Skills', ok: skills.length >= 2 },
-      { id: 'comp', label: 'Pay band', ok: !!(salaryMin || salaryMax) },
+      { id: 'title', label: t('jobposting.check.title'), ok: title.trim().length >= 3 },
+      { id: 'dept', label: t('jobposting.check.dept'), ok: !!department },
+      { id: 'overview', label: t('jobposting.check.overview'), ok: description.trim().length >= 40 },
+      { id: 'resp', label: t('jobposting.check.resp'), ok: linesToList(responsibilities).length >= 2 },
+      { id: 'req', label: t('jobposting.check.req'), ok: linesToList(requirements).length >= 2 },
+      { id: 'skills', label: t('jobposting.check.skills'), ok: skills.length >= 2 },
+      { id: 'comp', label: t('jobposting.check.payBand'), ok: !!(salaryMin || salaryMax) },
     ];
     const ready = items.filter((i) => i.ok).length;
     return { items, ready, total: items.length, pct: Math.round((ready / items.length) * 100) };
-  }, [title, department, description, responsibilities, requirements, skills, salaryMin, salaryMax]);
+  }, [title, department, description, responsibilities, requirements, skills, salaryMin, salaryMax, t]);
 
   const canNext = () => {
     if (step === 0) return title.trim().length >= 3;
@@ -517,7 +620,7 @@ export default function JobPostingPage() {
 
   const goNext = () => {
     if (!canNext()) {
-      toast.error('Add a job title to continue');
+      toast.error(t('jobposting.toast.addTitleContinue'));
       return;
     }
     setStep((s) => Math.min(3, s + 1) as ComposeStep);
@@ -527,7 +630,7 @@ export default function JobPostingPage() {
 
   const publish = async (forceStatus?: string) => {
     if (!title.trim() || !department.trim()) {
-      toast.error('Title and department are required');
+      toast.error(t('jobposting.toast.titleDeptRequired'));
       setStep(0);
       return;
     }
@@ -556,123 +659,24 @@ export default function JobPostingPage() {
         body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Save failed');
+      if (!res.ok) throw new Error(data.error || t('jobposting.toast.saveFailed'));
 
+      const statusLabel = t(`jobposting.status.${nextStatus}`);
       toast.success(
-        editingId ? 'Job updated' : nextStatus === 'Draft' ? 'Draft saved to ATS' : 'Job published',
-        `${title} is now ${nextStatus}.`,
+        editingId
+          ? t('jobposting.toast.jobUpdated')
+          : nextStatus === 'Draft'
+            ? t('jobposting.toast.draftSaved')
+            : t('jobposting.toast.jobPublished'),
+        t('jobposting.toast.nowStatus', { title, status: statusLabel }),
       );
       resetForm(true);
       await fetchJobs();
+      router.push('/dashboard/premium/jobposting/jobs');
     } catch (err: unknown) {
-      toast.error('Publish failed', err instanceof Error ? err.message : undefined);
+      toast.error(t('jobposting.toast.publishFailed'), err instanceof Error ? err.message : undefined);
     } finally {
       setSaving(false);
-    }
-  };
-
-  const loadForEdit = async (job: JobRow) => {
-    setEditingId(job.id);
-    setStep(0);
-    setTitle(job.title);
-    setDepartment(job.department || 'Engineering');
-    const locRaw = job.location || 'Remote';
-    const modeMatch = locRaw.match(/^(Remote|Hybrid|On-site)/i);
-    if (modeMatch) setWorkMode(modeMatch[1]);
-    setLocation(locRaw.replace(/^(Remote|Hybrid|On-site)\s*[·\-–—]?\s*/i, '') || locRaw);
-    setType(job.type || 'Full-time');
-    setStatus(job.status || 'Active');
-    if (job.salaryMin != null) setSalaryMin(String(job.salaryMin));
-    if (job.salaryMax != null) setSalaryMax(String(job.salaryMax));
-    if (job.currency) setCurrency(job.currency);
-    try {
-      const res = await fetch(`/api/jobs/${job.id}`, { credentials: 'include' });
-      if (res.ok) {
-        const full = await res.json();
-        let desc = String(full.description || '');
-        const metaMatch = desc.match(/<<<ATS_INTERNAL>>>\s*([\s\S]*?)\s*<<<END_ATS_INTERNAL>>>/);
-        if (metaMatch) {
-          try {
-            const meta = JSON.parse(metaMatch[1]) as Record<string, unknown>;
-            if (meta.level) setLevel(String(meta.level));
-            if (meta.priority) setPriority(String(meta.priority));
-            if (meta.headcount) setHeadcount(String(meta.headcount));
-            if (meta.hiringManager) setHiringManager(String(meta.hiringManager));
-            if (Array.isArray(meta.skills)) setSkills(meta.skills.map(String));
-            if (typeof meta.benefits === 'string' && meta.benefits) setBenefits(meta.benefits);
-          } catch { /* ignore */ }
-          desc = desc.replace(/\n*<<<ATS_INTERNAL>>>[\s\S]*?<<<END_ATS_INTERNAL>>>/, '').trim();
-        }
-        const skillMatch = desc.match(/Key skills:\s*([^\n]+)/i);
-        if (skillMatch) {
-          setSkills(skillMatch[1].split(',').map((s: string) => s.trim()).filter(Boolean));
-        }
-        const levelMatch = desc.match(/\nLevel:\s*([^\n]+)/i);
-        if (levelMatch) setLevel(levelMatch[1].trim());
-        const benefitsMatch = desc.match(/What we offer:\s*([\s\S]*?)(?=\n\n<<<|$)/i);
-        if (benefitsMatch) {
-          setBenefits(
-            benefitsMatch[1]
-              .split('\n')
-              .map((l) => l.replace(/^[•\-]\s*/, '').trim())
-              .filter(Boolean)
-              .join(' · '),
-          );
-        }
-        // Strip composed extras from overview editor
-        const overview = desc
-          .replace(/\n*Level:\s*[^\n]+/gi, '')
-          .replace(/\n*Key skills:\s*[^\n]+/gi, '')
-          .replace(/\n*What we offer:[\s\S]*$/i, '')
-          .trim();
-        setDescription(overview);
-        setRequirements(String(full.requirements || ''));
-        setResponsibilities(String(full.responsibilities || ''));
-        if (full.salaryMin != null) setSalaryMin(String(full.salaryMin));
-        if (full.salaryMax != null) setSalaryMax(String(full.salaryMax));
-        if (full.currency) setCurrency(full.currency);
-        if (full.salaryPeriod) setSalaryPeriod(full.salaryPeriod);
-      }
-    } catch { /* keep list fields */ }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    toast.info('Loaded into composer', 'Walk the steps and update.');
-  };
-
-  const duplicateJob = async (job: JobRow) => {
-    await loadForEdit(job);
-    setEditingId(null);
-    setTitle((t) => (t.endsWith('(Copy)') ? t : `${t} (Copy)`));
-    setStatus('Draft');
-    setStep(0);
-    toast.success('Duplicated as draft');
-  };
-
-  const toggleStatus = async (job: JobRow) => {
-    const newStatus = job.status === 'Active' ? 'Paused' : 'Active';
-    try {
-      const res = await fetch(`/api/jobs/${job.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ status: newStatus }),
-      });
-      if (!res.ok) throw new Error('Failed');
-      setJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, status: newStatus } : j)));
-      toast.success(newStatus === 'Active' ? 'Job activated' : 'Job paused');
-    } catch {
-      toast.error('Failed to update status');
-    }
-  };
-
-  const deleteJob = async (jobId: string) => {
-    try {
-      const res = await fetch(`/api/jobs/${jobId}`, { method: 'DELETE', credentials: 'include' });
-      if (!res.ok) throw new Error('Failed');
-      setJobs((prev) => prev.filter((j) => j.id !== jobId));
-      if (editingId === jobId) resetForm();
-      toast.success('Job deleted');
-    } catch {
-      toast.error('Failed to delete job');
     }
   };
 
@@ -682,47 +686,46 @@ export default function JobPostingPage() {
   const copyLink = async (id?: string) => {
     const url = id ? careersUrl(id) : editingId ? careersUrl(editingId) : '';
     if (!url) {
-      toast.info('Publish first', 'A public careers link appears after the role is saved.');
+      toast.info(t('jobposting.toast.publishFirst'), t('jobposting.toast.publishFirstDesc'));
       return;
     }
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      toast.success('Careers link copied');
+      toast.success(t('jobposting.toast.linkCopied'));
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error('Could not copy');
+      toast.error(t('jobposting.toast.copyFailed'));
     }
   };
 
   const shareJob = async () => {
     if (!editingId) {
-      toast.info('Publish first to share');
+      toast.info(t('jobposting.toast.publishFirstShare'));
       return;
     }
     const url = careersUrl(editingId);
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
-        await navigator.share({ title: `${title} at ${companyName}`, text: description.slice(0, 160), url });
+        await navigator.share({ title: `${title} at ${displayCompany}`, text: description.slice(0, 160), url });
         return;
       } catch { /* cancelled */ }
     }
     await copyLink(editingId);
   };
 
-  const salaryLabel = formatSalary(salaryMin, salaryMax, currency, salaryPeriod);
+  const salaryLabel = formatSalary(
+    salaryMin,
+    salaryMax,
+    currency,
+    salaryPeriod,
+    t('jobposting.per.hr'),
+    t('jobposting.per.mo'),
+    t('jobposting.per.yr'),
+  );
   const respList = linesToList(responsibilities);
   const reqList = linesToList(requirements);
   const benefitList = benefits.split(/[·\n,]/).map((l) => l.trim()).filter(Boolean);
-
-  const filteredJobs = useMemo(() => {
-    const q = listQuery.trim().toLowerCase();
-    return jobs.filter((j) => {
-      if (listStatus && j.status !== listStatus) return false;
-      if (!q) return true;
-      return [j.title, j.department, j.location, j.type].join(' ').toLowerCase().includes(q);
-    });
-  }, [jobs, listQuery, listStatus]);
 
   const activeCount = jobs.filter((j) => j.status === 'Active').length;
   const draftCount = jobs.filter((j) => j.status === 'Draft').length;
@@ -738,52 +741,70 @@ export default function JobPostingPage() {
   }
 
   return (
+    <PageShell>
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-4 w-full min-w-0">
-      <PageTour steps={TOUR_STEPS} storageKey="ats-jobposting-tour-seen-v3" />
+      <PageTour steps={tourSteps} storageKey="ats-jobposting-tour-seen-v4" />
 
-      <div className="flex flex-col lg:flex-row lg:items-center gap-3 min-w-0">
-        <div className="p-3 rounded-2xl bg-gradient-to-br from-brand-500 to-teal-600 shadow-lg shadow-brand-500/20 flex-shrink-0">
-          <Briefcase className="w-6 h-6 text-white" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold text-stone-900 tracking-tight">Job Posting Studio</h1>
-          <p className="text-sm text-stone-500">Enterprise role composer · guided steps · autosave · live careers preview</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600 px-2.5 py-1.5 rounded-lg bg-stone-50 border border-stone-200">
-            <Building2 className="w-3.5 h-3.5 text-brand-600" />
-            {companyName}
-          </div>
-          {editingId ? (
-            <button
-              type="button"
-              onClick={() => resetForm(false)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 px-3 py-2 rounded-xl border border-brand-100 bg-brand-50 hover:bg-brand-100"
-            >
-              <Plus className="w-3.5 h-3.5" /> New role
-            </button>
-          ) : null}
-        </div>
-      </div>
+      <PageHeader
+        icon={Briefcase}
+        title={t('jobposting.studioTitle')}
+        subtitle={t('jobposting.studioSubtitle')}
+      >
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600 px-2.5 py-1.5 rounded-lg bg-stone-50 border border-stone-200">
+          <Building2 className="w-3.5 h-3.5 text-brand-600" />
+          {displayCompany}
+        </span>
+        <Link
+          href="/dashboard/premium/jobposting/jobs"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-700 px-3 py-2 rounded-xl border border-stone-200 bg-white hover:bg-stone-50"
+        >
+          <ListChecks className="w-3.5 h-3.5" /> {t('jobposting.allJobs')}
+        </Link>
+        {editingId ? (
+          <button
+            type="button"
+            onClick={() => resetForm(false)}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 px-3 py-2 rounded-xl border border-brand-100 bg-brand-50 hover:bg-brand-100"
+          >
+            <Plus className="w-3.5 h-3.5" /> {t('jobposting.newRole')}
+          </button>
+        ) : null}
+      </PageHeader>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {[
-          { label: 'Active roles', value: activeCount, icon: Briefcase },
-          { label: 'Drafts', value: draftCount, icon: FileText },
-          { label: 'Applications', value: totalApps, icon: Users },
-          { label: 'Total views', value: totalViews, icon: Eye },
-        ].map((k) => (
-          <div key={k.label} className="p-3.5 rounded-2xl bg-white border border-stone-200/80 shadow-sm">
-            <k.icon className="w-4 h-4 text-brand-600 mb-2" />
-            <p className="text-xl font-bold text-stone-900">{k.value}</p>
-            <p className="text-[11px] font-semibold text-stone-500 uppercase tracking-wide">{k.label}</p>
-          </div>
-        ))}
+        <StatCard label={t('jobposting.stat.activeRoles')} value={activeCount} icon={Briefcase} iconClassName="text-brand-600 bg-brand-50" sub={t('jobposting.stat.activeRolesSub')} />
+        <StatCard label={t('jobposting.stat.drafts')} value={draftCount} icon={FileText} iconClassName="text-stone-600 bg-stone-100" sub={t('jobposting.stat.draftsSub')} />
+        <StatCard label={t('jobposting.stat.applications')} value={totalApps} icon={Users} iconClassName="text-emerald-600 bg-emerald-50" sub={t('jobposting.stat.applicationsSub')} />
+        <StatCard label={t('jobposting.stat.totalViews')} value={totalViews} icon={Eye} iconClassName="text-sky-600 bg-sky-50" sub={t('jobposting.stat.totalViewsSub')} />
       </div>
 
-      {/* Interactive step bar */}
-      <div data-tour="jp-steps" className="rounded-2xl bg-white border border-stone-200/80 shadow-sm p-3 sm:p-4">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+      <div
+        className={`rounded-2xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3 ${
+          aiStatus?.enabled ? 'border-emerald-200 bg-emerald-50/70' : 'border-amber-200 bg-amber-50/80'
+        }`}
+      >
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-stone-900">
+            {aiStatus?.enabled
+              ? t('jobposting.ai.onTitle', { model: aiStatus.model || 'OpenAI' })
+              : t('jobposting.ai.offTitle')}
+          </p>
+          <p className="text-xs text-stone-600 mt-0.5">
+            {aiStatus?.enabled
+              ? t('jobposting.ai.onDesc', { source: aiStatus.sourceLabel || 'BYOK' })
+              : t('jobposting.ai.offDesc')}
+          </p>
+        </div>
+        <Link
+          href="/dashboard/settings/api-keys"
+          className="inline-flex items-center justify-center px-3.5 py-2 rounded-xl text-xs font-semibold border border-stone-200 bg-white text-stone-700 flex-shrink-0"
+        >
+          {aiStatus?.enabled ? t('jobposting.ai.manageKey') : t('jobposting.ai.addKey')}
+        </Link>
+      </div>
+
+      <div data-tour="jp-steps" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="contents">
           {STEPS.map((s) => {
             const active = step === s.id;
             const done = step > s.id || (stepComplete[s.id] && step >= s.id);
@@ -793,18 +814,18 @@ export default function JobPostingPage() {
                 type="button"
                 onClick={() => {
                   if (s.id > 0 && !title.trim()) {
-                    toast.error('Add a job title first');
+                    toast.error(t('jobposting.toast.addTitleFirst'));
                     setStep(0);
                     return;
                   }
                   setStep(s.id);
                 }}
-                className={`text-left rounded-xl border px-3 py-3 transition-colors min-w-0 ${
+                className={`card-ats-bordered text-left px-4 py-4 transition-colors min-w-0 ${
                   active
-                    ? 'border-brand-300 bg-brand-50/80 ring-1 ring-brand-200'
+                    ? 'border-brand-400 ring-1 ring-brand-200 bg-brand-50/40'
                     : done
-                      ? 'border-emerald-200 bg-emerald-50/40 hover:bg-emerald-50'
-                      : 'border-stone-200 bg-stone-50/50 hover:bg-stone-50'
+                      ? 'border-emerald-200 bg-emerald-50/30 hover:border-emerald-300'
+                      : 'hover:border-stone-300'
                 }`}
               >
                 <div className="flex items-center gap-2 mb-1">
@@ -828,95 +849,115 @@ export default function JobPostingPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start min-w-0">
-        {/* Composer wizard */}
-        <div data-tour="jp-composer" className="xl:col-span-5 min-w-0 xl:sticky xl:top-4">
-          <div className="rounded-2xl bg-white border border-stone-200/80 shadow-sm overflow-hidden">
-            <div className="px-5 py-4 border-b border-stone-100 flex items-start justify-between gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch min-w-0 lg:h-[min(78vh,820px)]">
+        <div data-tour="jp-composer" className="min-w-0 h-full min-h-[480px] lg:min-h-0">
+          <div className="rounded-2xl bg-white border border-stone-200/80 shadow-sm overflow-hidden h-full flex flex-col min-h-0">
+            <div className="px-5 py-4 border-b border-stone-100 flex items-start justify-between gap-3 flex-shrink-0 min-h-[60px]">
               <div className="min-w-0">
                 <h2 className="font-bold text-stone-900 text-sm">
-                  {editingId ? 'Edit role' : 'Compose role'} · Step {step + 1} of 4
+                  {editingId ? t('jobposting.editRole') : t('jobposting.composeRole')} · {t('jobposting.stepOf', { current: String(step + 1), total: '4' })}
                 </h2>
                 <p className="text-[11px] text-stone-500 mt-0.5 flex items-center gap-1.5">
                   {editingId ? (
-                    'Editing existing ATS role'
+                    t('jobposting.editingExisting')
                   ) : draftSaving ? (
                     <>
-                      <Loader2 className="w-3 h-3 animate-spin" /> Saving draft…
+                      <Loader2 className="w-3 h-3 animate-spin" /> {t('jobposting.savingDraft')}
                     </>
                   ) : draftSavedAt ? (
                     <>
                       <Save className="w-3 h-3 text-emerald-600" />
-                      Draft autosaved {new Date(draftSavedAt).toLocaleTimeString()}
+                      {t('jobposting.draftAutosaved', { time: new Date(draftSavedAt).toLocaleTimeString() })}
                     </>
                   ) : (
-                    'Draft autosaves as you type'
+                    t('jobposting.draftAutosaves')
                   )}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => resetForm(true)}
+                onClick={() => setResetConfirm(true)}
                 className="text-xs text-stone-500 hover:text-stone-800 inline-flex items-center gap-1 flex-shrink-0"
               >
-                <RotateCcw className="w-3 h-3" /> Reset
+                <RotateCcw className="w-3 h-3" /> {t('jobposting.reset')}
               </button>
             </div>
 
-            <div className="p-5 space-y-4 min-w-0">
+            <div className="p-5 space-y-4 min-w-0 flex-1 overflow-y-auto min-h-0">
               <AnimatePresence mode="wait">
                 {step === 0 && (
                   <motion.div key="s0" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8 }} className="space-y-4">
                     <div>
-                      <p className="text-[11px] font-semibold text-stone-500 uppercase tracking-wide mb-2">Quick start</p>
+                      <p className="text-[11px] font-semibold text-stone-500 uppercase tracking-wide mb-2">{t('jobposting.quickStart')}</p>
                       <div className="flex flex-wrap gap-2">
-                        {TEMPLATES.map((t) => (
+                        {TEMPLATES.map((tpl) => (
                           <button
-                            key={t.title}
+                            key={tpl.title}
                             type="button"
-                            onClick={() => applyTemplate(t)}
+                            onClick={() => applyTemplate(tpl)}
                             className="px-3 py-2 rounded-xl text-xs font-semibold border border-brand-100 bg-brand-50 text-brand-800 hover:bg-brand-100"
                           >
-                            {t.title}
+                            {t(tpl.titleKey)}
                           </button>
                         ))}
                       </div>
                     </div>
 
-                    <Field label="Job title *">
-                      <input value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} placeholder="e.g. Senior Backend Engineer" />
+                    <Field label={t('jobposting.jobTitleLabel')}>
+                      <input value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} placeholder={t('jobposting.placeholder.title')} list="jp-title-suggestions" />
+                      <datalist id="jp-title-suggestions">
+                        {titleSuggestions.map((p) => (
+                          <option key={p} value={p} />
+                        ))}
+                      </datalist>
                     </Field>
 
                     <Grid2>
-                      <Field label="Department">
-                        <PremiumSelect value={department} onChange={setDepartment} options={DEPARTMENTS.map((d) => ({ value: d, label: d }))} />
+                      <Field label={t('premium.jobPosting.department')}>
+                        <PremiumSelect value={department} onChange={setDepartment} options={deptOpts} />
                       </Field>
-                      <Field label="Level">
-                        <PremiumSelect value={level} onChange={setLevel} options={LEVELS.map((l) => ({ value: l, label: l }))} />
+                      <Field label={t('jobposting.level')}>
+                        <PremiumSelect value={level} onChange={setLevel} options={levelOpts} />
                       </Field>
-                      <Field label="Employment type">
-                        <PremiumSelect value={type} onChange={setType} options={TYPES.map((t) => ({ value: t, label: t }))} />
+                      <Field label={t('jobposting.employmentType')}>
+                        <PremiumSelect value={type} onChange={setType} options={typeOpts} />
                       </Field>
-                      <Field label="Work mode">
-                        <PremiumSelect value={workMode} onChange={setWorkMode} options={WORK_MODES.map((w) => ({ value: w, label: w }))} />
+                      <Field label={t('jobposting.workMode')}>
+                        <PremiumSelect value={workMode} onChange={setWorkMode} options={workModeOpts} />
                       </Field>
-                      <Field label="Location">
-                        <PremiumSelect value={location} onChange={setLocation} options={LOCATIONS.map((l) => ({ value: l, label: l }))} />
+                      <Field label={t('premium.jobPosting.location')}>
+                        <PremiumSelect value={location} onChange={setLocation} options={locationOpts} />
                       </Field>
-                      <Field label="Status">
-                        <PremiumSelect value={status} onChange={setStatus} options={STATUSES.map((s) => ({ value: s, label: s }))} />
+                      <Field label={t('jobposting.status')}>
+                        <PremiumSelect value={status} onChange={setStatus} options={statusOpts} />
                       </Field>
                     </Grid2>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!title.trim()) {
+                          toast.error(t('jobposting.toast.enterTitle'));
+                          return;
+                        }
+                        setStep(2);
+                        void generateAI();
+                      }}
+                      disabled={generating}
+                      className="w-full h-[46px] rounded-xl bg-gradient-to-r from-brand-600 to-teal-600 text-white text-sm font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-2"
+                    >
+                      {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
+                      {generating ? t('jobposting.writingAi') : t('jobposting.writeJdAi')}
+                    </button>
                   </motion.div>
                 )}
 
                 {step === 1 && (
                   <motion.div key="s1" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8 }} className="space-y-4">
                     <Grid2>
-                      <Field label="Priority">
-                        <PremiumSelect value={priority} onChange={setPriority} options={PRIORITIES.map((p) => ({ value: p, label: p }))} />
+                      <Field label={t('jobposting.priority')}>
+                        <PremiumSelect value={priority} onChange={setPriority} options={priorityOpts} />
                       </Field>
-                      <Field label="Openings">
+                      <Field label={t('jobposting.openings')}>
                         <input
                           value={headcount}
                           onChange={(e) => setHeadcount(e.target.value.replace(/[^\d]/g, '').slice(0, 3))}
@@ -926,16 +967,16 @@ export default function JobPostingPage() {
                       </Field>
                     </Grid2>
 
-                    <Field label="Hiring manager">
-                      <input value={hiringManager} onChange={(e) => setHiringManager(e.target.value)} className={inputCls} placeholder="Name or email" />
+                    <Field label={t('jobposting.hiringManager')}>
+                      <input value={hiringManager} onChange={(e) => setHiringManager(e.target.value)} className={inputCls} placeholder={t('jobposting.placeholder.hiringManager')} />
                     </Field>
 
                     <div className="rounded-xl border border-stone-200 bg-stone-50/40 p-4 space-y-3">
                       <p className="text-[11px] font-semibold text-stone-500 uppercase tracking-wide flex items-center gap-1.5">
-                        <DollarSign className="w-3.5 h-3.5 text-brand-600" /> Compensation
+                        <DollarSign className="w-3.5 h-3.5 text-brand-600" /> {t('jobposting.compensation')}
                       </p>
                       <Grid2>
-                        <Field label="Min">
+                        <Field label={t('jobposting.min')}>
                           <input
                             value={salaryMin}
                             onChange={(e) => setSalaryMin(e.target.value.replace(/[^\d]/g, ''))}
@@ -943,7 +984,7 @@ export default function JobPostingPage() {
                             placeholder="80000"
                           />
                         </Field>
-                        <Field label="Max">
+                        <Field label={t('jobposting.max')}>
                           <input
                             value={salaryMax}
                             onChange={(e) => setSalaryMax(e.target.value.replace(/[^\d]/g, ''))}
@@ -951,17 +992,17 @@ export default function JobPostingPage() {
                             placeholder="120000"
                           />
                         </Field>
-                        <Field label="Currency">
+                        <Field label={t('jobposting.currency')}>
                           <PremiumSelect value={currency} onChange={setCurrency} options={CURRENCIES.map((c) => ({ value: c, label: c }))} />
                         </Field>
-                        <Field label="Period">
+                        <Field label={t('jobposting.period')}>
                           <PremiumSelect value={salaryPeriod} onChange={setSalaryPeriod} options={PERIODS} />
                         </Field>
                       </Grid2>
                       {salaryLabel ? (
                         <p className="text-sm font-semibold text-brand-800 pt-1">{salaryLabel}</p>
                       ) : (
-                        <p className="text-xs text-stone-400">Optional — leave blank to hide pay on the posting</p>
+                        <p className="text-xs text-stone-400">{t('jobposting.payOptional')}</p>
                       )}
                     </div>
                   </motion.div>
@@ -971,13 +1012,13 @@ export default function JobPostingPage() {
                   <motion.div key="s2" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8 }} className="space-y-4">
                     <div className="rounded-xl border border-brand-100 bg-brand-50/50 p-3 space-y-2">
                       <p className="text-xs font-semibold text-brand-800 flex items-center gap-1.5">
-                        <Wand2 className="w-3.5 h-3.5" /> Generate with AI
+                        <Wand2 className="w-3.5 h-3.5" /> {t('jobposting.generateWithAi')}
                       </p>
                       <input
                         value={aiNotes}
                         onChange={(e) => setAiNotes(e.target.value)}
                         className={inputCls}
-                        placeholder="Optional notes (stack, team size)…"
+                        placeholder={t('jobposting.placeholder.aiNotes')}
                       />
                       <button
                         type="button"
@@ -986,41 +1027,41 @@ export default function JobPostingPage() {
                         className="w-full h-[46px] rounded-xl border border-brand-200 bg-white text-brand-800 text-sm font-semibold hover:bg-brand-50 disabled:opacity-50 inline-flex items-center justify-center gap-2"
                       >
                         {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                        {generating ? 'Generating…' : 'Generate full job description'}
+                        {generating ? t('jobposting.generating') : t('jobposting.generateFull')}
                       </button>
                     </div>
 
-                    <Field label="Overview">
+                    <Field label={t('jobposting.overview')}>
                       <textarea
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
                         rows={4}
                         className={areaCls}
-                        placeholder="Short role overview candidates will read first…"
+                        placeholder={t('jobposting.placeholder.overview')}
                       />
                     </Field>
 
-                    <Field label="Responsibilities" hint="one per line">
+                    <Field label={t('jobposting.responsibilities')} hint={t('jobposting.hint.onePerLine')}>
                       <textarea
                         value={responsibilities}
                         onChange={(e) => setResponsibilities(e.target.value)}
                         rows={4}
                         className={areaCls}
-                        placeholder={'Own feature delivery\nMentor engineers…'}
+                        placeholder={t('jobposting.placeholder.responsibilities')}
                       />
                     </Field>
 
-                    <Field label="Requirements" hint="one per line">
+                    <Field label={t('premium.jobPosting.requirements')} hint={t('jobposting.hint.onePerLine')}>
                       <textarea
                         value={requirements}
                         onChange={(e) => setRequirements(e.target.value)}
                         rows={4}
                         className={areaCls}
-                        placeholder={'5+ years experience\nStrong TypeScript…'}
+                        placeholder={t('jobposting.placeholder.requirements')}
                       />
                     </Field>
 
-                    <Field label="Skills">
+                    <Field label={t('jobposting.skills')}>
                       <div className="flex flex-wrap gap-1.5 min-h-[32px]">
                         {skills.map((s) => (
                           <span
@@ -1045,8 +1086,14 @@ export default function JobPostingPage() {
                             }
                           }}
                           className={`${inputCls} flex-1`}
-                          placeholder="Add skill and press Enter…"
+                          placeholder={t('jobposting.placeholder.skill')}
+                          list="jp-skill-suggestions"
                         />
+                        <datalist id="jp-skill-suggestions">
+                          {skillSuggestions.map((s) => (
+                            <option key={s} value={s} />
+                          ))}
+                        </datalist>
                         <button
                           type="button"
                           onClick={addSkill}
@@ -1057,13 +1104,13 @@ export default function JobPostingPage() {
                       </div>
                     </Field>
 
-                    <Field label="Benefits">
+                    <Field label={t('jobposting.benefits')}>
                       <textarea
                         value={benefits}
                         onChange={(e) => setBenefits(e.target.value)}
                         rows={2}
                         className={areaCls}
-                        placeholder="Health, PTO, equity, remote…"
+                        placeholder={t('jobposting.placeholder.benefits')}
                       />
                     </Field>
                   </motion.div>
@@ -1072,17 +1119,17 @@ export default function JobPostingPage() {
                 {step === 3 && (
                   <motion.div key="s3" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8 }} className="space-y-4">
                     <div className="rounded-xl border border-stone-200 bg-stone-50/60 p-4 space-y-2 text-sm">
-                      <p className="font-bold text-stone-900">{title || 'Untitled role'}</p>
+                      <p className="font-bold text-stone-900">{title || t('jobposting.untitledRole')}</p>
                       <p className="text-xs text-stone-500">
-                        {department} · {workMode} · {location} · {type} · {level}
+                        {t(`jobposting.dept.${department}`)} · {t(`jobposting.workMode.${workMode}`)} · {WORK_MODES.includes(location) ? t(`jobposting.workMode.${location}`) : location} · {t(`jobposting.type.${type}`)} · {t(`jobposting.level.${level}`)}
                       </p>
                       {salaryLabel && <p className="text-xs font-semibold text-brand-800">{salaryLabel}</p>}
-                      <p className="text-xs text-stone-600 line-clamp-3">{description || 'No overview yet'}</p>
+                      <p className="text-xs text-stone-600 line-clamp-3">{description || t('jobposting.noOverviewYet')}</p>
                     </div>
 
                     <div>
                       <p className="text-[11px] font-semibold text-stone-500 uppercase tracking-wide mb-2">
-                        Readiness {checklist.ready}/{checklist.total}
+                        {t('jobposting.readiness', { ready: String(checklist.ready), total: String(checklist.total) })}
                       </p>
                       <div className="h-2 rounded-full bg-stone-100 overflow-hidden mb-2">
                         <div className="h-full rounded-full bg-gradient-to-r from-brand-500 to-teal-500" style={{ width: `${checklist.pct}%` }} />
@@ -1105,11 +1152,11 @@ export default function JobPostingPage() {
                     </div>
 
                     <Grid2>
-                      <Field label="Publish status">
-                        <PremiumSelect value={status} onChange={setStatus} options={STATUSES.map((s) => ({ value: s, label: s }))} />
+                      <Field label={t('jobposting.publishStatus')}>
+                        <PremiumSelect value={status} onChange={setStatus} options={statusOpts} />
                       </Field>
-                      <Field label="Priority">
-                        <PremiumSelect value={priority} onChange={setPriority} options={PRIORITIES.map((p) => ({ value: p, label: p }))} />
+                      <Field label={t('jobposting.priority')}>
+                        <PremiumSelect value={priority} onChange={setPriority} options={priorityOpts} />
                       </Field>
                     </Grid2>
 
@@ -1123,7 +1170,13 @@ export default function JobPostingPage() {
                         className="w-full h-[46px] bg-gradient-to-r from-brand-600 to-teal-600 text-white rounded-xl font-semibold hover:from-brand-700 hover:to-teal-700 disabled:opacity-50 shadow-lg shadow-brand-500/20 inline-flex items-center justify-center gap-2"
                       >
                         {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
-                        {saving ? 'Saving…' : editingId ? 'Update job' : status === 'Draft' ? 'Save draft to ATS' : 'Publish job'}
+                        {saving
+                          ? t('jobposting.saving')
+                          : editingId
+                            ? t('jobposting.updateJob')
+                            : status === 'Draft'
+                              ? t('jobposting.saveDraftAts')
+                              : t('jobposting.publishJob')}
                       </motion.button>
                       {!editingId && status !== 'Draft' && (
                         <button
@@ -1132,14 +1185,14 @@ export default function JobPostingPage() {
                           disabled={saving}
                           className="w-full h-[46px] rounded-xl border border-stone-200 text-stone-700 text-sm font-semibold hover:bg-stone-50"
                         >
-                          Save as draft instead
+                          {t('jobposting.saveAsDraft')}
                         </button>
                       )}
                       <Link
                         href="/dashboard/premium/jobboards"
                         className="w-full h-[46px] rounded-xl border border-stone-200 text-stone-700 text-sm font-semibold hover:bg-stone-50 inline-flex items-center justify-center gap-2"
                       >
-                        <ExternalLink className="w-4 h-4" /> Post to job boards
+                        <ExternalLink className="w-4 h-4" /> {t('jobposting.postToBoards')}
                       </Link>
                     </div>
                   </motion.div>
@@ -1183,9 +1236,9 @@ export default function JobPostingPage() {
         </div>
 
         {/* Live preview */}
-        <div className="xl:col-span-7 min-w-0 space-y-4">
-          <div data-tour="jp-preview" className="xl:sticky xl:top-4 p-5 sm:p-6 rounded-2xl bg-white border border-stone-200/80 shadow-sm space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 h-full min-h-[480px] lg:min-h-0">
+          <div data-tour="jp-preview" className="rounded-2xl bg-white border border-stone-200/80 shadow-sm h-full flex flex-col min-h-0 overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-stone-100 flex-shrink-0 min-h-[60px]">
               <h3 className="font-bold text-stone-900 flex items-center gap-2">
                 <Eye className="w-4 h-4 text-brand-600" />
                 Live preview
@@ -1212,6 +1265,7 @@ export default function JobPostingPage() {
               </div>
             </div>
 
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 min-h-0">
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => void copyLink()} className="px-3 py-2 rounded-xl border border-stone-200 text-xs font-semibold hover:bg-stone-50 inline-flex items-center gap-1.5">
                 {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1338,129 +1392,25 @@ export default function JobPostingPage() {
                 </motion.div>
               )}
             </AnimatePresence>
+            </div>
           </div>
         </div>
-      </div>
-
-      {/* Library */}
-      <div data-tour="jp-list" className="rounded-2xl bg-white border border-stone-200/80 shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-stone-100 flex flex-col lg:flex-row lg:items-center gap-3">
-          <h3 className="font-bold text-stone-900 flex items-center gap-2 flex-1">
-            <ListChecks className="w-4 h-4 text-brand-600" />
-            Role library ({filteredJobs.length})
-          </h3>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                value={listQuery}
-                onChange={(e) => setListQuery(e.target.value)}
-                placeholder="Search roles…"
-                className="pl-8 pr-3 h-[42px] rounded-xl border border-stone-200 text-sm w-44 caret-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none"
-              />
-            </div>
-            <div className="w-36">
-              <PremiumSelect
-                value={listStatus}
-                onChange={setListStatus}
-                allowEmpty
-                emptyLabel="All statuses"
-                options={STATUSES.map((s) => ({ value: s, label: s }))}
-                placeholder="Status"
-              />
-            </div>
-            <Link href="/dashboard/jobs" className="text-xs font-semibold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1">
-              Jobs CRM <ArrowUpRight className="w-3 h-3" />
-            </Link>
-          </div>
-        </div>
-
-        {filteredJobs.length === 0 ? (
-          <div className="p-12 text-center">
-            <Briefcase className="w-10 h-10 text-stone-300 mx-auto mb-3" />
-            <p className="text-stone-700 font-medium">{jobs.length ? 'No roles match filters' : 'No jobs yet'}</p>
-            <p className="text-sm text-stone-500 mt-1">Complete the 4 steps above and publish</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-stone-100">
-            {filteredJobs.map((job) => (
-              <div key={job.id} className="p-4 hover:bg-stone-50/80 transition-colors flex flex-col lg:flex-row lg:items-center gap-3">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-start gap-2 flex-wrap">
-                    <h4 className="font-semibold text-stone-900">{job.title}</h4>
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                        job.status === 'Active'
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : job.status === 'Draft'
-                            ? 'bg-stone-100 text-stone-600'
-                            : job.status === 'Paused'
-                              ? 'bg-amber-50 text-amber-700'
-                              : 'bg-stone-100 text-stone-600'
-                      }`}
-                    >
-                      {job.status}
-                    </span>
-                  </div>
-                  <p className="text-xs text-stone-500 mt-1 flex flex-wrap gap-x-2">
-                    <span>{job.department}</span>
-                    <span>·</span>
-                    <span>{job.location}</span>
-                    <span>·</span>
-                    <span>{job.applications} applicants</span>
-                    <span>·</span>
-                    <span>{job.views} views</span>
-                    <span>·</span>
-                    <span>{new Date(job.postedAt).toLocaleDateString()}</span>
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button type="button" onClick={() => void loadForEdit(job)} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-stone-200 hover:bg-white inline-flex items-center gap-1">
-                    <Pencil className="w-3 h-3" /> Edit
-                  </button>
-                  <button type="button" onClick={() => void duplicateJob(job)} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-stone-200 hover:bg-white inline-flex items-center gap-1">
-                    <Copy className="w-3 h-3" /> Duplicate
-                  </button>
-                  <button type="button" onClick={() => void toggleStatus(job)} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-stone-200 hover:bg-white inline-flex items-center gap-1">
-                    {job.status === 'Active' ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                    {job.status === 'Active' ? 'Pause' : 'Activate'}
-                  </button>
-                  <button type="button" onClick={() => void copyLink(job.id)} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-stone-200 hover:bg-white inline-flex items-center gap-1">
-                    <Link2 className="w-3 h-3" /> Link
-                  </button>
-                  <Link href={`/careers/${job.id}`} target="_blank" className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-stone-200 hover:bg-white inline-flex items-center gap-1">
-                    <Globe className="w-3 h-3" /> Public
-                  </Link>
-                  <Link href={`/dashboard/jobs/${job.id}`} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-stone-200 hover:bg-white inline-flex items-center gap-1">
-                    <Eye className="w-3 h-3" /> ATS
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => setDeleteConfirm({ open: true, jobId: job.id, jobTitle: job.title })}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-red-100 text-red-600 hover:bg-red-50 inline-flex items-center gap-1"
-                  >
-                    <Trash2 className="w-3 h-3" /> Delete
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
       <ConfirmModal
-        open={!!deleteConfirm?.open}
-        title="Delete job?"
-        description={`Permanently remove “${deleteConfirm?.jobTitle || ''}”? This cannot be undone.`}
-        confirmLabel="Delete"
+        open={resetConfirm}
+        title="Reset composer?"
+        description="This clears the current draft fields. Published roles in the library are not deleted."
+        confirmLabel="Reset form"
         cancelLabel="Cancel"
-        variant="danger"
+        variant="neutral"
         onConfirm={() => {
-          if (deleteConfirm?.jobId) void deleteJob(deleteConfirm.jobId);
-          setDeleteConfirm(null);
+          resetForm(true);
+          setResetConfirm(false);
         }}
-        onClose={() => setDeleteConfirm(null)}
+        onClose={() => setResetConfirm(false)}
       />
     </motion.div>
+    </PageShell>
   );
 }

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { withOrgPermission } from '@/lib/with-permission';
+import { displayToStage } from '@/lib/api-helpers';
+import { syncHiredCandidateToHRMS, buildHiredPayload } from '@/lib/hrms-sync';
 
 /**
  * Bulk delete candidates — scoped strictly to the caller's organization.
@@ -68,13 +70,42 @@ export const PATCH = withOrgPermission('MOVE_APPLICATION', async (request: NextR
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
+    const prismaStage = displayToStage(String(stage)) || String(stage).toUpperCase();
     const orgId = session.organizationId!;
     const safeIds = ids.filter((id: unknown): id is string => typeof id === 'string' && id.length > 0);
 
     const candidates = await prisma.candidate.findMany({
       where: { id: { in: safeIds }, organizationId: orgId },
-      include: { applications: { orderBy: { createdAt: 'desc' }, take: 1 } },
+      include: {
+        applications: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          include: {
+            job: { select: { title: true, id: true } },
+          },
+        },
+        candidateSkills: { include: { skill: { select: { name: true } } } },
+        offerLetters: {
+          orderBy: { updatedAt: 'desc' },
+          take: 5,
+          select: { startDate: true, status: true, jobId: true },
+        },
+      },
     });
+
+    const updatedApps: Array<{
+      id: string;
+      jobId: string;
+      candidate: {
+        name: string;
+        email: string;
+        phone?: string | null;
+        skills?: unknown;
+        candidateSkills?: Array<{ skill?: { name?: string | null } | null }> | null;
+        offerLetters?: Array<{ startDate?: Date | null; status?: string | null; jobId?: string | null }> | null;
+      };
+      job: { title: string };
+    }> = [];
 
     const updates = [];
     for (const candidate of candidates) {
@@ -83,13 +114,39 @@ export const PATCH = withOrgPermission('MOVE_APPLICATION', async (request: NextR
         updates.push(
           prisma.application.update({
             where: { id: application.id },
-            data: { stage },
+            data: { stage: prismaStage },
           }),
         );
+        updatedApps.push({
+          id: application.id,
+          jobId: application.jobId,
+          candidate: {
+            name: candidate.name,
+            email: candidate.email,
+            phone: candidate.phone,
+            skills: candidate.skills,
+            candidateSkills: candidate.candidateSkills ?? [],
+            offerLetters: candidate.offerLetters ?? [],
+          },
+          job: { title: application.job?.title || 'Employee' },
+        });
       }
     }
 
     await Promise.all(updates);
+
+    let hrmsSynced = 0;
+    let hrmsFailed = 0;
+    if (prismaStage === 'HIRED' && updatedApps.length > 0) {
+      for (const application of updatedApps) {
+        const result = await syncHiredCandidateToHRMS(buildHiredPayload(application, orgId));
+        if (result.ok) hrmsSynced += 1;
+        else {
+          hrmsFailed += 1;
+          console.warn('[hrms-sync] bulk hire failed:', application.candidate.email, result.error);
+        }
+      }
+    }
 
     if (candidates.length > 0) {
       await prisma.activityLog.createMany({
@@ -97,7 +154,7 @@ export const PATCH = withOrgPermission('MOVE_APPLICATION', async (request: NextR
           type: 'status_changed',
           payload: JSON.stringify({
             candidateId: c.id,
-            to: stage,
+            to: prismaStage,
             timestamp: new Date().toISOString(),
           }),
         })),
@@ -107,6 +164,9 @@ export const PATCH = withOrgPermission('MOVE_APPLICATION', async (request: NextR
     return NextResponse.json({
       success: true,
       updated: updates.length,
+      hired: prismaStage === 'HIRED',
+      hrmsSynced,
+      hrmsFailed,
     });
   } catch (error) {
     console.error('Error in bulk update:', error);

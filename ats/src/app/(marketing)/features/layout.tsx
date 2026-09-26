@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
+import { PRODUCT_NAME } from '@/lib/product';
 
 export const metadata: Metadata = {
-  title: 'Features - DevLumiq Suite | Complete Recruitment Platform',
+  title: `Features - ${PRODUCT_NAME} | Complete Recruitment Platform`,
   description:
-    'Discover all features of DevLumiq Suite: Kanban pipeline, candidate management, analytics, calendar scheduling, email integration, and more.'
+    `Discover all features of ${PRODUCT_NAME}: Kanban pipeline, candidate management, analytics, calendar scheduling, email integration, and more.`
 };
 
 export default function FeaturesLayout({

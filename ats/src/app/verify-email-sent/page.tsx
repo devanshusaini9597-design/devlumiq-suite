@@ -30,11 +30,20 @@ function VerifyEmailSentForm() {
         body: JSON.stringify({ email }),
       });
       setResent(true);
-      toast.success('Email sent!', `A new verification link has been sent to ${email}.`);
+      toast.success(
+        t('verifyEmailSent.toastTitle'),
+        t('verifyEmailSent.toastBody', { email }),
+      );
     } finally {
       setResendLoading(false);
     }
   };
+
+  const steps = [
+    t('verifyEmailSent.step1'),
+    t('verifyEmailSent.step2'),
+    t('verifyEmailSent.step3'),
+  ];
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-stone-50 p-4">
@@ -44,7 +53,7 @@ function VerifyEmailSentForm() {
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center shadow-lg shadow-brand-500/30">
               <Logo className="w-5 h-5 text-white" />
             </div>
-            <span className="font-extrabold text-xl text-stone-900">DevLumiq Suite</span>
+            <span className="font-extrabold text-xl text-stone-900">{t('login.brandName')}</span>
           </Link>
         </div>
 
@@ -62,20 +71,16 @@ function VerifyEmailSentForm() {
             <Mail className="w-10 h-10 text-brand-500" />
           </motion.div>
 
-          <h2 className="text-2xl font-extrabold text-stone-900 mb-2">Check your inbox</h2>
+          <h2 className="text-2xl font-extrabold text-stone-900 mb-2">{t('verifyEmailSent.title')}</h2>
           <p className="text-stone-500 mb-2">
-            We sent a verification link to
+            {t('verifyEmailSent.sentTo')}
           </p>
           {email && (
             <p className="font-semibold text-stone-900 mb-6 break-all">{email}</p>
           )}
 
           <div className="bg-stone-50 rounded-xl p-4 text-left mb-6 space-y-2">
-            {[
-              'Open the email from DevLumiq Suite',
-              'Click "Verify Email Address"',
-              'You\'ll be redirected to sign in',
-            ].map((step, i) => (
+            {steps.map((step, i) => (
               <div key={i} className="flex items-start gap-3">
                 <div className="w-5 h-5 rounded-full bg-brand-100 text-brand-700 text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
                   {i + 1}
@@ -90,7 +95,7 @@ function VerifyEmailSentForm() {
               href="/login"
               className="inline-flex items-center justify-center gap-2 w-full py-3.5 rounded-xl font-bold text-sm bg-gradient-to-r from-brand-500 to-teal-500 text-white shadow-lg shadow-brand-500/25 hover:from-brand-600 hover:to-teal-600 transition-all"
             >
-              I've verified — sign in <ArrowRight className="w-4 h-4" />
+              {t('verifyEmailSent.verifiedCta')} <ArrowRight className="w-4 h-4" />
             </Link>
 
             <button
@@ -99,20 +104,17 @@ function VerifyEmailSentForm() {
               className="inline-flex items-center justify-center gap-2 w-full py-3.5 rounded-xl font-bold text-sm border border-stone-200 text-stone-600 hover:bg-stone-50 hover:border-stone-300 transition-all disabled:opacity-60"
             >
               {resendLoading ? (
-                <><Loader2 className="w-4 h-4 animate-spin" />Sending…</>
+                <><Loader2 className="w-4 h-4 animate-spin" />{t('verifyEmail.resending')}</>
               ) : resent ? (
-                <><CheckCircle2 className="w-4 h-4 text-emerald-500" />Email resent</>
+                <><CheckCircle2 className="w-4 h-4 text-emerald-500" />{t('verifyEmailSent.resent')}</>
               ) : (
-                <><RefreshCw className="w-4 h-4" />Resend verification email</>
+                <><RefreshCw className="w-4 h-4" />{t('verifyEmailSent.resend')}</>
               )}
             </button>
           </div>
 
           <p className="text-xs text-stone-400 mt-6">
-            Didn't get it? Check your spam folder, or{' '}
-            <Link href="/contact" className="text-brand-600 hover:text-brand-700 font-semibold">
-              contact support
-            </Link>.
+            {t('verifyEmailSent.spamHint')}
           </p>
         </motion.div>
       </div>

@@ -4,6 +4,7 @@
  */
 
 import { AuditEntry, AuditSeverity } from './audit-logging';
+import { PRODUCT_NAME } from './product';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -389,7 +390,7 @@ export class SecurityNotificationManager {
               <div class="value">${alert.ruleName}</div>
             </div>
             <p style="margin-top: 20px; font-size: 12px; color: #666;">
-              This is an automated security alert from DevLumiq Suite. 
+              This is an automated security alert from ${PRODUCT_NAME}. 
               <a href="${process.env.NEXT_PUBLIC_LANDING_URL}/portal/settings/enterprise">Manage alert settings</a>
             </p>
           </div>
@@ -421,7 +422,7 @@ export class SecurityNotificationManager {
         color: severityColor[alert.severity],
         title: alert.title,
         text: alert.message,
-        footer: 'DevLumiq Security',
+        footer: `${PRODUCT_NAME} Security`,
         ts: Math.floor(alert.createdAt.getTime() / 1000),
       }],
     };

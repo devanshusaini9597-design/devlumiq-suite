@@ -10,6 +10,9 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { Modal } from '@/components/ui/Modal';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { PremiumSelect } from '@/components/ui/PremiumSelect';
+import { useLocale } from '@/components/providers/LocaleProvider';
 
 type IntegrationRow = {
   provider: string;
@@ -191,6 +194,7 @@ type IntegrationsManagerProps = {
 export default function IntegrationsManager({
   returnUrl = '/dashboard/settings?tab=integrations',
 }: IntegrationsManagerProps) {
+  const { t } = useLocale();
   const { success, error } = useToast();
   const [rows, setRows] = useState<IntegrationRow[]>([]);
   const [oauthStatuses, setOauthStatuses] = useState<OAuthProviderStatus[]>([]);
@@ -200,6 +204,10 @@ export default function IntegrationsManager({
   const [activeSetup, setActiveSetup] = useState<ActiveSetup>(null);
   const [copiedCallback, setCopiedCallback] = useState<string | null>(null);
   const [appOrigin, setAppOrigin] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [disconnectId, setDisconnectId] = useState<string | null>(null);
   const deepLinkHandled = useRef(false);
 
   useEffect(() => {
@@ -214,7 +222,10 @@ export default function IntegrationsManager({
       if (!res.ok) {
         setRows([]);
         if (data.error && data.error !== 'Unauthorized') {
-          error('Could not load status', typeof data.error === 'string' ? data.error : 'Showing defaults');
+          error(
+            t('settings.integrations.toast.loadFailed'),
+            typeof data.error === 'string' ? data.error : t('settings.integrations.toast.loadFailedDesc'),
+          );
         }
         return;
       }
@@ -238,7 +249,7 @@ export default function IntegrationsManager({
     } finally {
       setLoading(false);
     }
-  }, [error]);
+  }, [error, t]);
 
   useEffect(() => {
     void load();
@@ -256,8 +267,13 @@ export default function IntegrationsManager({
     const err = params.get('error');
     const focus = params.get('provider');
     const forceSetup = params.get('setup') === '1';
-    if (connected) success('Connected', `${connected.replace(/_/g, ' ')} is ready`);
-    if (err) error('Connection failed', decodeURIComponent(err));
+    if (connected) {
+      success(
+        t('settings.integrations.toast.connected'),
+        t('settings.integrations.toast.connectedReady', { name: connected.replace(/_/g, ' ') }),
+      );
+    }
+    if (err) error(t('settings.integrations.toast.connectionFailed'), decodeURIComponent(err));
     if (!focus) return;
 
     if (OAUTH_CARDS.some((c) => c.id === focus)) {
@@ -283,13 +299,26 @@ export default function IntegrationsManager({
         method: 'POST',
         credentials: 'include',
       });
-      if (!res.ok) throw new Error('Disconnect failed');
-      success('Disconnected');
+      // Key-based integrations also clear via settings PUT with enabled:false
+      if (!res.ok) {
+        const clear = await fetch('/api/settings/integrations', {
+          method: 'PUT',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider, enabled: false, accessToken: '', webhookUrl: null }),
+        });
+        if (!clear.ok) throw new Error('Disconnect failed');
+      }
+      success(
+        t('settings.integrations.toast.disconnected'),
+        t('settings.integrations.toast.disconnectedDesc', { name: provider.replace(/_/g, ' ') }),
+      );
       await load();
     } catch {
-      error('Disconnect failed');
+      error(t('settings.integrations.toast.disconnectFailed'));
     } finally {
       setBusy(null);
+      setDisconnectId(null);
     }
   }
 
@@ -316,14 +345,20 @@ export default function IntegrationsManager({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || 'Save failed');
+        throw new Error(err.error || t('settings.integrations.toast.saveFailed'));
       }
-      success('Saved', `${provider.replace(/_/g, ' ')} credentials updated`);
+      success(
+        t('settings.integrations.toast.saved'),
+        t('settings.integrations.toast.savedDesc', { name: provider.replace(/_/g, ' ') }),
+      );
       setForms((p) => ({ ...p, [provider]: {} }));
       setActiveSetup(null);
       await load();
     } catch (e) {
-      error('Save failed', e instanceof Error ? e.message : 'Unknown error');
+      error(
+        t('settings.integrations.toast.saveFailed'),
+        e instanceof Error ? e.message : t('settings.integrations.toast.unknownError'),
+      );
     } finally {
       setBusy(null);
     }
@@ -334,7 +369,10 @@ export default function IntegrationsManager({
     const clientId = form.clientId?.trim();
     const clientSecret = form.clientSecret?.trim();
     if (!clientId || !clientSecret) {
-      error('Credentials required', 'Enter both the OAuth Client ID and Client Secret.');
+      error(
+        t('settings.integrations.toast.credentialsRequired'),
+        t('settings.integrations.toast.credentialsRequiredDesc'),
+      );
       return;
     }
     setBusy(`oauth-${provider}`);
@@ -350,8 +388,8 @@ export default function IntegrationsManager({
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Could not save OAuth app');
-      success('OAuth app saved', 'You can now connect this integration.');
+      if (!res.ok) throw new Error(data.error || t('settings.integrations.toast.saveFailed'));
+      success(t('settings.integrations.toast.oauthSaved'), t('settings.integrations.toast.oauthSavedDesc'));
       setForms((current) => ({
         ...current,
         [provider]: { ...current[provider], clientSecret: '' },
@@ -359,7 +397,10 @@ export default function IntegrationsManager({
       setActiveSetup(null);
       await load();
     } catch (e) {
-      error('Save failed', e instanceof Error ? e.message : 'Unknown error');
+      error(
+        t('settings.integrations.toast.saveFailed'),
+        e instanceof Error ? e.message : t('settings.integrations.toast.unknownError'),
+      );
     } finally {
       setBusy(null);
     }
@@ -376,11 +417,14 @@ export default function IntegrationsManager({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
-        throw new Error(data.error || 'Connection test failed');
+        throw new Error(data.error || t('settings.integrations.toast.testFailed'));
       }
-      success('Connected', data.accountName || `${provider} OK`);
+      success(t('settings.integrations.toast.connected'), data.accountName || `${provider} OK`);
     } catch (e) {
-      error('Test failed', e instanceof Error ? e.message : 'Unknown error');
+      error(
+        t('settings.integrations.toast.testFailed'),
+        e instanceof Error ? e.message : t('settings.integrations.toast.unknownError'),
+      );
     } finally {
       setBusy(null);
     }
@@ -426,7 +470,7 @@ export default function IntegrationsManager({
           </div>
           <Loader2 className="w-4 h-4 animate-spin text-brand-500 absolute -bottom-1 -right-1" />
         </div>
-        <p className="text-sm font-medium">Loading your connections…</p>
+        <p className="text-sm font-medium">{t('settings.integrations.loading')}</p>
       </div>
     );
   }
@@ -437,6 +481,38 @@ export default function IntegrationsManager({
   const keyModalCard = activeSetup?.kind === 'key'
     ? KEY_CARDS.find((c) => c.id === activeSetup.id)
     : undefined;
+
+  const q = searchQuery.trim().toLowerCase();
+  const matchesQuery = (name: string, description: string, tag: string) =>
+    !q ||
+    name.toLowerCase().includes(q) ||
+    description.toLowerCase().includes(q) ||
+    tag.toLowerCase().includes(q);
+
+  const filteredOauth = OAUTH_CARDS.filter((card) => {
+    if (typeFilter === 'keys') return false;
+    if (!matchesQuery(card.name, card.description, card.tag)) return false;
+    const st = statusOf(rows, card.id);
+    const connected = !!(st?.enabled && st.hasToken);
+    if (statusFilter === 'CONNECTED' && !connected) return false;
+    if (statusFilter === 'AVAILABLE' && connected) return false;
+    return true;
+  });
+
+  const filteredKeys = KEY_CARDS.filter((card) => {
+    if (typeFilter === 'oauth') return false;
+    if (!matchesQuery(card.name, card.description, card.tag)) return false;
+    const st = statusOf(rows, card.id);
+    const connected = !!(st?.enabled && (st.hasToken || st.webhookUrl));
+    if (statusFilter === 'CONNECTED' && !connected) return false;
+    if (statusFilter === 'AVAILABLE' && connected) return false;
+    return true;
+  });
+
+  const disconnectName =
+    OAUTH_CARDS.find((c) => c.id === disconnectId)?.name ||
+    KEY_CARDS.find((c) => c.id === disconnectId)?.name ||
+    disconnectId;
 
   return (
     <div className="space-y-6">
@@ -449,19 +525,22 @@ export default function IntegrationsManager({
             </div>
             <div className="min-w-0">
               <p className="text-sm font-bold text-stone-900">
-                {stats.live} of {stats.total} connected
+                {t('settings.integrations.ofConnected', {
+                  live: String(stats.live),
+                  total: String(stats.total),
+                })}
               </p>
-              <p className="text-xs text-stone-500">Credentials are encrypted per organization</p>
+              <p className="text-xs text-stone-500">{t('settings.integrations.encryptedHint')}</p>
             </div>
           </div>
           <div className="h-9 w-px bg-stone-200 hidden sm:block" />
           <div className="flex items-center gap-2 text-xs font-semibold">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-100">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              {stats.live} live
+              {t('settings.integrations.live', { count: String(stats.live) })}
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-stone-50 text-stone-500 border border-stone-200">
-              {stats.pending} available
+              {t('settings.integrations.availableCount', { count: String(stats.pending) })}
             </span>
           </div>
           <div className="flex-1" />
@@ -469,23 +548,67 @@ export default function IntegrationsManager({
             <div className="h-1.5 rounded-full bg-stone-100 overflow-hidden">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-brand-500 to-teal-500 transition-all duration-500"
-                style={{ width: `${Math.round((stats.live / stats.total) * 100)}%` }}
+                style={{ width: `${Math.round((stats.live / Math.max(1, stats.total)) * 100)}%` }}
               />
             </div>
           </div>
         </div>
       </div>
 
+      {/* Filters */}
+      <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-[var(--shadow-card)]">
+        <div className="flex flex-col lg:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t('settings.integrations.searchPlaceholder')}
+              className="input-ats input-icon-left"
+            />
+          </div>
+          <div className="w-full lg:w-44">
+            <PremiumSelect
+              value={typeFilter}
+              onChange={setTypeFilter}
+              options={[
+                { value: 'ALL', label: t('settings.integrations.filter.allTypes') },
+                { value: 'oauth', label: t('settings.integrations.filter.oauth'), icon: <ExternalLink className="w-3.5 h-3.5" /> },
+                { value: 'keys', label: t('settings.integrations.filter.keys'), icon: <KeyRound className="w-3.5 h-3.5" /> },
+              ]}
+              placeholder={t('settings.integrations.filter.allTypes')}
+            />
+          </div>
+          <div className="w-full lg:w-44">
+            <PremiumSelect
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: 'ALL', label: t('settings.integrations.filter.allStatuses') },
+                { value: 'CONNECTED', label: t('settings.integrations.filter.connected'), icon: <CheckCircle2 className="w-3.5 h-3.5" /> },
+                { value: 'AVAILABLE', label: t('settings.integrations.filter.available'), icon: <PlugZap className="w-3.5 h-3.5" /> },
+              ]}
+              placeholder={t('settings.integrations.filter.allStatuses')}
+            />
+          </div>
+        </div>
+      </div>
+
       {/* ---------- OAuth ---------- */}
+      {(typeFilter === 'ALL' || typeFilter === 'oauth') && (
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2 px-0.5">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-stone-400">One-click OAuth</h2>
+          <h2 className="text-xs font-bold uppercase tracking-wider text-stone-400">{t('settings.integrations.section.oauth')}</h2>
           <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-md">
-            <Sparkles className="w-3 h-3" /> Recommended
+            <Sparkles className="w-3 h-3" /> {t('settings.integrations.section.recommended')}
           </span>
         </div>
+        {filteredOauth.length === 0 ? (
+          <p className="text-sm text-stone-400 py-6 text-center border border-dashed border-stone-200 rounded-2xl">{t('settings.integrations.empty.oauth')}</p>
+        ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          {OAUTH_CARDS.map((card) => {
+          {filteredOauth.map((card) => {
             const st = statusOf(rows, card.id);
             const connected = !!(st?.enabled && st.hasToken);
             const oauthStatus = oauthStatuses.find((item) => item.provider === card.id);
@@ -518,17 +641,17 @@ export default function IntegrationsManager({
                     {connected ? (
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        Connected
+                        {t('settings.integrations.status.connected')}
                       </span>
                     ) : configured ? (
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-blue-700">
                         <Check className="w-3.5 h-3.5" />
-                        App configured — ready to connect
+                        {t('settings.integrations.status.appConfigured')}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-700">
                         <AlertTriangle className="w-3.5 h-3.5" />
-                        Setup required
+                        {t('settings.integrations.status.setupRequired')}
                       </span>
                     )}
                   </div>
@@ -543,17 +666,19 @@ export default function IntegrationsManager({
                             onClick={() => void testConnection(card.id)}
                             className="px-3.5 py-2 rounded-xl border border-stone-200 text-sm font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-50"
                           >
-                            {busy === `test-${card.id}` ? 'Testing…' : 'Test'}
+                            {busy === `test-${card.id}`
+                              ? t('settings.integrations.action.testing')
+                              : t('settings.integrations.action.test')}
                           </button>
                         )}
                         <button
                           type="button"
                           disabled={busy === card.id}
-                          onClick={() => void disconnect(card.id)}
+                          onClick={() => setDisconnectId(card.id)}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold border border-stone-200 text-stone-700 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
                         >
                           {busy === card.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Unplug className="w-4 h-4" />}
-                          Disconnect
+                          {t('settings.integrations.action.disconnect')}
                         </button>
                       </>
                     ) : configured ? (
@@ -563,7 +688,7 @@ export default function IntegrationsManager({
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 shadow-sm shadow-brand-500/20"
                         >
                           <ExternalLink className="w-4 h-4" />
-                          Connect
+                          {t('settings.integrations.action.connect')}
                         </a>
                         <button
                           type="button"
@@ -571,7 +696,7 @@ export default function IntegrationsManager({
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold border border-stone-200 text-stone-600 hover:bg-stone-50"
                         >
                           <Settings className="w-4 h-4" />
-                          App settings
+                          {t('settings.integrations.action.appSettings')}
                         </button>
                       </>
                     ) : (
@@ -581,7 +706,7 @@ export default function IntegrationsManager({
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 shadow-sm shadow-brand-500/20"
                       >
                         <Settings className="w-4 h-4" />
-                        Set up OAuth app
+                        {t('settings.integrations.action.setupOauth')}
                       </button>
                     )}
                   </div>
@@ -590,15 +715,21 @@ export default function IntegrationsManager({
             );
           })}
         </div>
+        )}
       </section>
+      )}
 
       {/* ---------- API keys ---------- */}
+      {(typeFilter === 'ALL' || typeFilter === 'keys') && (
       <section className="space-y-3">
         <h2 className="text-xs font-bold uppercase tracking-wider text-stone-400 px-0.5">
-          API keys &amp; webhooks
+          {t('settings.integrations.section.keys')}
         </h2>
+        {filteredKeys.length === 0 ? (
+          <p className="text-sm text-stone-400 py-6 text-center border border-dashed border-stone-200 rounded-2xl">{t('settings.integrations.empty.keys')}</p>
+        ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          {KEY_CARDS.map((card) => {
+          {filteredKeys.map((card) => {
             const st = statusOf(rows, card.id);
             const connected = !!(st?.enabled && (st.hasToken || st.webhookUrl));
             const Icon = card.icon;
@@ -629,12 +760,12 @@ export default function IntegrationsManager({
                     {connected ? (
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        Configured
+                        {t('settings.integrations.status.configured')}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-stone-400">
                         <KeyRound className="w-3.5 h-3.5" />
-                        Not configured
+                        {t('settings.integrations.status.notConfigured')}
                       </span>
                     )}
                   </div>
@@ -650,7 +781,9 @@ export default function IntegrationsManager({
                       }`}
                     >
                       <Settings className="w-4 h-4" />
-                      {connected ? 'Edit credentials' : 'Set up'}
+                      {connected
+                        ? t('settings.integrations.action.editCredentials')
+                        : t('settings.integrations.action.setup')}
                     </button>
                     {connected && ['checkr', 'whatsapp', 'linkedin', 'indeed', 'naukri'].includes(card.id) && (
                       <button
@@ -660,17 +793,17 @@ export default function IntegrationsManager({
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold border border-brand-200 text-brand-800 bg-brand-50 hover:bg-brand-100 disabled:opacity-60"
                       >
                         {busy === `test-${card.id}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
-                        Test
+                        {t('settings.integrations.action.test')}
                       </button>
                     )}
                     {connected && (
                       <button
                         type="button"
                         disabled={busy === card.id}
-                        onClick={() => void disconnect(card.id)}
+                        onClick={() => setDisconnectId(card.id)}
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold border border-stone-200 text-stone-700 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
                       >
-                        <Unplug className="w-4 h-4" /> Disconnect
+                        <Unplug className="w-4 h-4" /> {t('settings.integrations.action.disconnect')}
                       </button>
                     )}
                   </div>
@@ -679,17 +812,33 @@ export default function IntegrationsManager({
             );
           })}
         </div>
+        )}
       </section>
+      )}
+
+      <ConfirmModal
+        open={!!disconnectId}
+        title={t('settings.integrations.disconnectTitle', { name: disconnectName || '' })}
+        description={t('settings.integrations.disconnectDesc')}
+        confirmLabel={t('settings.integrations.action.disconnect')}
+        cancelLabel={t('common.cancel')}
+        variant="danger"
+        loading={!!disconnectId && busy === disconnectId}
+        onClose={() => setDisconnectId(null)}
+        onConfirm={() => {
+          if (disconnectId) void disconnect(disconnectId);
+        }}
+      />
 
       <p className="text-xs text-stone-500 border-t border-stone-100 pt-4">
-        DocuSign:{' '}
+        {t('settings.integrations.footer.docusign')}{' '}
         <Link href="/dashboard/esignature" className="text-brand-700 font-medium hover:underline">
-          E-Signature
+          {t('settings.integrations.footer.esignature')}
         </Link>
         {' · '}
-        Webhooks:{' '}
+        {t('settings.integrations.footer.webhooks')}{' '}
         <Link href="/dashboard/settings/webhooks" className="text-brand-700 font-medium hover:underline">
-          Settings → Webhooks
+          {t('settings.integrations.footer.webhooksLink')}
         </Link>
       </p>
 
@@ -706,9 +855,11 @@ export default function IntegrationsManager({
                 <oauthModalCard.icon className="w-6 h-6" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-lg font-bold text-stone-900">Connect {oauthModalCard.name}</h2>
+                <h2 className="text-lg font-bold text-stone-900">
+                  {t('settings.integrations.modal.connectTitle', { name: oauthModalCard.name })}
+                </h2>
                 <p className="text-sm text-stone-500 mt-0.5">
-                  Register an OAuth app, then paste its credentials. They&apos;re encrypted for your organization.
+                  {t('settings.integrations.modal.connectDesc')}
                 </p>
               </div>
             </div>
@@ -718,9 +869,9 @@ export default function IntegrationsManager({
               <div className="flex items-start gap-3">
                 <span className="w-6 h-6 rounded-full bg-brand-600 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">1</span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-stone-900">Create an OAuth app</p>
+                  <p className="text-sm font-bold text-stone-900">{t('settings.integrations.modal.step1Title')}</p>
                   <p className="text-xs text-stone-500 mt-0.5">
-                    Open the provider console and create an app for this workspace.
+                    {t('settings.integrations.modal.step1Desc')}
                   </p>
                   <a
                     href={oauthModalCard.setupUrl}
@@ -728,7 +879,7 @@ export default function IntegrationsManager({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 mt-2.5 px-3 py-1.5 rounded-lg bg-white border border-stone-200 text-xs font-semibold text-brand-700 hover:bg-brand-50 hover:border-brand-200 transition-colors"
                   >
-                    Open {oauthModalCard.name} console
+                    {t('settings.integrations.modal.openConsole', { name: oauthModalCard.name })}
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 </div>
@@ -740,9 +891,9 @@ export default function IntegrationsManager({
               <div className="flex items-start gap-3">
                 <span className="w-6 h-6 rounded-full bg-brand-600 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">2</span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-stone-900">Add this redirect URI</p>
+                  <p className="text-sm font-bold text-stone-900">{t('settings.integrations.modal.step2Title')}</p>
                   <p className="text-xs text-stone-500 mt-0.5">
-                    Paste it into the provider&apos;s &ldquo;Authorized redirect URIs&rdquo; field.
+                    {t('settings.integrations.modal.step2Desc')}
                   </p>
                   <div className="mt-2.5 flex items-stretch gap-2">
                     <code className="flex-1 min-w-0 rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-[11px] sm:text-xs text-stone-700 font-mono break-all leading-relaxed">
@@ -758,9 +909,9 @@ export default function IntegrationsManager({
                       className="flex-shrink-0 inline-flex items-center gap-1.5 px-3 rounded-lg border border-stone-200 bg-white text-xs font-semibold text-stone-600 hover:bg-stone-50 transition-colors"
                     >
                       {copiedCallback === oauthModalCard.id ? (
-                        <><Check className="w-4 h-4 text-emerald-600" /> Copied</>
+                        <><Check className="w-4 h-4 text-emerald-600" /> {t('settings.integrations.modal.copied')}</>
                       ) : (
-                        <><Copy className="w-4 h-4" /> Copy</>
+                        <><Copy className="w-4 h-4" /> {t('settings.integrations.modal.copy')}</>
                       )}
                     </button>
                   </div>
@@ -774,30 +925,30 @@ export default function IntegrationsManager({
                 <span className="w-6 h-6 rounded-full bg-brand-600 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">3</span>
                 <div className="min-w-0 flex-1 space-y-3">
                   <div>
-                    <p className="text-sm font-bold text-stone-900">Paste your credentials</p>
-                    <p className="text-xs text-stone-500 mt-0.5">Stored encrypted — the secret is never shown again.</p>
+                    <p className="text-sm font-bold text-stone-900">{t('settings.integrations.modal.step3Title')}</p>
+                    <p className="text-xs text-stone-500 mt-0.5">{t('settings.integrations.modal.step3Desc')}</p>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block text-xs font-semibold text-stone-600">
-                      Client ID
+                      {t('settings.integrations.modal.clientId')}
                       <input
                         type="text"
                         autoComplete="off"
                         value={forms[oauthModalCard.id]?.clientId || ''}
                         onChange={(e) => setField(oauthModalCard.id, 'clientId', e.target.value)}
-                        className="mt-1.5 w-full px-3 py-2.5 rounded-xl border border-stone-200 text-sm font-medium outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 bg-white"
-                        placeholder="OAuth Client ID"
+                        className="input-ats mt-1.5"
+                        placeholder={t('settings.integrations.modal.clientIdPlaceholder')}
                       />
                     </label>
                     <label className="block text-xs font-semibold text-stone-600">
-                      Client Secret
+                      {t('settings.integrations.modal.clientSecret')}
                       <input
                         type="password"
                         autoComplete="new-password"
                         value={forms[oauthModalCard.id]?.clientSecret || ''}
                         onChange={(e) => setField(oauthModalCard.id, 'clientSecret', e.target.value)}
-                        className="mt-1.5 w-full px-3 py-2.5 rounded-xl border border-stone-200 text-sm font-medium outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 bg-white"
-                        placeholder="OAuth Client Secret"
+                        className="input-ats mt-1.5"
+                        placeholder={t('settings.integrations.modal.clientSecretPlaceholder')}
                       />
                     </label>
                   </div>
@@ -811,7 +962,7 @@ export default function IntegrationsManager({
                 onClick={() => setActiveSetup(null)}
                 className="px-4 py-2.5 rounded-xl border border-stone-200 text-sm font-semibold text-stone-600 hover:bg-stone-50"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
@@ -824,7 +975,7 @@ export default function IntegrationsManager({
                 ) : (
                   <CheckCircle2 className="w-4 h-4" />
                 )}
-                Save OAuth app
+                {t('settings.integrations.modal.saveOauth')}
               </button>
             </div>
           </div>
@@ -857,9 +1008,11 @@ export default function IntegrationsManager({
                     type={f.type}
                     autoComplete="off"
                     placeholder={
-                      statusOf(rows, keyModalCard.id)?.hasToken ? '•••••••• (leave blank to keep)' : ''
+                      statusOf(rows, keyModalCard.id)?.hasToken
+                        ? t('settings.integrations.modal.keepBlank')
+                        : ''
                     }
-                    className="mt-1.5 w-full px-3 py-2.5 rounded-xl border border-stone-200 text-sm font-medium outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 bg-stone-50/50 focus:bg-white"
+                    className="input-ats mt-1.5"
                     value={forms[keyModalCard.id]?.[f.key] || ''}
                     onChange={(e) => setField(keyModalCard.id, f.key, e.target.value)}
                   />
@@ -871,7 +1024,7 @@ export default function IntegrationsManager({
             <div className="flex items-start gap-2 rounded-xl bg-stone-50 border border-stone-200 p-3">
               <Shield className="w-4 h-4 text-brand-600 flex-shrink-0 mt-0.5" />
               <p className="text-[11px] text-stone-500 leading-relaxed">
-                Credentials are encrypted with AES-256-GCM and scoped to your organization.
+                {t('settings.integrations.modal.encryptNote')}
               </p>
             </div>
 
@@ -881,7 +1034,7 @@ export default function IntegrationsManager({
                 onClick={() => setActiveSetup(null)}
                 className="px-4 py-2.5 rounded-xl border border-stone-200 text-sm font-semibold text-stone-600 hover:bg-stone-50"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
@@ -894,7 +1047,7 @@ export default function IntegrationsManager({
                 ) : (
                   <CheckCircle2 className="w-4 h-4" />
                 )}
-                Save credentials
+                {t('settings.integrations.modal.saveCredentials')}
               </button>
             </div>
           </div>

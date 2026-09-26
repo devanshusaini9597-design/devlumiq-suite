@@ -12,6 +12,7 @@ import {
   GraduationCap,
 } from "lucide-react";
 import { useLandingLocale } from "@/components/providers/LandingLocaleProvider";
+import { useLandingCms } from "@/components/providers/LandingCmsProvider";
 import { tList } from "@/lib/landing-i18n-helpers";
 
 const fadeUp = {
@@ -38,14 +39,23 @@ const industryMeta = [
 
 export default function IndustriesSection() {
   const { t } = useLandingLocale();
+  const { industries: cmsIndustries } = useLandingCms();
 
-  const industries = industryMeta.map((meta, i) => ({
-    ...meta,
-    title: t(`industries.items.${i}.title`),
-    desc: t(`industries.items.${i}.desc`),
-    ats: tList(t, `industries.items.${i}.ats`, 3),
-    hrms: tList(t, `industries.items.${i}.hrms`, 3),
-  }));
+  const industries = cmsIndustries.length
+    ? cmsIndustries.map((row, i) => ({
+        ...industryMeta[i % industryMeta.length],
+        title: row.title,
+        desc: row.description,
+        ats: [] as string[],
+        hrms: [] as string[],
+      }))
+    : industryMeta.map((meta, i) => ({
+        ...meta,
+        title: t(`industries.items.${i}.title`),
+        desc: t(`industries.items.${i}.desc`),
+        ats: tList(t, `industries.items.${i}.ats`, 3),
+        hrms: tList(t, `industries.items.${i}.hrms`, 3),
+      }));
 
   return (
     <section id="industries" className="py-16 sm:py-24 lg:py-28 relative overflow-x-clip">
@@ -100,6 +110,8 @@ export default function IndustriesSection() {
                   {ind.desc}
                 </p>
 
+                {ind.ats.length > 0 && (
+                <>
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-white/55 font-semibold">
                     <Briefcase className="w-3 h-3 text-brand-400" />
@@ -133,6 +145,8 @@ export default function IndustriesSection() {
                     ))}
                   </div>
                 </div>
+                </>
+                )}
               </motion.div>
             );
           })}

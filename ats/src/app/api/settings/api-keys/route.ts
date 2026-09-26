@@ -5,20 +5,33 @@ import { encrypt, decrypt, maskKey } from '@/lib/encryption';
 import { VAULT_PROVIDERS } from '@/lib/org-credentials';
 import { getPlanContext } from '@/lib/with-plan';
 import { hasFeature } from '@/lib/plan-limits';
+import { hasPermission, type Role } from '@/lib/roles';
 
 const ALLOWED_PROVIDERS = [...VAULT_PROVIDERS];
+
+function requireApiKeyAdmin() {
+  return async () => {
+    const session = await getSession();
+    if (!session) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) as NextResponse };
+    if (!session.organizationId) {
+      return { error: NextResponse.json({ error: 'No organization' }, { status: 400 }) as NextResponse };
+    }
+    if (!hasPermission(session.role as Role, 'MANAGE_API_KEYS')) {
+      return { error: NextResponse.json({ error: 'Forbidden', required: 'MANAGE_API_KEYS' }, { status: 403 }) as NextResponse };
+    }
+    return { session };
+  };
+}
 
 /**
  * GET /api/settings/api-keys
  * Returns masked API keys for the org (BYOK).
  */
 export async function GET() {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (session.role !== 'ADMIN') return NextResponse.json({ error: 'Admins only' }, { status: 403 });
-
-  const orgId = session.organizationId;
-  if (!orgId) return NextResponse.json({ error: 'No organization' }, { status: 400 });
+  const auth = await requireApiKeyAdmin()();
+  if ('error' in auth && auth.error) return auth.error;
+  const session = auth.session!;
+  const orgId = session.organizationId!;
 
   const keys = await prisma.orgApiKeyConfig.findMany({ where: { organizationId: orgId } });
 
@@ -41,6 +54,8 @@ export async function GET() {
     keys: masked,
     providers: ALLOWED_PROVIDERS,
     hints: {
+      openai:
+        'Paste your OpenAI API key (sk-…). Used for resume parsing, ranking, screening, and JD drafts. Never stored in plaintext.',
       twilio:
         'Paste auth token, or JSON: {"authToken":"...","accountSid":"AC...","phoneNumber":"+1..."}',
       smtp:
@@ -60,17 +75,13 @@ export async function GET() {
 /**
  * POST /api/settings/api-keys
  * Body: { provider: string, apiKey: string }
- * Upserts an encrypted API key for a provider.
  */
 export async function POST(req: NextRequest) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (session.role !== 'ADMIN') return NextResponse.json({ error: 'Admins only' }, { status: 403 });
+  const auth = await requireApiKeyAdmin()();
+  if ('error' in auth && auth.error) return auth.error;
+  const session = auth.session!;
+  const orgId = session.organizationId!;
 
-  const orgId = session.organizationId;
-  if (!orgId) return NextResponse.json({ error: 'No organization' }, { status: 400 });
-
-  // Plan gate: bring-your-own-key credentials require STARTER or higher.
   const { plan } = await getPlanContext(orgId);
   if (!hasFeature(plan, 'byok')) {
     return NextResponse.json(
@@ -79,7 +90,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Check if ENCRYPTION_KEY is set
   if (!process.env.ENCRYPTION_KEY || process.env.ENCRYPTION_KEY.length !== 64) {
     return NextResponse.json({ error: 'ENCRYPTION_KEY env var not configured (64 hex chars required)' }, { status: 503 });
   }
@@ -106,16 +116,12 @@ export async function POST(req: NextRequest) {
 
 /**
  * DELETE /api/settings/api-keys
- * Body: { provider: string }
- * Deletes an API key for a provider.
  */
 export async function DELETE(req: NextRequest) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (session.role !== 'ADMIN') return NextResponse.json({ error: 'Admins only' }, { status: 403 });
-
-  const orgId = session.organizationId;
-  if (!orgId) return NextResponse.json({ error: 'No organization' }, { status: 400 });
+  const auth = await requireApiKeyAdmin()();
+  if ('error' in auth && auth.error) return auth.error;
+  const session = auth.session!;
+  const orgId = session.organizationId!;
 
   const body = await req.json().catch(() => null);
   const { provider } = body ?? {};

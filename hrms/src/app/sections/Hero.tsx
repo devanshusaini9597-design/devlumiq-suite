@@ -6,6 +6,7 @@ import { Sparkles, ArrowRight, Play, Shield, Globe2, Zap } from 'lucide-react';
 import FadeIn from './FadeIn';
 import DashboardMockup from './DashboardMockup';
 import { clientBundleRegisterUrl, clientLandingUrl } from '@/lib/platform-urls';
+import { PRODUCT_NAME } from '@/lib/product';
 
 const REGISTER_URL = clientBundleRegisterUrl();
 const DEMO_URL = `${clientLandingUrl()}/demo`;
@@ -51,7 +52,7 @@ export default function Hero() {
               initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.2 }}
               className="mt-5 text-lg text-white/60 leading-relaxed max-w-lg"
             >
-              From first-day onboarding to payslip generation — DevLumiq Suite gives every role exactly what they need, nothing they don&apos;t.
+              From first-day onboarding to payslip generation — {PRODUCT_NAME} gives every role exactly what they need, nothing they don&apos;t.
             </motion.p>
 
             <motion.div

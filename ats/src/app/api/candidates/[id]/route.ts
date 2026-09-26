@@ -126,7 +126,11 @@ export const PATCH = withOrgPermission('EDIT_CANDIDATE', async (
     if (!check.ok) return check.response;
 
     const body = await request.json();
-    const { name, email, phone, source, experience, currentTitle, position } = body as {
+    const {
+      name, email, phone, source, experience, currentTitle, position,
+      skills, tags, location, currentCompany, linkedInUrl, githubUrl, portfolioUrl,
+      resumeText, resumeParsed, summary,
+    } = body as {
       name?: string;
       email?: string;
       phone?: string;
@@ -134,20 +138,45 @@ export const PATCH = withOrgPermission('EDIT_CANDIDATE', async (
       experience?: number | null;
       currentTitle?: string;
       position?: string;
+      skills?: string[];
+      tags?: string[];
+      location?: string;
+      currentCompany?: string;
+      linkedInUrl?: string;
+      githubUrl?: string;
+      portfolioUrl?: string;
+      resumeText?: string;
+      resumeParsed?: unknown;
+      summary?: string;
     };
 
     const resolvedTitle =
       currentTitle != null ? currentTitle : position != null ? position : undefined;
+    const expYears =
+      experience === undefined
+        ? undefined
+        : experience == null || !Number.isFinite(Number(experience))
+          ? null
+          : Math.max(0, Math.min(80, Math.round(Number(experience))));
 
     const candidate = await prisma.candidate.update({
       where: { id },
       data: {
         ...(name != null && { name }),
-        ...(email != null && { email }),
+        ...(email != null && { email: String(email).trim().toLowerCase() }),
         ...(phone != null && { phone }),
         ...(source != null && { source }),
-        ...(experience !== undefined && { experience }),
+        ...(expYears !== undefined && { experience: expYears }),
         ...(resolvedTitle !== undefined && { currentTitle: resolvedTitle || null }),
+        ...(skills != null && { skills }),
+        ...(tags != null && { tags }),
+        ...(location !== undefined && { location: location || null }),
+        ...(currentCompany !== undefined && { currentCompany: currentCompany || null }),
+        ...(linkedInUrl !== undefined && { linkedInUrl: linkedInUrl || null }),
+        ...(githubUrl !== undefined && { githubUrl: githubUrl || null }),
+        ...(portfolioUrl !== undefined && { portfolioUrl: portfolioUrl || null }),
+        ...((resumeText != null || summary != null) && { resumeText: resumeText ?? summary ?? null }),
+        ...(resumeParsed != null && { resumeParsed }),
       },
       include: {
         applications: { take: 1, include: { job: true } },

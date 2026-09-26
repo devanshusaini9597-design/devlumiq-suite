@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAuth } from '@/lib/with-permission';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
-import { isAIEnabledForOrg, mergeResumeResults, parseResumeWithAI, type AIResumeResult } from '@/lib/ai';
-import { hasFeature } from '@/lib/plan-limits';
-import { getPlanContext } from '@/lib/with-plan';
+import { isAIEnabledForOrg, mergeResumeResults, parseResumeWithAI, parseResumeWithAIDocument, type AIResumeResult } from '@/lib/ai';
+import { extractResumeText } from '@/lib/resume-extract';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants
@@ -331,9 +330,9 @@ function calcTotalYears(text: string): number {
 // ─────────────────────────────────────────────────────────────────────────────
 const SECTION_HEADERS: Record<string, RegExp> = {
   summary:     /^(summary|profile|about|objective|professional\s*summary|career\s*objective|personal\s*statement)/i,
-  experience:  /^(experience|employment|work\s*history|professional\s*experience|career\s*history|work\s*experience|positions\s*held)/i,
-  education:   /^(education|academic|qualification|schooling|studies|degrees?)/i,
-  skills:      /^(skills|technical\s*skills|core\s*competenc|technologies|tech\s*stack|proficienc|expertise)/i,
+  experience:  /^(experience|employment|work\s*history|professional\s*experience|career\s*history|work\s*experience|work\s*exp|positions\s*held|employment\s*history)/i,
+  education:   /^(education|academic|qualification|schooling|studies|degrees?|educational\s*(background|qualification))/i,
+  skills:      /^(skills|technical\s*skills|core\s*competenc|technologies|tech\s*stack|proficienc|expertise|key\s*skills|technical\s*proficienc)/i,
   certif:      /^(certif|licens|accreditation|credentials|award)/i,
   projects:    /^(projects?|portfolio|open[\s-]*source|side\s*projects?)/i,
   languages:   /^(languages?|spoken\s*languages?)/i,
@@ -559,12 +558,23 @@ function parseResume(text: string, fileName: string) {
   for (const skill of SKILL_KEYWORDS) {
     if (skillMatches(skill, skillHaystack, inSkillsSection)) foundSkills.push(skill);
   }
+  if (inSkillsSection && skillsText) {
+    const freeform = skillsText
+      .split(/[,;|•\n\/]+/)
+      .map((s) => s.replace(/^[-*]\s*/, '').trim())
+      .filter((s) => s.length >= 2 && s.length <= 42 && /[a-zA-Z]/.test(s) && !/^(skills?|technologies)$/i.test(s));
+    for (const token of freeform) {
+      const exists = foundSkills.some((s) => s.toLowerCase() === token.toLowerCase());
+      if (!exists) foundSkills.push(token);
+    }
+  }
 
   // ── Experience section only (do not invent from whole doc) ──────────────────
   const expStartIdx = sections.get('experience');
   const expText = expStartIdx !== undefined ? extractSectionText(lines, expStartIdx, sections) : '';
-  const workItems = expText ? parseWorkItems(expText) : [];
-  const totalYears = expText ? calcTotalYears(expText) : 0;
+  let workItems = expText ? parseWorkItems(expText) : [];
+  if (!workItems.length) workItems = parseWorkItems(text);
+  const totalYears = (expText || text) ? calcTotalYears(expText || text) : 0;
 
   let experienceYears: number | null = totalYears > 0 ? totalYears : null;
   if (!experienceYears) {
@@ -578,7 +588,8 @@ function parseResume(text: string, fileName: string) {
   // ── Education section only ──────────────────────────────────────────────────
   const eduStartIdx = sections.get('education');
   const eduText = eduStartIdx !== undefined ? extractSectionText(lines, eduStartIdx, sections) : '';
-  const educationItems = eduText ? parseEducationItems(eduText) : [];
+  let educationItems = eduText ? parseEducationItems(eduText) : [];
+  if (!educationItems.length) educationItems = parseEducationItems(text);
 
   // ── Certifications ─────────────────────────────────────────────────────────
   const certs: string[] = [];
@@ -642,77 +653,9 @@ function parseResume(text: string, fileName: string) {
   };
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// File → text extraction
-// ─────────────────────────────────────────────────────────────────────────────
-async function extractText(buffer: Buffer, mimeType: string, fileName: string): Promise<{ text: string; method: string }> {
-  const ext = fileName.slice(fileName.lastIndexOf('.')).toLowerCase();
-
-  const finalize = (raw: string, method: string) => {
-    const text = cleanExtractedText(raw);
-    if (!isCleanText(text)) return null;
-    // Reject if still dominated by PDF junk after cleaning
-    const junkHits = (text.match(/\b(catalog|endobj|xref|flatedecode)\b/gi) || []).length;
-    if (junkHits >= 2) return null;
-    return { text, method };
-  };
-
-  // DOCX / DOC
-  if (ext === '.docx' || mimeType.includes('wordprocessingml') || ext === '.doc' || mimeType.includes('msword')) {
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const mammoth = require('mammoth');
-      const result = await mammoth.extractRawText({ buffer });
-      const ok = finalize(result.value || '', 'mammoth-docx');
-      if (ok) return ok;
-    } catch { /* ignore */ }
-  }
-
-  // TXT
-  if (ext === '.txt' || mimeType === 'text/plain') {
-    const ok = finalize(buffer.toString('utf-8'), 'plain-text');
-    if (ok) return ok;
-  }
-
-  // PDF — pdf-parse v2
-  if (ext === '.pdf' || mimeType === 'application/pdf' || mimeType === '' || mimeType === 'application/octet-stream') {
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { PDFParse } = require('pdf-parse');
-      const parser = new PDFParse({ data: buffer });
-      try {
-        const result = await parser.getText();
-        const ok = finalize(String(result?.text || ''), 'pdf-parse-v2');
-        if (ok) return ok;
-      } finally {
-        try { await parser.destroy(); } catch { /* ignore */ }
-      }
-    } catch (err) {
-      console.warn('[resume-parse] pdf-parse v2 failed:', err instanceof Error ? err.message : err);
-    }
-
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const pdfParse = require('pdf-parse');
-      if (typeof pdfParse === 'function') {
-        const result = await pdfParse(buffer);
-        const ok = finalize(String(result?.text || ''), 'pdf-parse-v1');
-        if (ok) return ok;
-      }
-    } catch { /* ignore */ }
-  }
-
-  // Last resort ASCII — only if it does NOT look like PDF binary
-  try {
-    const raw = buffer.toString('utf8');
-    if (!PDF_JUNK_RE.test(raw.slice(0, 2000)) && !raw.includes('%PDF')) {
-      const runs = (raw.match(/[A-Za-z0-9@._+\-/#,&() ]{4,}/g) || []).filter((s) => /[a-zA-Z]{3,}/.test(s));
-      const ok = finalize(runs.join('\n'), 'ascii-runs');
-      if (ok && ok.text.length >= 120) return ok;
-    }
-  } catch { /* ignore */ }
-
-  return { text: '', method: 'none' };
+async function extractText(buffer: Buffer, mimeType: string, fileName: string): Promise<{ text: string; method: string; tried: string[] }> {
+  const extracted = await extractResumeText(buffer, mimeType, fileName);
+  return { text: extracted.text, method: extracted.method, tried: extracted.tried };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -746,7 +689,7 @@ export const POST = withAuth(async (req: NextRequest, _ctx, session) => {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const { text, method } = await extractText(buffer, file.type, file.name);
+    const { text, method, tried } = await extractText(buffer, file.type, file.name);
 
     const textEmail = extractBestEmail(text);
     const textPhoneMatch = text.match(/(\+\d{1,3}[\s.\-]?)?\d[\d\s.\-]{8,16}\d/);
@@ -754,38 +697,9 @@ export const POST = withAuth(async (req: NextRequest, _ctx, session) => {
       ? textPhoneMatch[0].trim()
       : '';
 
-    if (!text || text.length < 40) {
-      return NextResponse.json({
-        name: '',
-        email: textEmail,
-        phone: textPhone,
-        location: '',
-        linkedin: '',
-        github: '',
-        portfolio: '',
-        currentTitle: '',
-        summary: '',
-        skills: [],
-        experienceYears: null,
-        workExperience: [],
-        education: [],
-        certifications: [],
-        languages: [],
-        _confidence: 5,
-        _meta: {
-          parseMethod: method || 'none',
-          textLength: text.length,
-          fileName: file.name,
-          fileSize: file.size,
-          confidence: 5,
-          warning:
-            'Could not extract readable text. Use a text-based PDF or DOCX (not a scanned image).',
-        },
-      });
-    }
-
-    // ── Always run deterministic rules, then hybrid-merge AI when available ────
-    const rulesParsed = parseResume(text, file.name);
+    const rulesParsed = text && text.length >= 20
+      ? parseResume(text, file.name)
+      : parseResume(text || file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '), file.name);
     if (!rulesParsed.email && textEmail) rulesParsed.email = textEmail;
     if (!rulesParsed.phone && textPhone) rulesParsed.phone = textPhone;
 
@@ -808,18 +722,32 @@ export const POST = withAuth(async (req: NextRequest, _ctx, session) => {
     };
 
     let aiResult: AIResumeResult | null = null;
-    let aiAllowed = true;
-    if (session?.organizationId) {
-      const { plan } = await getPlanContext(session.organizationId);
-      aiAllowed = hasFeature(plan, 'ai');
-    }
-    if (aiAllowed && (await isAIEnabledForOrg(session?.organizationId)) && text.length > 80) {
-      aiResult = await parseResumeWithAI(text, session?.organizationId);
+    let aiMode: 'none' | 'text' | 'document' = 'none';
+    const aiReady = await isAIEnabledForOrg(session?.organizationId);
+    if (aiReady) {
+      if (text.length >= 40) {
+        aiResult = await parseResumeWithAI(text, session?.organizationId);
+        if (aiResult) aiMode = 'text';
+      }
+      const thin = !aiResult || (!aiResult.name && !aiResult.email && (aiResult.skills?.length || 0) < 2);
+      if (thin && (file.type.includes('pdf') || file.name.toLowerCase().endsWith('.pdf') || file.name.toLowerCase().endsWith('.docx'))) {
+        const doc = await parseResumeWithAIDocument(
+          file.name,
+          file.type,
+          buffer,
+          session?.organizationId,
+          text,
+        );
+        if (doc) {
+          aiResult = aiResult ? mergeResumeResults(doc, aiResult) : doc;
+          aiMode = 'document';
+        }
+      }
       if (aiResult) {
         if (textEmail) aiResult.email = textEmail;
         else if (aiResult.email && scoreEmail(aiResult.email) < 35) aiResult.email = '';
         if (!aiResult.phone && textPhone) aiResult.phone = textPhone;
-        if (aiResult.name && !isValidName(aiResult.name)) aiResult.name = '';
+        if (aiResult.name && !isValidName(aiResult.name) && text.length >= 80) aiResult.name = '';
       }
     }
 
@@ -828,7 +756,7 @@ export const POST = withAuth(async (req: NextRequest, _ctx, session) => {
     // Final contact grounding from source text
     if (textEmail) merged.email = textEmail;
     if (!merged.phone && textPhone) merged.phone = textPhone;
-    if (merged.name && !isValidName(merged.name)) merged.name = '';
+    if (merged.name && !isValidName(merged.name) && text.length >= 80) merged.name = '';
     if (!merged.name && merged.email) {
       const inferred = nameFromEmail(merged.email);
       if (inferred) merged.name = inferred;
@@ -857,11 +785,16 @@ export const POST = withAuth(async (req: NextRequest, _ctx, session) => {
     if (merged.workExperience.length >= 2) confidence += 8;
     else if (merged.workExperience.length) confidence += 4;
     if (merged.education.length) confidence += 5;
-    if (method === 'ascii-runs') confidence = Math.min(confidence, 40);
-    if (text.length < 80) confidence = Math.min(confidence, 20);
+    if (!aiResult && method === 'ascii-runs') confidence = Math.min(confidence, 40);
+    if (!aiResult && text.length < 80) confidence = Math.min(confidence, 22);
+    if (aiMode === 'document') confidence = Math.max(confidence, 62);
     confidence = Math.min(98, Math.max(0, confidence));
 
-    const parseMethod = aiResult ? 'hybrid-ai+rules' : method;
+    const parseMethod = aiResult
+      ? aiMode === 'document'
+        ? 'hybrid-ai-document+rules'
+        : 'hybrid-ai+rules'
+      : method;
 
     return NextResponse.json({
       name: merged.name,
@@ -889,15 +822,22 @@ export const POST = withAuth(async (req: NextRequest, _ctx, session) => {
         fileSize: file.size,
         confidence,
         extractMethod: method,
+        extractTried: tried,
         aiUsed: !!aiResult,
+        aiMode,
+        aiReady,
         workCount: merged.workExperience.length,
         skillCount: merged.skills.length,
         warning:
-          confidence < 40
-            ? 'Low extraction quality — review every field before saving. Prefer a text PDF or DOCX.'
-            : !merged.name || !merged.email
-              ? 'Some contact fields need manual review before saving.'
-              : undefined,
+          !aiResult && (text.length < 40 || method === 'none')
+            ? aiReady
+              ? 'Local text extraction was thin and AI did not return a structured result. Try a text PDF/DOCX, or confirm the OpenAI key in Settings → API Keys.'
+              : 'Local text extraction was thin. Add an OpenAI key under Settings → API Keys (BYOK) for AI parsing of designed or scanned PDFs.'
+            : confidence < 40
+              ? 'Review every field before saving. A text-based PDF or DOCX still parses most reliably.'
+              : !merged.name || !merged.email
+                ? 'Some contact fields need a quick review before saving.'
+                : undefined,
       },
     });
   } catch (error) {

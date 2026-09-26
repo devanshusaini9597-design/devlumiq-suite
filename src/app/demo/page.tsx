@@ -23,6 +23,7 @@ import {
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
 import { tList, tIndexed } from '@/lib/landing-i18n-helpers';
 import { clientAtsUrl, clientHrmsUrl } from '@/lib/platform-urls';
+import { PRODUCT_NAME } from '@/lib/product';
 
 /** Map landing-page role ids → app demo role codes */
 const ATS_DEMO_ROLES: Record<string, string> = {
@@ -140,10 +141,7 @@ export default function DemoPage() {
               <Zap className="h-4 w-4 text-white" />
             </div>
             <span className="truncate text-base font-bold tracking-tight sm:text-lg">
-              DevLumiq{' '}
-              <span className="bg-gradient-to-r from-brand-400 to-cyan-400 bg-clip-text text-transparent">
-                Suite
-              </span>
+              {PRODUCT_NAME}
             </span>
           </Link>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">

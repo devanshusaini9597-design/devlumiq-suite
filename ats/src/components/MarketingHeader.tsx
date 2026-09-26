@@ -20,6 +20,7 @@ import Logo from './Logo';
 import LocaleSwitcher from './LocaleSwitcher';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import { clientBundleRegisterUrl } from '@/lib/platform-urls';
+import { PRODUCT_NAME } from '@/lib/product';
 
 const REGISTER_URL = clientBundleRegisterUrl();
 
@@ -101,8 +102,7 @@ export default function MarketingHeader() {
               <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-white" />
             </div>
             <div className="flex items-baseline gap-0.5">
-              <span className="font-black text-[15px] sm:text-base tracking-tight text-stone-900">DevLumiq</span>
-              <span className="font-bold text-brand-600 text-[11px] sm:text-xs tracking-wider uppercase ml-0.5">Suite</span>
+              <span className="font-black text-[15px] sm:text-base tracking-tight text-stone-900">{PRODUCT_NAME}</span>
             </div>
           </Link>
 
@@ -270,8 +270,7 @@ export default function MarketingHeader() {
                   <Logo className="w-4 h-4 text-white" />
                 </div>
                 <div className="flex items-baseline">
-                  <span className="font-extrabold text-stone-900">DevLumiq</span>
-                  <span className="font-bold text-brand-600 ml-1 text-sm">Suite</span>
+                  <span className="font-extrabold text-stone-900">{PRODUCT_NAME}</span>
                 </div>
               </Link>
               <motion.button onClick={() => setMobileOpen(false)} whileTap={{ scale: 0.95 }} className="p-2 rounded-lg bg-stone-100 hover:bg-stone-200">

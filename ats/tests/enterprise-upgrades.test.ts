@@ -25,7 +25,7 @@ describe('usage-meter quotas', () => {
 });
 
 describe('webhook HMAC shape', () => {
-  it('matches X-DevLumiq-Signature format', () => {
+  it('uses sha256= prefix', () => {
     const body = JSON.stringify({ event: 'candidate.updated', data: { id: '1' } });
     const secret = 'test-secret';
     const sig = `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;

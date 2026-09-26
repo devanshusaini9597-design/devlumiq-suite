@@ -30,7 +30,7 @@ export default function GlobalError({
             <p style={{ fontSize: 48, fontWeight: 800, margin: '0 0 12px', opacity: 0.9 }}>Error</p>
             <h1 style={{ fontSize: 24, margin: '0 0 12px' }}>Something went wrong</h1>
             <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: 14, lineHeight: 1.6, marginBottom: 28 }}>
-              An unexpected error occurred in DevLumiq Suite. You can try again or return home.
+              An unexpected error occurred in this application. You can try again or return home.
             </p>
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
               <button

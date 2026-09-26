@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '@/lib/product';
 import nodemailer from 'nodemailer';
 
 interface EmailOptions {
@@ -13,7 +14,7 @@ const SMTP_PORT = parseInt(process.env.SMTP_PORT || '587', 10);
 const SMTP_SECURE = process.env.SMTP_SECURE === 'true';
 const SMTP_USER = process.env.SMTP_USER;
 const SMTP_PASS = process.env.SMTP_PASS;
-const SMTP_FROM = `${process.env.SMTP_FROM_NAME || 'DevLumiq Suite'} <${process.env.SMTP_FROM_EMAIL || 'noreply@devlumiq.com'}>`;
+const SMTP_FROM = `${process.env.SMTP_FROM_NAME || PRODUCT_NAME} <${process.env.SMTP_FROM_EMAIL || 'noreply@devlumiq.com'}>`;
 
 /** Strip CR/LF/NUL so user-controlled values cannot inject SMTP headers. */
 function sanitizeHeaderValue(value: string): string {
@@ -90,7 +91,7 @@ function emailWrapper(title: string, bodyHtml: string) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${title}</title>
   <style>
-    body { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; line-height: 1.6; color: ${c.text}; }
+    body { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI`,Roboto,sans-serif; line-height: 1.6; color: ${c.text}; }
     .container { max-width: 600px; margin: 0 auto; padding: 20px; }
     .header { background: linear-gradient(135deg, ${c.primary}, ${c.primaryLight}); padding: 30px; border-radius: 12px 12px 0 0; text-align: center; }
     .header h1 { color: ${c.white}; margin: 0; font-size: 24px; }
@@ -106,8 +107,8 @@ function emailWrapper(title: string, bodyHtml: string) {
     <div class="header"><h1>${title}</h1></div>
     <div class="content">${bodyHtml}</div>
     <div class="footer">
-      <p>This is an automated message from DevLumiq Suite.</p>
-      <p>&copy; ${new Date().getFullYear()} DevLumiq Suite. All rights reserved.</p>
+      <p>This is an automated message from ${PRODUCT_NAME}.</p>
+      <p>&copy; ${new Date().getFullYear()} ${PRODUCT_NAME}. All rights reserved.</p>
     </div>
   </div>
 </body>
@@ -120,7 +121,7 @@ export function generatePasswordResetEmail(
   resetUrl: string,
   expiresIn = '1 hour'
 ): { subject: string; html: string; text: string } {
-  const subject = 'Reset your DevLumiq Suite password';
+  const subject = `Reset your ${PRODUCT_NAME} password`;
   const body = `
     <p>Hello <strong>${name}</strong>,</p>
     <p>We received a request to reset your password. Click the button below to set a new password:</p>
@@ -140,17 +141,17 @@ export function generateEmployeeInvitationEmail(
   tempPassword: string,
   expiresIn = '7 days'
 ): { subject: string; html: string; text: string } {
-  const subject = `Welcome to ${companyName} — Set your DevLumiq Suite password`;
+  const subject = `Welcome to ${companyName} — Set your ${PRODUCT_NAME} password`;
   const body = `
     <p>Hello <strong>${name}</strong>,</p>
-    <p>You have been invited to join <strong>${companyName}</strong> on DevLumiq Suite.</p>
+    <p>You have been invited to join <strong>${companyName}</strong> on ${PRODUCT_NAME}.</p>
     <p>Your temporary password is: <code style="background:#f3f4f6;padding:4px 8px;border-radius:4px;font-size:16px;letter-spacing:1px">${tempPassword}</code></p>
     <p>For security, please set your own password by clicking the button below:</p>
     <a href="${setPasswordUrl}" class="button">Set Your Password</a>
     <p style="color:#6b7280;font-size:14px">This invitation link expires in ${expiresIn}. If you did not expect this email, please contact your administrator.</p>
   `;
   const html = emailWrapper(`Welcome to ${companyName}`, body);
-  const text = `Hello ${name},\n\nYou have been invited to join ${companyName} on DevLumiq Suite.\n\nYour temporary password: ${tempPassword}\n\nPlease set your own password here:\n${setPasswordUrl}\n\nThis link expires in ${expiresIn}.`;
+  const text = `Hello ${name},\n\nYou have been invited to join ${companyName} on ${PRODUCT_NAME}.\n\nYour temporary password: ${tempPassword}\n\nPlease set your own password here:\n${setPasswordUrl}\n\nThis link expires in ${expiresIn}.`;
   return { subject, html, text };
 }
 
@@ -161,7 +162,7 @@ export function generateLeaveStatusEmail(
   days: number,
   startDate: string,
   endDate: string,
-  status: 'APPROVED' | 'REJECTED',
+  status: `APPROVED' | 'REJECTED',
   comments?: string | null,
 ): { subject: string; html: string; text: string } {
   const c = brandColors();
@@ -270,7 +271,7 @@ export function generateApplicationConfirmationEmail(
     <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://hr.devlumiq.com'}" class="button">Visit Our Website</a>
   `;
   const html = emailWrapper('Application Received', body);
-  const text = `Hi ${candidateName},\n\nThank you for applying for the ${jobTitle} position.\n\nWe have received your application and our team is reviewing it carefully. We aim to get back to all applicants within 5 business days.\n\nBest regards,\nDevLumiq Suite`;
+  const text = `Hi ${candidateName},\n\nThank you for applying for the ${jobTitle} position.\n\nWe have received your application and our team is reviewing it carefully. We aim to get back to all applicants within 5 business days.\n\nBest regards,\n${PRODUCT_NAME}`;
   return { subject, html, text };
 }
 
@@ -290,7 +291,7 @@ export function generateNewApplicationNotificationEmail(
       <div class="detail-row"><span><strong>Position:</strong></span><span>${jobTitle}</span></div>
       <div class="detail-row"><span><strong>Applied:</strong></span><span>${new Date().toLocaleString()}</span></div>
     </div>
-    <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://hr.devlumiq.com'}/dashboard/candidates/${jobId}" class="button">View in Dashboard</a>
+    <a href="${process.env.NEXT_PUBLIC_APP_URL || `https://hr.devlumiq.com'}/dashboard/candidates/${jobId}" class="button">View in Dashboard</a>
   `;
   const html = emailWrapper('New Application Received', body);
   const text = `New Application Received\n\nCandidate: ${candidateName}\nEmail: ${candidateEmail}\nPosition: ${jobTitle}\nApplied: ${new Date().toLocaleString()}\n\nView in Dashboard: ${process.env.NEXT_PUBLIC_APP_URL || 'https://hr.devlumiq.com'}/dashboard/candidates/${jobId}`;

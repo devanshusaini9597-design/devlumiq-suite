@@ -2,11 +2,11 @@
 
 import { Suspense } from 'react';
 import WorkspaceDashboard from '@/components/portal/WorkspaceDashboard';
-import { PortalLoading } from '@/components/portal/PortalShell';
+import { EntSkeleton } from '@/components/enterprise/EntKit';
 
 export default function PortalPage() {
   return (
-    <Suspense fallback={<PortalLoading />}>
+    <Suspense fallback={<EntSkeleton rows={8} />}>
       <WorkspaceDashboard />
     </Suspense>
   );

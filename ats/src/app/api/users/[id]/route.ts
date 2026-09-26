@@ -59,9 +59,9 @@ export const PATCH = withPermission(
       }
 
       if (body.isActive !== undefined) {
-        if (isOwnerRole(target.role) && body.isActive === false) {
+        if ((isOwnerRole(target.role) || target.role === 'SUPER_ADMIN') && body.isActive === false) {
           return NextResponse.json(
-            { error: 'The Owner account cannot be deactivated. Transfer ownership first.' },
+            { error: 'This account cannot be deactivated from User Management.' },
             { status: 403 },
           );
         }
@@ -77,7 +77,7 @@ export const PATCH = withPermission(
       const updated = await prisma.user.update({
         where: { id },
         data: updates,
-        select: { id: true, name: true, email: true, role: true, isActive: true },
+        select: { id: true, name: true, email: true, role: true, isActive: true, lastLoginAt: true },
       });
 
       if (updates.role || updates.isActive === false) {
@@ -120,9 +120,9 @@ export const DELETE = withPermission(
       if (session.organizationId && target.organizationId !== session.organizationId) {
         return NextResponse.json({ error: 'User not found' }, { status: 404 });
       }
-      if (isOwnerRole(target.role)) {
+      if (isOwnerRole(target.role) || target.role === 'SUPER_ADMIN') {
         return NextResponse.json(
-          { error: 'The Owner account cannot be removed. Transfer ownership first.' },
+          { error: 'This account cannot be removed from User Management.' },
           { status: 403 },
         );
       }

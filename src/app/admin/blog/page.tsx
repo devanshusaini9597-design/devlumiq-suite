@@ -6,7 +6,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus, Pencil, Trash2, Eye, EyeOff, Star, StarOff, Loader2, LogOut } from 'lucide-react';
+import { Plus, Pencil, Trash2, Eye, EyeOff, Star, StarOff, Loader2 } from 'lucide-react';
+import AdminChrome from '@/components/admin/AdminChrome';
 
 interface Post {
   id: string; slug: string; title: string; excerpt: string;
@@ -49,36 +50,21 @@ export default function AdminBlogPage() {
     setActionId('');
   };
 
-  const logout = async () => {
-    await fetch('/api/admin/auth', { method: 'DELETE' });
-    router.replace('/admin/login');
-  };
-
   return (
-    <div className="min-h-screen bg-slate-50">
-      {/* Top bar */}
-      <div className="bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 bg-gradient-to-br from-teal-500 to-cyan-600 rounded-lg" />
-          <h1 className="text-lg font-bold text-slate-900">Blog Admin</h1>
-          <span className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full">
-            {posts.length} post{posts.length !== 1 ? 's' : ''}
-          </span>
-        </div>
-        <div className="flex items-center gap-3">
+    <AdminChrome>
+      <div className="max-w-6xl mx-auto px-6 py-8">
+        <div className="flex items-center justify-between mb-6">
+          <h1 className="text-lg font-bold text-slate-900">
+            Blog
+            <span className="ml-2 text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-medium">
+              {posts.length}
+            </span>
+          </h1>
           <Link href="/admin/blog/new"
             className="flex items-center gap-2 px-4 py-2 bg-teal-600 text-white text-sm font-semibold rounded-xl hover:bg-teal-700 transition-colors">
             <Plus className="w-4 h-4" /> New Post
           </Link>
-          <button onClick={logout}
-            className="flex items-center gap-1.5 px-3 py-2 text-sm text-slate-500 hover:text-slate-700 transition-colors">
-            <LogOut className="w-4 h-4" /> Logout
-          </button>
         </div>
-      </div>
-
-      {/* Table */}
-      <div className="max-w-6xl mx-auto px-6 py-8">
         {loading ? (
           <div className="flex justify-center py-20">
             <Loader2 className="w-6 h-6 animate-spin text-teal-600" />
@@ -175,6 +161,6 @@ export default function AdminBlogPage() {
           </div>
         )}
       </div>
-    </div>
+    </AdminChrome>
   );
 }

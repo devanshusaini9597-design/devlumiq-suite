@@ -5,6 +5,7 @@
  */
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { PRODUCT_NAME } from '@/lib/product';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +24,7 @@ export async function GET() {
     return NextResponse.json(
       posts.map((p) => ({
         ...p,
-        author: p.author?.name ?? 'DevLumiq Team',
+        author: p.author?.name ?? `${PRODUCT_NAME} Team`,
       })),
     );
   } catch (err) {

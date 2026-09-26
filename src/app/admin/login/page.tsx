@@ -26,7 +26,7 @@ export default function AdminLoginPage() {
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error ?? 'Login failed'); return; }
-      router.replace('/admin/blog');
+      router.replace('/admin/site');
     } catch { setError('Network error — try again.'); }
     finally { setLoading(false); }
   };
@@ -39,8 +39,8 @@ export default function AdminLoginPage() {
             <PenSquare className="w-6 h-6 text-white" />
           </div>
         </div>
-        <h1 className="text-xl font-bold text-slate-900 text-center">Blog Admin</h1>
-        <p className="text-sm text-slate-500 text-center mt-1 mb-6">Sign in to manage posts</p>
+        <h1 className="text-xl font-bold text-slate-900 text-center">Site CMS</h1>
+        <p className="text-sm text-slate-500 text-center mt-1 mb-6">Landing page and blog. Password is BLOG_ADMIN_PASSWORD.</p>
 
         {error && (
           <div className="mb-4 p-3 bg-red-50 border border-red-100 rounded-xl text-sm text-red-600">

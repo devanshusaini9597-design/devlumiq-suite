@@ -72,18 +72,11 @@ export default function AdminDashboard() {
   const inactiveCount = users.length - activeCount;
 
   const statCards = [
-    { label: 'Total Users', value: users.length, icon: Users, accent: 'violet', sub: `${activeCount} active · ${inactiveCount} inactive` },
-    { label: 'Open Positions', value: summary?.openPositions ?? 0, icon: Briefcase, accent: 'teal', sub: 'Active jobs posted' },
-    { label: 'Candidates', value: summary?.totalCandidates ?? 0, icon: TrendingUp, accent: 'sky', sub: `${summary?.thisMonthHires ?? 0} hires this month` },
-    { label: 'Hire Rate', value: `${summary?.conversionRate ?? 0}%`, icon: BarChart3, accent: 'emerald', sub: `TTH ${summary?.avgTimeToHire ? `${summary.avgTimeToHire}d` : '—'} · Offer ${summary?.offerAcceptanceRate ?? 0}%` },
+    { label: 'Total Users', value: String(users.length), icon: Users, href: '/dashboard/settings/users', sub: `${activeCount} active · ${inactiveCount} inactive`, gradient: 'bg-gradient-to-br from-violet-50 to-purple-100', blob: 'bg-violet-300', iconBg: 'bg-violet-100', iconColor: 'text-violet-600' },
+    { label: 'Open Positions', value: String(summary?.openPositions ?? 0), icon: Briefcase, href: '/dashboard/jobs', sub: 'Active jobs posted', gradient: 'bg-gradient-to-br from-teal-50 to-emerald-100', blob: 'bg-teal-200', iconBg: 'bg-teal-100', iconColor: 'text-teal-600' },
+    { label: 'Candidates', value: String(summary?.totalCandidates ?? 0), icon: TrendingUp, href: '/dashboard/candidates', sub: `${summary?.thisMonthHires ?? 0} hires this month`, gradient: 'bg-gradient-to-br from-blue-50 to-indigo-100', blob: 'bg-indigo-300', iconBg: 'bg-blue-100', iconColor: 'text-blue-600' },
+    { label: 'Hire Rate', value: `${summary?.conversionRate ?? 0}%`, icon: BarChart3, href: '/dashboard/analytics', sub: `TTH ${summary?.avgTimeToHire ? `${summary.avgTimeToHire}d` : '—'} · Offer ${summary?.offerAcceptanceRate ?? 0}%`, gradient: 'bg-gradient-to-br from-amber-50 to-orange-100', blob: 'bg-amber-200', iconBg: 'bg-amber-100', iconColor: 'text-amber-600' },
   ];
-
-  const accentGrad: Record<string, string> = {
-    violet: 'from-violet-600 to-purple-500',
-    teal: 'from-teal-600 to-emerald-500',
-    sky: 'from-sky-500 to-blue-500',
-    emerald: 'from-emerald-500 to-green-500',
-  };
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-5 sm:space-y-7 w-full min-w-0 max-w-full overflow-x-hidden">
@@ -110,22 +103,28 @@ export default function AdminDashboard() {
         </div>
       </motion.div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 min-w-0">
-        {statCards.map((card) => {
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 min-w-0">
+        {statCards.map((card, i) => {
           const Icon = card.icon;
           return (
-            <motion.div key={card.label} variants={fadeUp}
-              className="group relative rounded-2xl bg-white border border-stone-200/80 p-5 hover:border-stone-300 transition-all duration-300 shadow-sm hover:shadow-md min-w-0">
-              <div className={`absolute -top-6 -right-6 w-24 h-24 rounded-full bg-gradient-to-br ${accentGrad[card.accent]} opacity-10 blur-2xl group-hover:opacity-20 transition-opacity pointer-events-none`} />
-              <div className="relative min-w-0">
-                <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${accentGrad[card.accent]} flex items-center justify-center shadow-md mb-4`}>
-                  <Icon className="w-5 h-5 text-white" />
+            <Link key={card.label} href={card.href} className="block min-w-0">
+              <motion.div
+                variants={fadeUp}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.06 }}
+                whileHover={{ y: -3, scale: 1.01 }}
+                className={`relative overflow-hidden rounded-2xl p-4 sm:p-5 ${card.gradient} cursor-pointer transition-all duration-300 min-w-0 h-full`}
+              >
+                <div className={`absolute -top-6 -right-6 w-28 h-28 rounded-full ${card.blob} opacity-35 blur-sm pointer-events-none`} />
+                <div className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl ${card.iconBg} flex items-center justify-center mb-2 sm:mb-3 shadow-sm`}>
+                  <Icon className={`w-4 h-4 sm:w-5 sm:h-5 ${card.iconColor}`} />
                 </div>
-                <p className="text-3xl font-bold text-stone-900 tracking-tight break-all">{card.value}</p>
-                <p className="text-sm font-medium text-stone-600 mt-0.5 break-words">{card.label}</p>
-                <p className="text-xs text-stone-400 mt-1 break-words">{card.sub}</p>
-              </div>
-            </motion.div>
+                <p className="text-xl sm:text-2xl font-extrabold text-stone-800 tabular-nums tracking-tight leading-none break-all">{card.value}</p>
+                <p className="text-[11px] sm:text-sm font-medium text-stone-500 mt-0.5 leading-tight break-words">{card.label}</p>
+                <p className="text-[10px] sm:text-xs text-stone-400 mt-1 break-words">{card.sub}</p>
+              </motion.div>
+            </Link>
           );
         })}
       </div>

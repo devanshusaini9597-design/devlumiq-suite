@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import Logo from '@/components/Logo';
 import LocaleSwitcher from '@/components/LocaleSwitcher';
-import { SUITE_NAME } from '@/lib/product';
+import { SUITE_NAME, PRODUCT_NAME } from '@/lib/product';
 import Toaster from '@/components/hrms/Toaster';
 import { CommandPalette, type PaletteItem } from '@/components/hrms/CommandPalette';
 import { WelcomeModal } from '@/components/hrms/WelcomeModal';
@@ -726,7 +726,7 @@ export default function HRMSLayout({ children }: { children: React.ReactNode }) 
             {!sidebarCollapsed && (
               <div className="min-w-0">
                 <p className="font-bold text-stone-100 text-sm leading-tight truncate">{companyBranding.name}</p>
-                <p className="text-[10px] text-stone-500 font-medium leading-tight">DevLumiq Suite</p>
+                <p className="text-[10px] text-stone-500 font-medium leading-tight">{PRODUCT_NAME}</p>
               </div>
             )}
           </Link>

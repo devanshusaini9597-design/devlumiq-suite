@@ -69,37 +69,37 @@ export default function ChangePasswordPage() {
 
   if (loading) {
     return (
-      <div className="ws-shell" data-ws-theme="dark">
-        <div className="ws-loading">
-          <Loader2 className="w-7 h-7 animate-spin" style={{ color: 'var(--ws-accent)' }} />
+      <div className="ops-shell" data-ops-theme="light">
+        <div className="min-h-screen flex items-center justify-center">
+          <Loader2 className="w-7 h-7 animate-spin" style={{ color: 'var(--ops-accent)' }} />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="ws-shell" data-ws-theme="dark">
+    <div className="ops-shell" data-ops-theme="light">
       <div className="min-h-screen flex items-center justify-center p-4">
-        <div className="ws-card w-full max-w-md p-6 sm:p-8">
+        <div className="ops-card w-full max-w-md p-6 sm:p-8" style={{ background: 'var(--ops-bg-solid)' }}>
           <div className="flex items-center gap-3 mb-2">
-            <div className="ws-icon-tile ws-icon-tile-lg">
-              <Lock className="w-5 h-5" style={{ color: 'var(--ws-warn)' }} />
+            <div className="ops-icon-tile" style={{ width: '2.75rem', height: '2.75rem' }}>
+              <Lock className="w-5 h-5" style={{ color: 'var(--ops-warn)' }} />
             </div>
             <div>
-              <h1 className="text-lg font-bold" style={{ color: 'var(--ws-fg)' }}>
+              <h1 className="text-lg font-bold" style={{ color: 'var(--ops-fg)' }}>
                 Password update required
               </h1>
-              <p className="text-xs" style={{ color: 'var(--ws-fg-subtle)' }}>{email}</p>
+              <p className="text-xs" style={{ color: 'var(--ops-fg-subtle)' }}>{email}</p>
             </div>
           </div>
-          <p className="text-sm mb-5 leading-relaxed" style={{ color: 'var(--ws-fg-muted)' }}>
+          <p className="text-sm mb-5 leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>
             For security, you must set a new password before continuing to your workspace portal,
             ATS, or HRMS.
           </p>
           <form onSubmit={onSubmit} className="space-y-3">
             {!forced && (
               <div>
-                <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--ws-fg-subtle)' }}>
+                <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--ops-fg-subtle)' }}>
                   Current password
                 </label>
                 <input
@@ -107,12 +107,12 @@ export default function ChangePasswordPage() {
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   required
-                  className="ws-input"
+                  className="ops-field w-full"
                 />
               </div>
             )}
             <div>
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--ws-fg-subtle)' }}>
+              <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--ops-fg-subtle)' }}>
                 New password
               </label>
               <input
@@ -122,11 +122,11 @@ export default function ChangePasswordPage() {
                 required
                 minLength={8}
                 autoComplete="new-password"
-                className="ws-input"
+                className="ops-field w-full"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--ws-fg-subtle)' }}>
+              <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--ops-fg-subtle)' }}>
                 Confirm new password
               </label>
               <input
@@ -136,13 +136,13 @@ export default function ChangePasswordPage() {
                 required
                 minLength={8}
                 autoComplete="new-password"
-                className="ws-input"
+                className="ops-field w-full"
               />
             </div>
             {error && (
-              <p className="text-sm" style={{ color: 'var(--ws-danger)' }}>{error}</p>
+              <p className="text-sm" style={{ color: 'var(--ops-danger)' }}>{error}</p>
             )}
-            <button type="submit" disabled={saving} className="ws-btn ws-btn-primary w-full justify-center py-3">
+            <button type="submit" disabled={saving} className="ops-btn ops-btn-primary w-full justify-center py-3">
               {saving ? 'Saving…' : 'Save password & continue'}
             </button>
           </form>

@@ -18,6 +18,7 @@ import CodebaseMetrics from "./sections/CodebaseMetrics";
 import ArchitectureExplorer from "./sections/ArchitectureExplorer";
 import DeploymentPlaybook from "./sections/DeploymentPlaybook";
 import WhatsIncluded from "./sections/WhatsIncluded";
+import CmsServices from "./sections/CmsServices";
 import HowItWorks from "./sections/HowItWorks";
 import WhyDevLumiq from "./sections/WhyDevLumiq";
 import TestimonialsSection from "./sections/Testimonials";
@@ -26,6 +27,7 @@ import Licensing from "./sections/Licensing";
 import DemoCTA from "./sections/DemoCTA";
 import FAQ from "./sections/FAQ";
 import FinalCTA from "./sections/FinalCTA";
+import { SHOW_SOURCE_LANDING } from "@/lib/landing-mode";
 
 export default function Home() {
   return (
@@ -37,21 +39,27 @@ export default function Home() {
       <UnifiedSuite />
       <IndustriesSection />
       <BentoFeatures />
-      <TechStack />
+      {SHOW_SOURCE_LANDING && <TechStack />}
       <ComparisonSection />
       <IntegrationsSection />
       <SecurityDeepDive />
       <EnterpriseFeatures />
       <EcosystemSection />
-      <CodebaseMetrics />
-      <ArchitectureExplorer />
-      <DeploymentPlaybook />
-      <WhatsIncluded />
+      {SHOW_SOURCE_LANDING && (
+        <>
+          <CodebaseMetrics />
+          <ArchitectureExplorer />
+          <DeploymentPlaybook />
+          <WhatsIncluded />
+        </>
+      )}
+      <CmsServices />
       <HowItWorks />
       <WhyDevLumiq />
       <TestimonialsSection />
-      <ChangelogPreview />
-      <Licensing />
+      {!SHOW_SOURCE_LANDING && <Licensing />}
+      {SHOW_SOURCE_LANDING && <ChangelogPreview />}
+      {SHOW_SOURCE_LANDING && <Licensing />}
       <DemoCTA />
       <FAQ />
       <FinalCTA />

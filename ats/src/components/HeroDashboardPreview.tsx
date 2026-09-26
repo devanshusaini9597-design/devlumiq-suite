@@ -16,6 +16,7 @@ import {
 import { useLocale } from '@/components/providers/LocaleProvider';
 import { useState } from 'react';
 import Logo from '@/components/Logo';
+import { PRODUCT_NAME } from '@/lib/product';
 import { spring, tween, staggerDelay } from '@/lib/motion';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 
@@ -340,7 +341,7 @@ export default function HeroDashboardPreview() {
                 <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-brand-500 flex items-center justify-center shadow-lg shadow-brand-500/30 flex-shrink-0">
                   <Logo className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
                 </div>
-                <p className="text-[8px] sm:text-[9px] font-bold text-white text-center leading-tight px-0.5 sm:px-1 flex-shrink-0">DevLumiq Suite</p>
+                <p className="text-[8px] sm:text-[9px] font-bold text-white text-center leading-tight px-0.5 sm:px-1 flex-shrink-0">{PRODUCT_NAME}</p>
                 <nav className="flex-1 flex flex-col gap-0.5 sm:gap-1 w-full px-1.5 sm:px-2 min-h-0">
                   {navItems.map((item) => {
                     const Icon = item.icon;

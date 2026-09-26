@@ -1,9 +1,8 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  CreditCard,
   FileDown,
   Globe2,
   Loader2,
@@ -13,13 +12,19 @@ import {
   Crown,
   MonitorSmartphone,
   Network,
+  Fingerprint,
+  KeyRound,
+  ShieldCheck,
+  MapPin,
+  ScrollText,
+  Link2,
+  Ban,
+  Building2,
 } from 'lucide-react';
 import Link from 'next/link';
 import {
-  PortalLoading,
   PortalNoticeModal,
-  PortalShell,
-  usePortalSession,
+  usePortal,
 } from '@/components/portal/PortalShell';
 import {
   EntConfirmModal,
@@ -29,9 +34,16 @@ import {
   extractRequestId,
   useEntToasts,
 } from '@/components/enterprise/EntKit';
+import OpsHRail from '@/components/ops/OpsHRail';
 import { usePortalT } from '@/lib/portal-i18n';
+import { prettyStatus } from '@/lib/portal-format';
+import {
+  deviceLabelFromUa,
+  scimOverallLabel,
+  ssoStatusLabel,
+} from '@/lib/portal-security-ui';
 
-type Tab = 'sso' | 'billing' | 'residency' | 'team' | 'audit' | 'sessions' | 'network';
+type Tab = 'sso' | 'residency' | 'team' | 'audit' | 'sessions' | 'network';
 
 interface ScimAppRow {
   app: string;
@@ -47,9 +59,11 @@ interface SessionRow {
   label?: string;
   device?: string;
   ip?: string | null;
+  ipAddress?: string | null;
   userAgent?: string | null;
   createdAt?: string | null;
   lastSeenAt?: string | null;
+  expiresAt?: string | null;
   current?: boolean;
 }
 
@@ -60,21 +74,26 @@ interface IpAllowlistRow {
   createdAt?: string | null;
 }
 
+interface AuditEntry {
+  id?: string;
+  timestamp?: string;
+  createdAt?: string;
+  action?: string;
+  actionName?: string;
+  category?: string;
+  severity?: string;
+  result?: string;
+  actor?: { id?: string; email?: string; name?: string } | string;
+  actorEmail?: string;
+  actorName?: string;
+}
+
 interface RegionOption {
   id: string;
   name: string;
   location?: string;
   gdprCompliant?: boolean;
   available?: boolean;
-}
-
-interface BillingView {
-  plan: string;
-  status: string;
-  seatLimit: number | null;
-  seatsUsed: number | null;
-  renewsAt: string | null;
-  hasSubscription: boolean;
 }
 
 interface TeamMember {
@@ -100,16 +119,34 @@ type ConfirmState = {
   onConfirm: () => void | Promise<void>;
 } | null;
 
-const TAB_IDS: Tab[] = ['sso', 'billing', 'residency', 'team', 'audit', 'sessions', 'network'];
+const TAB_IDS: Tab[] = ['team', 'sso', 'sessions', 'network', 'residency', 'audit'];
+
+function actorLabel(entry: AuditEntry): string {
+  if (typeof entry.actor === 'string') return entry.actor;
+  if (entry.actor && typeof entry.actor === 'object') {
+    return entry.actor.name || entry.actor.email || entry.actor.id || '—';
+  }
+  return entry.actorName || entry.actorEmail || '—';
+}
 
 function EnterpriseSettingsInner() {
   const searchParams = useSearchParams();
-  const initialTab = (searchParams.get('tab') as Tab) || 'sso';
-  const { session, loading: sessionLoading, logout } = usePortalSession();
+  const router = useRouter();
+  const rawTab = searchParams.get('tab');
+  const initialTab = (rawTab as Tab) || 'team';
+  const { session, setMeta } = usePortal();
   const { toasts, pushToast, dismissToast } = useEntToasts();
   const pt = usePortalT();
-  const [tab, setTab] = useState<Tab>(TAB_IDS.includes(initialTab) ? initialTab : 'sso');
+  const [tab, setTab] = useState<Tab>(TAB_IDS.includes(initialTab) ? initialTab : 'team');
+
+  useEffect(() => {
+    if (rawTab === 'billing') {
+      router.replace('/portal/billing');
+    }
+  }, [rawTab, router]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [syncedAt, setSyncedAt] = useState<Date | null>(null);
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [testingSso, setTestingSso] = useState(false);
@@ -126,6 +163,7 @@ function EnterpriseSettingsInner() {
   const [ssoProvider, setSsoProvider] = useState('saml');
   const [ssoDomain, setSsoDomain] = useState('');
   const [autoProvision, setAutoProvision] = useState(true);
+  const [enforceSso, setEnforceSso] = useState(false);
   const [metadataUrl, setMetadataUrl] = useState('');
   const [discoveryUrl, setDiscoveryUrl] = useState('');
   const [scimOverall, setScimOverall] = useState<string | null>(null);
@@ -139,20 +177,16 @@ function EnterpriseSettingsInner() {
   const [ipEntries, setIpEntries] = useState<IpAllowlistRow[]>([]);
   const [ipLoading, setIpLoading] = useState(false);
   const [ipUnavailable, setIpUnavailable] = useState(false);
+  const [clientIp, setClientIp] = useState<string | null>(null);
+  const [clientAllowed, setClientAllowed] = useState<boolean | null>(null);
+  const [ipEnforced, setIpEnforced] = useState(false);
   const [newCidr, setNewCidr] = useState('');
   const [newCidrLabel, setNewCidrLabel] = useState('');
 
-  const [billing, setBilling] = useState<BillingView>({
-    plan: 'FREE',
-    status: 'active',
-    seatLimit: 5,
-    seatsUsed: null,
-    renewsAt: null,
-    hasSubscription: false,
-  });
-  const [plans, setPlans] = useState<
-    Array<{ plan: string; name: string; description: string; monthlyPrice: number }>
-  >([]);
+  const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditUnavailable, setAuditUnavailable] = useState(false);
 
   const [region, setRegion] = useState('us-east');
   const [regions, setRegions] = useState<RegionOption[]>([]);
@@ -165,6 +199,21 @@ function EnterpriseSettingsInner() {
   const [transferToId, setTransferToId] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
+
+  const selectTab = useCallback(
+    (id: Tab) => {
+      setTab(id);
+      router.replace(`/portal/settings/enterprise?tab=${id}`, { scroll: false });
+    },
+    [router],
+  );
+
+  useEffect(() => {
+    const fromUrl = searchParams.get('tab') as Tab | null;
+    if (fromUrl && TAB_IDS.includes(fromUrl) && fromUrl !== tab) {
+      setTab(fromUrl);
+    }
+  }, [searchParams, tab]);
 
   const loadTeam = useCallback(async () => {
     const res = await fetch('/api/platform/team');
@@ -206,7 +255,7 @@ function EnterpriseSettingsInner() {
   const loadSessions = useCallback(async () => {
     setSessionsLoading(true);
     try {
-      const res = await fetch('/api/platform/sessions');
+      const res = await fetch('/api/platform/sessions', { cache: 'no-store' });
       if (res.status === 404) {
         setSessionsUnavailable(true);
         setSessions([]);
@@ -226,7 +275,17 @@ function EnterpriseSettingsInner() {
           : Array.isArray(data)
             ? data
             : [];
-      setSessions(list);
+      setSessions(
+        list.map((s: SessionRow & { ipAddress?: string | null }) => {
+          const ip = s.ipAddress ?? s.ip ?? null;
+          return {
+            ...s,
+            ip,
+            ipAddress: ip,
+            label: s.label || s.device || deviceLabelFromUa(s.userAgent),
+          };
+        }),
+      );
     } catch {
       setSessionsUnavailable(true);
       setSessions([]);
@@ -245,6 +304,7 @@ function EnterpriseSettingsInner() {
     try {
       const res = await fetch(
         `/api/platform/ip-allowlist?tenantId=${encodeURIComponent(session.tenantId)}`,
+        { cache: 'no-store' },
       );
       if (res.status === 404) {
         setIpUnavailable(true);
@@ -268,6 +328,9 @@ function EnterpriseSettingsInner() {
               ? data
               : [];
       setIpEntries(list);
+      setClientIp(typeof data.clientIp === 'string' ? data.clientIp : null);
+      setClientAllowed(typeof data.clientAllowed === 'boolean' ? data.clientAllowed : null);
+      setIpEnforced(!!data.enforced);
     } catch {
       setIpUnavailable(true);
       setIpEntries([]);
@@ -276,23 +339,60 @@ function EnterpriseSettingsInner() {
     }
   }, [session?.tenantId]);
 
-  const load = useCallback(async (tenantId: string) => {
-    setLoading(true);
+  const loadAudit = useCallback(async (tenantId: string) => {
+    setAuditLoading(true);
     try {
-      const [ssoRes, billRes, plansRes, regionsRes, configRes] = await Promise.all([
-        fetch(`/api/platform/sso?tenantId=${encodeURIComponent(tenantId)}`),
-        fetch(`/api/platform/billing?tenantId=${encodeURIComponent(tenantId)}`),
-        fetch('/api/platform/billing?action=plans'),
-        fetch('/api/platform/data-residency?action=all-regions'),
+      const res = await fetch(
+        `/api/platform/audit?action=query&tenantId=${encodeURIComponent(tenantId)}&limit=40`,
+        { cache: 'no-store' },
+      );
+      if (res.status === 404) {
+        setAuditUnavailable(true);
+        setAuditEntries([]);
+        setAuditTotal(0);
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setAuditUnavailable(true);
+        setAuditEntries([]);
+        setAuditTotal(0);
+        return;
+      }
+      setAuditUnavailable(false);
+      const entries = Array.isArray(data.entries)
+        ? data.entries
+        : Array.isArray(data.events)
+          ? data.events
+          : Array.isArray(data.logs)
+            ? data.logs
+            : [];
+      setAuditEntries(entries);
+      setAuditTotal(typeof data.total === 'number' ? data.total : entries.length);
+    } catch {
+      setAuditUnavailable(true);
+      setAuditEntries([]);
+      setAuditTotal(0);
+    } finally {
+      setAuditLoading(false);
+    }
+  }, []);
+
+  const load = useCallback(async (tenantId: string, soft = false) => {
+    if (soft) setRefreshing(true);
+    else setLoading(true);
+    try {
+      const [ssoRes, regionsRes, configRes] = await Promise.all([
+        fetch(`/api/platform/sso?tenantId=${encodeURIComponent(tenantId)}`, { cache: 'no-store' }),
+        fetch('/api/platform/data-residency?action=all-regions', { cache: 'no-store' }),
         fetch(
           `/api/platform/data-residency?action=tenant-config&tenantId=${encodeURIComponent(tenantId)}`,
+          { cache: 'no-store' },
         ),
         loadTeam(),
       ]);
 
       const ssoData = await ssoRes.json().catch(() => ({}));
-      const billData = await billRes.json().catch(() => ({}));
-      const plansData = await plansRes.json().catch(() => ({}));
       const regionsData = await regionsRes.json().catch(() => ({}));
       const configData = await configRes.json().catch(() => ({}));
 
@@ -300,6 +400,7 @@ function EnterpriseSettingsInner() {
       setSsoEnabled(!!ssoData.enabled);
       if (ssoData.provider) setSsoProvider(ssoData.provider);
       if (typeof ssoData.autoProvision === 'boolean') setAutoProvision(ssoData.autoProvision);
+      if (typeof ssoData.enforceSso === 'boolean') setEnforceSso(ssoData.enforceSso);
       if (typeof ssoData.domain === 'string') setSsoDomain(ssoData.domain);
       if (typeof ssoData.metadataUrl === 'string') setMetadataUrl(ssoData.metadataUrl);
       else setMetadataUrl('');
@@ -307,29 +408,9 @@ function EnterpriseSettingsInner() {
       else setDiscoveryUrl('');
 
       void loadScim(tenantId);
-
-      const limits = billData.limits || {};
-      setBilling({
-        plan: billData.billing?.plan || billData.subscription?.plan || billData.plan || 'FREE',
-        status: (billData.billing?.status || billData.subscription?.status || billData.status || 'active').toLowerCase(),
-        seatLimit: billData.billing?.seatLimit ?? billData.seatLimit ?? limits.maxUsers ?? null,
-        seatsUsed: billData.billing?.seatsUsed ?? billData.seatsUsed ?? null,
-        renewsAt: billData.billing?.renewsAt || billData.renewsAt
-          ? new Date(billData.billing?.renewsAt || billData.renewsAt).toLocaleDateString()
-          : null,
-        hasSubscription: !!billData.hasSubscription,
-      });
-
-      setPlans(
-        (plansData.plans || []).map(
-          (p: { plan: string; name: string; description: string; monthlyPrice: number }) => ({
-            plan: p.plan,
-            name: p.name,
-            description: p.description,
-            monthlyPrice: p.monthlyPrice,
-          }),
-        ),
-      );
+      void loadSessions();
+      void loadIpAllowlist();
+      void loadAudit(tenantId);
 
       const available = (regionsData.regions || []).filter(
         (r: RegionOption) => r.available !== false,
@@ -340,6 +421,7 @@ function EnterpriseSettingsInner() {
       } else if (available[0]?.id) {
         setRegion(available[0].id);
       }
+      setSyncedAt(new Date());
     } catch {
       pushToast('Enterprise settings could not be loaded. Please refresh and try again.', {
         title: 'Unable to load settings',
@@ -347,8 +429,9 @@ function EnterpriseSettingsInner() {
       });
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [loadTeam, loadScim, pushToast]);
+  }, [loadTeam, loadScim, loadSessions, loadIpAllowlist, loadAudit, pushToast]);
 
   useEffect(() => {
     if (session?.tenantId) void load(session.tenantId);
@@ -359,7 +442,24 @@ function EnterpriseSettingsInner() {
     if (!session?.tenantId) return;
     if (tab === 'sessions') void loadSessions();
     if (tab === 'network') void loadIpAllowlist();
-  }, [tab, session?.tenantId, loadSessions, loadIpAllowlist]);
+    if (tab === 'audit') void loadAudit(session.tenantId);
+  }, [tab, session?.tenantId, loadSessions, loadIpAllowlist, loadAudit]);
+
+  useEffect(() => {
+    const ssoOk = ssoConfigured && ssoEnabled;
+    const tone: 'ok' | 'warn' | 'muted' =
+      ssoOk && scimOverall === 'active' ? 'ok' : ssoConfigured || members.length > 0 ? 'warn' : 'muted';
+    setMeta({
+      title: 'Security center',
+      subtitle: syncedAt
+        ? `Access, identity, and compliance · updated ${syncedAt.toLocaleTimeString()}`
+        : 'Team access, single sign-on, sessions, network controls, and audit trail.',
+      refreshing,
+      onRefresh: () => session?.tenantId && void load(session.tenantId, true),
+      healthLabel: ssoOk ? 'Protected' : ssoConfigured ? 'Partial' : 'Baseline',
+      healthTone: tone,
+    });
+  }, [setMeta, syncedAt, refreshing, session, load, ssoConfigured, ssoEnabled, scimOverall, members.length]);
 
   const saveSso = async (e: FormEvent) => {
     e.preventDefault();
@@ -376,7 +476,7 @@ function EnterpriseSettingsInner() {
           enabled: ssoEnabled,
           autoProvision,
           domain: ssoDomain,
-          enforceSso: false,
+          enforceSso,
           metadataUrl: metadataUrl.trim() || undefined,
           discoveryUrl: discoveryUrl.trim() || undefined,
         }),
@@ -456,60 +556,6 @@ function EnterpriseSettingsInner() {
       });
     } finally {
       setTestingSso(false);
-    }
-  };
-
-  const requestUpgrade = async (plan: string) => {
-    if (!session?.tenantId) return;
-    if (!iAmOwner) {
-      pushToast(
-        'Only the workspace Owner can request plan upgrades. Ask the Owner or transfer ownership first.',
-        { title: 'Owner required', tone: 'warn' },
-      );
-      return;
-    }
-    setSaving(true);
-    try {
-      const res = await fetch('/api/platform/billing', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'create-checkout',
-          tenantId: session.tenantId,
-          plan,
-          billingCycle: 'monthly',
-          email: session.email,
-          tenantName: session.tenantName || 'Organization',
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      const requestId = extractRequestId(res) || data.requestId || null;
-      if (data.checkoutUrl) {
-        window.location.href = data.checkoutUrl;
-        return;
-      }
-      // Fall back to durable upgrade request for operator follow-up
-      await fetch('/api/platform/billing', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'request-upgrade',
-          tenantId: session.tenantId,
-          plan,
-        }),
-      }).catch(() => null);
-      pushToast(
-        data.message ||
-          `Upgrade to ${plan} was recorded for your operator. Self-serve Stripe checkout is not configured on this install.`,
-        { title: 'Upgrade requested', tone: 'ok', requestId },
-      );
-    } catch {
-      pushToast('Could not start the upgrade flow. Try again later.', {
-        title: 'Upgrade failed',
-        tone: 'danger',
-      });
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -626,14 +672,11 @@ function EnterpriseSettingsInner() {
     }
   };
 
-  if (sessionLoading || !session) return <PortalLoading />;
-
   const tabs: Array<{ id: Tab; label: string; icon: typeof Shield }> = [
     { id: 'team', label: pt('enterprise.tab.team'), icon: Users },
     { id: 'sso', label: pt('enterprise.tab.sso'), icon: Shield },
     { id: 'sessions', label: pt('enterprise.tab.sessions'), icon: MonitorSmartphone },
     { id: 'network', label: pt('enterprise.tab.network'), icon: Network },
-    { id: 'billing', label: pt('enterprise.tab.billing'), icon: CreditCard },
     { id: 'residency', label: pt('enterprise.tab.residency'), icon: Globe2 },
     { id: 'audit', label: pt('enterprise.tab.audit'), icon: FileDown },
   ];
@@ -943,12 +986,7 @@ function EnterpriseSettingsInner() {
   };
 
   return (
-    <PortalShell
-      title={pt('enterprise.title')}
-      subtitle={pt('enterprise.subtitle')}
-      session={session}
-      onLogout={logout}
-    >
+    <>
       <EntToastStack toasts={toasts} onDismiss={dismissToast} variant="ws" />
       <EntConfirmModal
         open={!!confirm}
@@ -973,262 +1011,313 @@ function EnterpriseSettingsInner() {
         onClose={() => setNotice(null)}
       />
 
-      <div
-        className="flex flex-wrap gap-2 mb-6 border-b pb-4"
-        style={{ borderColor: 'var(--ws-border)' }}
-      >
-        {tabs.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setTab(id)}
-            className={`ws-btn inline-flex items-center gap-2 text-sm ${
-              tab === id ? 'is-active' : ''
-            }`}
-            style={
-              tab === id
-                ? {
-                    borderColor: 'var(--ws-border-strong)',
-                    background: 'var(--ws-accent-soft)',
-                    color: 'var(--ws-accent)',
-                  }
-                : { color: 'var(--ws-fg-muted)' }
-            }
-          >
-            <Icon className="w-4 h-4" />
-            {label}
-          </button>
+      {session.tenantId && !loading ? (
+      <div data-tour="portal-security-posture">
+      <OpsHRail className="mb-5" label="Security posture cards">
+        {[
+          {
+            icon: Users,
+            value: String(members.length),
+            label: 'Team members',
+            hint: iAmOwner ? 'You are Owner' : 'Workspace access',
+            bar: 'ops-kpi-bar-teal',
+          },
+          {
+            icon: Fingerprint,
+            value: ssoStatusLabel(ssoConfigured, ssoEnabled),
+            label: 'Single sign-on',
+            hint: ssoProvider ? ssoProvider.toUpperCase() : 'IdP',
+            bar: 'ops-kpi-bar-indigo',
+          },
+          {
+            icon: Link2,
+            value: scimOverallLabel(scimOverall),
+            label: 'Directory sync',
+            hint: `${scimApps.filter((a) => a.enabled || a.hasToken).length} of ${Math.max(scimApps.length, 2)} apps`,
+            bar: 'ops-kpi-bar-sky',
+          },
+          {
+            icon: MonitorSmartphone,
+            value: sessionsUnavailable ? '—' : String(sessions.length),
+            label: 'Active sessions',
+            hint: sessions.find((s) => s.current) ? 'This device signed in' : 'Device inventory',
+            bar: 'ops-kpi-bar-violet',
+          },
+          {
+            icon: Network,
+            value: ipUnavailable ? '—' : ipEnforced ? 'Restricted' : 'Open',
+            label: 'Network access',
+            hint: ipEnforced ? `${ipEntries.length} allowlist ${ipEntries.length === 1 ? 'entry' : 'entries'}` : 'No IP restrictions',
+            bar: 'ops-kpi-bar-amber',
+          },
+          {
+            icon: ScrollText,
+            value: auditUnavailable ? '—' : String(auditTotal),
+            label: 'Audit events',
+            hint: 'This workspace only',
+            bar: 'ops-kpi-bar-emerald',
+          },
+        ].map((s) => (
+          <div key={s.label} className={`ops-card ops-posture-item ops-lift ${s.bar}`}>
+            <div className="ops-icon-tile shrink-0">
+              <s.icon className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-base sm:text-lg font-semibold tracking-tight leading-snug" style={{ color: 'var(--ops-fg)', overflowWrap: 'normal', wordBreak: 'normal' }}>
+                {s.value}
+              </p>
+              <p className="text-[12px] font-medium mt-0.5 leading-snug" style={{ color: 'var(--ops-fg)' }}>{s.label}</p>
+              <p className="text-[11px] mt-0.5 leading-snug break-words" style={{ color: 'var(--ops-fg-subtle)' }}>{s.hint}</p>
+            </div>
+          </div>
         ))}
+      </OpsHRail>
+      </div>
+      ) : null}
+
+      <div className="ops-card ops-card-static overflow-hidden mb-5" data-tour="portal-security">
+        <div className="ops-dir-toolbar">
+          <div className="ops-seg" role="tablist">
+            {tabs.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                className={tab === id ? 'is-on' : ''}
+                onClick={() => selectTab(id)}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Icon className="w-3.5 h-3.5" />
+                  {label}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {!session.tenantId ? (
-        <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 px-5 py-4 text-sm text-amber-100/90">
+        <div className="ops-alert ops-alert-warn">
           {pt('enterprise.noTenant')}
         </div>
       ) : loading ? (
-        <EntSkeleton rows={8} />
+        <div className="ops-card p-5">
+          <EntSkeleton rows={8} />
+        </div>
       ) : tab === 'team' ? (
-        <div className="space-y-5 max-w-3xl">
-          <div className="ws-card p-5">
+        <div className="space-y-5" data-tour="portal-security-team">
+          <div className="ops-card p-5">
             <div className="flex items-start gap-3 mb-4">
-              <Crown className="w-5 h-5 shrink-0 mt-0.5" style={{ color: 'var(--ws-warn)' }} />
-              <div>
-                <p className="text-sm font-semibold" style={{ color: 'var(--ws-fg)' }}>
+              <div className="ops-icon-tile shrink-0">
+                <Crown className="w-4 h-4" style={{ color: 'var(--ops-warn)' }} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>
                   {pt('enterprise.team.ownerTitle')}
                 </p>
-                <p className="text-xs mt-1 leading-relaxed ws-muted">
+                <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>
                   {pt('enterprise.team.ownerDescription')}
                 </p>
               </div>
             </div>
             {ownerMember ? (
-              <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3">
-                <p className="text-sm font-semibold" style={{ color: 'var(--ws-fg)' }}>
-                  {ownerMember.name}
-                </p>
-                <p className="text-xs ws-muted">{ownerMember.email}</p>
-              </div>
+              <table className="ops-kv">
+                <tbody>
+                  <tr>
+                    <th>Name</th>
+                    <td className="break-words">{ownerMember.name}</td>
+                  </tr>
+                  <tr>
+                    <th>Email</th>
+                    <td className="break-words">{ownerMember.email}</td>
+                  </tr>
+                </tbody>
+              </table>
             ) : (
-              <p className="text-xs ws-muted">Owner is being resolved…</p>
+              <p className="text-xs" style={{ color: 'var(--ops-fg-subtle)' }}>Owner details are loading…</p>
             )}
           </div>
 
-          <div className="ws-card p-5">
-            <div className="flex items-center justify-between gap-3 mb-3">
-              <h3 className="text-sm font-semibold" style={{ color: 'var(--ws-fg)' }}>
-                {pt('enterprise.team.members')}
+          <div className="ops-card ops-card-static overflow-hidden">
+            <div className="px-4 py-3 flex items-center justify-between border-b" style={{ borderColor: 'var(--ops-border)' }}>
+              <h3 className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>
+                Team members
               </h3>
-              <span className="text-[11px] ws-muted">{members.length} total</span>
+              <span className="text-[11px]" style={{ color: 'var(--ops-fg-subtle)' }}>{members.length} total</span>
             </div>
-            <ul className="divide-y" style={{ borderColor: 'var(--ws-border)' }}>
-              {members.map((m) => (
-                <li
-                  key={m.id}
-                  className="py-3 space-y-2"
-                  style={{ borderColor: 'var(--ws-border)' }}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      {editingId === m.id ? (
-                        <div className="flex flex-wrap gap-2">
-                          <input
-                            value={editName}
-                            onChange={(e) => setEditName(e.target.value)}
-                            className="ws-input flex-1 min-w-[10rem] text-sm"
-                          />
-                          <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() =>
-                              void runTeamAction('update-member', {
-                                memberId: m.id,
-                                name: editName,
-                              })
-                            }
-                            className="ws-btn ws-btn-primary text-xs font-semibold"
-                          >
-                            {pt('common.save')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setEditingId(null)}
-                            className="ws-btn text-xs"
-                          >
-                            {pt('common.cancel')}
-                          </button>
-                        </div>
-                      ) : (
-                        <>
-                          <p
-                            className="text-sm font-medium truncate"
-                            style={{ color: 'var(--ws-fg)' }}
-                          >
-                            {m.name}
-                          </p>
-                          <p className="text-xs truncate ws-muted">{m.email}</p>
-                        </>
-                      )}
-                      <div className="flex flex-wrap gap-1.5 mt-1.5">
-                        <span
-                          className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full border ${
-                            m.isOwner
-                              ? 'border-amber-500/30 text-amber-200 bg-amber-500/10'
-                              : ''
-                          }`}
-                          style={
-                            m.isOwner
-                              ? undefined
-                              : {
-                                  borderColor: 'var(--ws-border)',
-                                  color: 'var(--ws-fg-muted)',
-                                  background: 'var(--ws-bg-muted)',
-                                }
-                          }
-                        >
-                          {m.roleLabel}
-                        </span>
+            <div className="ops-h-rail is-plain">
+              <table className="ops-table" style={{ minWidth: '40rem' }}>
+                <thead>
+                  <tr>
+                    <th>Member</th>
+                    <th>Role</th>
+                    <th>Last access</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {members.map((m) => (
+                    <tr key={m.id}>
+                      <td>
+                        {editingId === m.id ? (
+                          <div className="flex flex-wrap gap-2">
+                            <input
+                              value={editName}
+                              onChange={(e) => setEditName(e.target.value)}
+                              className="ops-field flex-1 min-w-[10rem]"
+                            />
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() =>
+                                void runTeamAction('update-member', {
+                                  memberId: m.id,
+                                  name: editName,
+                                })
+                              }
+                              className="ops-btn ops-btn-primary"
+                            >
+                              {pt('common.save')}
+                            </button>
+                            <button type="button" onClick={() => setEditingId(null)} className="ops-btn">
+                              {pt('common.cancel')}
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <p className="font-semibold break-words" style={{ color: 'var(--ops-fg)' }}>
+                              {m.name}
+                              {m.isOwner ? ' · Owner' : ''}
+                            </p>
+                            <p className="text-[11px] mt-0.5 break-words" style={{ color: 'var(--ops-fg-subtle)' }}>
+                              {m.email}
+                            </p>
+                          </>
+                        )}
+                      </td>
+                      <td>
+                        <span className="break-words">{m.roleLabel || prettyStatus(m.role)}</span>
                         {!m.isActive && (
-                          <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full border border-red-500/30 text-red-300">
-                            Inactive
-                          </span>
+                          <span className="ops-badge ops-badge-danger ml-2">Inactive</span>
                         )}
                         {m.invitePending && (
-                          <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full border border-sky-500/30 text-sky-300">
-                            Invite pending
-                          </span>
+                          <span className="ops-badge ops-badge-accent ml-2">Pending</span>
                         )}
-                      </div>
-                    </div>
-                  </div>
-                  {iAmOwner && !m.isOwner && (
-                    <div className="flex flex-wrap gap-2">
-                      {editingId !== m.id && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingId(m.id);
-                            setEditName(m.name);
-                          }}
-                          className="text-[11px] font-semibold"
-                          style={{ color: 'var(--ws-fg-muted)' }}
-                        >
-                          Edit name
-                        </button>
-                      )}
-                      {m.invitePending && (
-                        <button
-                          type="button"
-                          disabled={saving}
-                          onClick={() => void runTeamAction('resend-invite', { memberId: m.id })}
-                          className="text-[11px] font-semibold text-sky-300 hover:text-sky-200"
-                        >
-                          Resend invite
-                        </button>
-                      )}
-                      {m.isActive ? (
-                        <button
-                          type="button"
-                          disabled={saving}
-                          onClick={() =>
-                            askConfirm({
-                              title: 'Deactivate member',
-                              body: `Deactivate ${m.name}? They will lose portal, ATS, and HRMS access.`,
-                              confirmLabel: 'Deactivate',
-                              tone: 'danger',
-                              onConfirm: () =>
-                                runTeamAction('set-active', {
-                                  memberId: m.id,
-                                  isActive: false,
-                                }),
+                      </td>
+                      <td>
+                        {m.lastLoginAt
+                          ? new Date(m.lastLoginAt).toLocaleDateString(undefined, {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
                             })
-                          }
-                          className="text-[11px] font-semibold hover:text-amber-200"
-                          style={{ color: 'var(--ws-fg-muted)' }}
-                        >
-                          Deactivate
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={saving}
-                          onClick={() =>
-                            void runTeamAction('set-active', { memberId: m.id, isActive: true })
-                          }
-                          className="text-[11px] font-semibold hover:text-emerald-200"
-                          style={{ color: 'var(--ws-fg-muted)' }}
-                        >
-                          Reactivate
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        disabled={saving}
-                        onClick={() =>
-                          askConfirm({
-                            title: 'Remove member',
-                            body: `Remove ${m.name} (${m.email}) from this workspace? They will be deactivated across the suite.`,
-                            confirmLabel: 'Remove member',
-                            tone: 'danger',
-                            requireText: m.email || m.name,
-                            onConfirm: () =>
-                              runTeamAction('remove-member', { memberId: m.id }),
-                          })
-                        }
-                        className="text-[11px] font-semibold hover:text-red-200"
-                        style={{ color: 'var(--ws-danger)' }}
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
+                          : '—'}
+                      </td>
+                      <td className="text-right">
+                        {iAmOwner && !m.isOwner && editingId !== m.id && (
+                          <div className="inline-flex flex-wrap gap-1 justify-end">
+                            <button
+                              type="button"
+                              className="ops-btn"
+                              onClick={() => {
+                                setEditingId(m.id);
+                                setEditName(m.name);
+                              }}
+                            >
+                              Edit
+                            </button>
+                            {m.invitePending && (
+                              <button
+                                type="button"
+                                disabled={saving}
+                                className="ops-btn"
+                                onClick={() => void runTeamAction('resend-invite', { memberId: m.id })}
+                              >
+                                Resend
+                              </button>
+                            )}
+                            {m.isActive ? (
+                              <button
+                                type="button"
+                                disabled={saving}
+                                className="ops-btn"
+                                onClick={() =>
+                                  askConfirm({
+                                    title: 'Deactivate member',
+                                    body: `Deactivate ${m.name}? They will lose Portal, ATS, and HRMS access.`,
+                                    confirmLabel: 'Deactivate',
+                                    tone: 'danger',
+                                    onConfirm: () =>
+                                      runTeamAction('set-active', {
+                                        memberId: m.id,
+                                        isActive: false,
+                                      }),
+                                  })
+                                }
+                              >
+                                Deactivate
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={saving}
+                                className="ops-btn"
+                                onClick={() =>
+                                  void runTeamAction('set-active', { memberId: m.id, isActive: true })
+                                }
+                              >
+                                Reactivate
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={saving}
+                              className="ops-btn ops-btn-danger"
+                              onClick={() =>
+                                askConfirm({
+                                  title: 'Remove member',
+                                  body: `Remove ${m.name} (${m.email}) from this workspace? Access will be revoked across the suite.`,
+                                  confirmLabel: 'Remove member',
+                                  tone: 'danger',
+                                  requireText: m.email || m.name,
+                                  onConfirm: () =>
+                                    runTeamAction('remove-member', { memberId: m.id }),
+                                })
+                              }
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           {iAmOwner && (
             <>
-              <form onSubmit={inviteAdmin} className="ws-card p-5 space-y-3">
-                <h3 className="text-sm font-semibold" style={{ color: 'var(--ws-fg)' }}>
-                  Invite Tenant Admin
+              <form onSubmit={inviteAdmin} className="ops-card p-5 space-y-3">
+                <h3 className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>
+                  Invite administrator
                 </h3>
-                <p className="text-xs leading-relaxed ws-muted">
-                  Sends an email invitation link. They set their own password, then get Portal + ATS
-                  Admin + HRMS HR Admin access. Does not grant ownership.
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>
+                  Sends a secure activation link. The invitee sets their own password and receives Portal, ATS Admin, and HRMS Admin access. Ownership is not transferred.
                 </p>
                 {!smtpConfigured && (
-                  <p className="text-xs text-amber-200/90 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2">
-                    Automatic email is not configured on this install yet. You can still invite
-                    teammates — after inviting, copy the activation link and share it privately.
-                    Your operator can enable outbound email in the install settings when ready.
-                  </p>
+                  <div className="ops-alert ops-alert-warn text-xs">
+                    Outbound email is not configured on this installation. After inviting, copy the activation link and share it privately.
+                  </div>
                 )}
                 <input
                   value={inviteName}
                   onChange={(e) => setInviteName(e.target.value)}
                   placeholder="Full name"
                   required
-                  className="ws-input"
+                  className="ops-field w-full"
                 />
                 <input
                   type="email"
@@ -1236,30 +1325,29 @@ function EnterpriseSettingsInner() {
                   onChange={(e) => setInviteEmail(e.target.value)}
                   placeholder="Work email"
                   required
-                  className="ws-input"
+                  className="ops-field w-full"
                 />
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-2 ws-btn ws-btn-primary text-sm font-semibold disabled:opacity-50"
+                  className="ops-btn ops-btn-primary"
                 >
                   {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                  Send invite
+                  Send invitation
                 </button>
               </form>
 
-              <div className="ws-card p-5 space-y-3">
-                <h3 className="text-sm font-semibold" style={{ color: 'var(--ws-fg)' }}>
+              <div className="ops-card p-5 space-y-3">
+                <h3 className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>
                   Transfer ownership
                 </h3>
-                <p className="text-xs ws-muted">
-                  Moves Owner across Portal, ATS, and HRMS. You become Tenant Admin. Invitee must
-                  have activated their account first.
+                <p className="text-xs" style={{ color: 'var(--ops-fg-muted)' }}>
+                  Transfers ownership across Portal, ATS, and HRMS. You become a tenant administrator. The recipient must have an activated account.
                 </p>
                 <select
                   value={transferToId}
                   onChange={(e) => setTransferToId(e.target.value)}
-                  className="ws-input"
+                  className="ops-field w-full"
                 >
                   <option value="">Select member…</option>
                   {members
@@ -1274,7 +1362,7 @@ function EnterpriseSettingsInner() {
                   type="button"
                   disabled={saving || !transferToId}
                   onClick={() => void doTransfer()}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-amber-500/40 text-amber-100 text-sm font-semibold hover:bg-amber-500/10 disabled:opacity-50"
+                  className="ops-btn"
                 >
                   Transfer ownership
                 </button>
@@ -1283,57 +1371,69 @@ function EnterpriseSettingsInner() {
           )}
         </div>
       ) : tab === 'sso' ? (
-        <div className="max-w-xl space-y-5">
-          <form onSubmit={saveSso} className="space-y-5">
-            <div className="ws-card p-5 space-y-4">
-              <div className="flex items-center justify-between text-xs">
-                <span className="ws-muted">{pt('common.status')}</span>
+        <div className="max-w-3xl space-y-5" data-tour="portal-security-sso">
+          <div className="ops-card p-5 flex items-start gap-3">
+            <div className="ops-icon-tile shrink-0">
+              <Fingerprint className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>
+                  {pt('enterprise.sso.title')}
+                </h3>
                 <span
-                  className="font-semibold uppercase tracking-wide"
-                  style={{
-                    color:
-                      ssoConfigured && ssoEnabled
-                        ? 'var(--ws-ok)'
-                        : ssoConfigured
-                          ? 'var(--ws-warn)'
-                          : 'var(--ws-fg-muted)',
-                  }}
+                  className={`ops-badge ${
+                    ssoConfigured && ssoEnabled
+                      ? 'ops-badge-ok'
+                      : ssoConfigured
+                        ? 'ops-badge-warn'
+                        : 'ops-badge-accent'
+                  }`}
                 >
-                  {ssoConfigured
-                    ? ssoEnabled
-                      ? pt('common.enabled')
-                      : pt('common.configured')
-                    : pt('common.notConfigured')}
+                  {ssoStatusLabel(ssoConfigured, ssoEnabled)}
                 </span>
               </div>
+              <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>
+                {pt('enterprise.sso.description')}
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={saveSso} className="space-y-5">
+            <div className="ops-card p-5 space-y-4">
               <label className="flex items-center justify-between gap-4 cursor-pointer">
-                <div>
-                  <p className="text-sm font-semibold" style={{ color: 'var(--ws-fg)' }}>
-                    {pt('enterprise.sso.enable')}
-                  </p>
-                  <p className="text-xs mt-0.5 ws-muted">
-                    {pt('enterprise.sso.enableHint')}
-                  </p>
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="ops-icon-tile ops-icon-tile-muted shrink-0">
+                    <KeyRound className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>
+                      {pt('enterprise.sso.enable')}
+                    </p>
+                    <p className="text-xs mt-0.5" style={{ color: 'var(--ops-fg-muted)' }}>
+                      {pt('enterprise.sso.enableHint')}
+                    </p>
+                  </div>
                 </div>
                 <input
                   type="checkbox"
                   checked={ssoEnabled}
                   onChange={(e) => setSsoEnabled(e.target.checked)}
-                  className="h-4 w-4 rounded border"
-                  style={{ borderColor: 'var(--ws-border)', accentColor: 'var(--ws-accent)' }}
+                  className="h-4 w-4 rounded border shrink-0"
+                  style={{ borderColor: 'var(--ops-border)', accentColor: 'var(--ops-accent)' }}
                 />
               </label>
               <div>
                 <label
                   className="block text-xs font-semibold mb-1.5"
-                  style={{ color: 'var(--ws-fg-muted)' }}
+                  style={{ color: 'var(--ops-fg-muted)' }}
                 >
                   {pt('common.provider')}
                 </label>
                 <select
                   value={ssoProvider}
                   onChange={(e) => setSsoProvider(e.target.value)}
-                  className="ws-input"
+                  className="ops-field"
                 >
                   <option value="saml">SAML 2.0</option>
                   <option value="oidc">OpenID Connect</option>
@@ -1345,7 +1445,7 @@ function EnterpriseSettingsInner() {
               <div>
                 <label
                   className="block text-xs font-semibold mb-1.5"
-                  style={{ color: 'var(--ws-fg-muted)' }}
+                  style={{ color: 'var(--ops-fg-muted)' }}
                 >
                   {pt('enterprise.sso.domain')}
                 </label>
@@ -1353,14 +1453,14 @@ function EnterpriseSettingsInner() {
                   value={ssoDomain}
                   onChange={(e) => setSsoDomain(e.target.value)}
                   placeholder="company.com"
-                  className="ws-input"
+                  className="ops-field"
                 />
               </div>
               {ssoProvider === 'saml' ? (
                 <div>
                   <label
                     className="block text-xs font-semibold mb-1.5"
-                    style={{ color: 'var(--ws-fg-muted)' }}
+                    style={{ color: 'var(--ops-fg-muted)' }}
                   >
                     SAML metadata URL
                   </label>
@@ -1368,17 +1468,17 @@ function EnterpriseSettingsInner() {
                     value={metadataUrl}
                     onChange={(e) => setMetadataUrl(e.target.value)}
                     placeholder="https://idp.example.com/metadata"
-                    className="ws-input"
+                    className="ops-field"
                   />
-                  <p className="text-[11px] mt-1 ws-muted">
-                    Used for live IdP handshake tests. Must be an absolute https URL.
+                  <p className="text-[11px] mt-1" style={{ color: 'var(--ops-fg-subtle)' }}>
+                    Used for live IdP handshake tests. Prefer an absolute https URL.
                   </p>
                 </div>
               ) : (
                 <div>
                   <label
                     className="block text-xs font-semibold mb-1.5"
-                    style={{ color: 'var(--ws-fg-muted)' }}
+                    style={{ color: 'var(--ops-fg-muted)' }}
                   >
                     OIDC discovery URL
                   </label>
@@ -1386,20 +1486,19 @@ function EnterpriseSettingsInner() {
                     value={discoveryUrl}
                     onChange={(e) => setDiscoveryUrl(e.target.value)}
                     placeholder="https://issuer.example.com/.well-known/openid-configuration"
-                    className="ws-input"
+                    className="ops-field"
                   />
-                  <p className="text-[11px] mt-1 ws-muted">
-                    Optional for Google / Microsoft / Okta (inferred when blank). Required for custom
-                    OIDC.
+                  <p className="text-[11px] mt-1" style={{ color: 'var(--ops-fg-subtle)' }}>
+                    Optional for Google / Microsoft / Okta when blank. Required for custom OIDC issuers.
                   </p>
                 </div>
               )}
               <label className="flex items-center justify-between gap-4 cursor-pointer">
                 <div>
-                  <p className="text-sm font-semibold" style={{ color: 'var(--ws-fg)' }}>
+                  <p className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>
                     {pt('enterprise.sso.autoProvision')}
                   </p>
-                  <p className="text-xs mt-0.5 ws-muted">
+                  <p className="text-xs mt-0.5" style={{ color: 'var(--ops-fg-muted)' }}>
                     {pt('enterprise.sso.autoProvisionHint')}
                   </p>
                 </div>
@@ -1408,7 +1507,29 @@ function EnterpriseSettingsInner() {
                   checked={autoProvision}
                   onChange={(e) => setAutoProvision(e.target.checked)}
                   className="h-4 w-4 rounded border"
-                  style={{ borderColor: 'var(--ws-border)', accentColor: 'var(--ws-accent)' }}
+                  style={{ borderColor: 'var(--ops-border)', accentColor: 'var(--ops-accent)' }}
+                />
+              </label>
+              <label className="flex items-center justify-between gap-4 cursor-pointer">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="ops-icon-tile ops-icon-tile-muted shrink-0">
+                    <ShieldCheck className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>
+                      {pt('enterprise.sso.enforce')}
+                    </p>
+                    <p className="text-xs mt-0.5" style={{ color: 'var(--ops-fg-muted)' }}>
+                      {pt('enterprise.sso.enforceHint')}
+                    </p>
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={enforceSso}
+                  onChange={(e) => setEnforceSso(e.target.checked)}
+                  className="h-4 w-4 rounded border shrink-0"
+                  style={{ borderColor: 'var(--ops-border)', accentColor: 'var(--ops-accent)' }}
                 />
               </label>
             </div>
@@ -1416,7 +1537,7 @@ function EnterpriseSettingsInner() {
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-2 ws-btn ws-btn-primary text-sm font-semibold disabled:opacity-50"
+                className="inline-flex items-center gap-2 ops-btn ops-btn-primary text-sm font-semibold disabled:opacity-50"
               >
                 {saving && <Loader2 className="w-4 h-4 animate-spin" />}
                 {pt('enterprise.sso.save')}
@@ -1425,7 +1546,7 @@ function EnterpriseSettingsInner() {
                 type="button"
                 disabled={testingSso || saving}
                 onClick={() => void testSsoConnection()}
-                className="inline-flex items-center gap-2 ws-btn text-sm font-semibold disabled:opacity-50"
+                className="inline-flex items-center gap-2 ops-btn text-sm font-semibold disabled:opacity-50"
               >
                 {testingSso && <Loader2 className="w-4 h-4 animate-spin" />}
                 {pt('common.testConnection')}
@@ -1433,76 +1554,88 @@ function EnterpriseSettingsInner() {
             </div>
           </form>
 
-          <div className="ws-card p-5 space-y-3">
+          <div className="ops-card p-5 space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold" style={{ color: 'var(--ws-fg)' }}>
-                {pt('enterprise.sso.scimTitle')}
-              </h3>
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="ops-icon-tile shrink-0">
+                  <Link2 className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>
+                    {pt('enterprise.sso.scimTitle')}
+                  </h3>
+                  <p className="text-xs mt-0.5" style={{ color: 'var(--ops-fg-muted)' }}>
+                    {pt('enterprise.sso.scimDescription')}
+                  </p>
+                </div>
+              </div>
               <span
-                className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full border"
-                style={{
-                  borderColor: 'var(--ws-border)',
-                  color:
-                    scimOverall === 'active'
-                      ? 'var(--ws-ok)'
-                      : scimOverall === 'partial'
-                        ? 'var(--ws-warn)'
-                        : 'var(--ws-fg-muted)',
-                }}
+                className={`ops-badge shrink-0 ${
+                  scimOverall === 'active'
+                    ? 'ops-badge-ok'
+                    : scimOverall === 'partial'
+                      ? 'ops-badge-warn'
+                      : 'ops-badge-accent'
+                }`}
               >
-                {scimLoading ? '…' : scimOverall || 'unknown'}
+                {scimLoading ? '…' : scimOverallLabel(scimOverall)}
               </span>
             </div>
-            <p className="text-xs leading-relaxed ws-muted">
-              {pt('enterprise.sso.scimDescription')}
-            </p>
             {scimLoading ? (
               <EntSkeleton rows={2} />
             ) : (
-              <ul className="space-y-2">
+              <div className="grid sm:grid-cols-2 gap-3">
                 {(['ATS', 'HRMS'] as const).map((app) => {
                   const row = scimApps.find((a) => a.app === app);
                   const connected = !!(row && (row.enabled || row.hasToken || row.status === 'connected'));
                   return (
-                    <li key={app} className="ws-list-row text-sm !py-2">
-                      <span
-                        className="ws-badge"
-                        style={{
-                          color: connected ? 'var(--ws-ok)' : 'var(--ws-fg-muted)',
-                        }}
-                      >
-                        {app}
-                      </span>
-                      <span className="text-xs ws-muted flex-1">
-                        {row
-                          ? connected
-                            ? pt('enterprise.sso.scimActive')
-                            : row.status || pt('common.notConfigured')
-                          : pt('common.notConfigured')}
-                      </span>
-                    </li>
+                    <div key={app} className="ops-card ops-card-static p-4">
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <p className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>{app}</p>
+                        <span className={`ops-badge ${connected ? 'ops-badge-ok' : 'ops-badge-accent'}`}>
+                          {connected ? pt('enterprise.sso.scimActive') : pt('enterprise.sso.scimInactive')}
+                        </span>
+                      </div>
+                      <p className="text-[11px] leading-relaxed" style={{ color: 'var(--ops-fg-subtle)' }}>
+                        {row?.configureHint ||
+                          (connected
+                            ? 'Directory token present for this application.'
+                            : 'Configure SCIM credentials in the linked application.')}
+                      </p>
+                      {row?.lastSyncedAt && (
+                        <p className="text-[11px] mt-2" style={{ color: 'var(--ops-fg-muted)' }}>
+                          Last sync {new Date(row.lastSyncedAt).toLocaleString()}
+                        </p>
+                      )}
+                    </div>
                   );
                 })}
-              </ul>
+              </div>
             )}
-            <p className="text-xs" style={{ color: 'var(--ws-fg-muted)' }}>
+            <p className="text-xs" style={{ color: 'var(--ops-fg-muted)' }}>
               <Link href="/portal/integrations" className="underline underline-offset-2 hover:opacity-90">
-                Configure in ATS/HRMS integrations
+                Open integrations
               </Link>
+              {' '}to configure application-side SCIM tokens.
             </p>
           </div>
         </div>
       ) : tab === 'sessions' ? (
-        <div className="max-w-xl space-y-5">
-          <div className="ws-card p-5 space-y-4">
+        <div className="max-w-3xl space-y-5" data-tour="portal-security-sessions">
+          <div className="ops-card p-5 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-semibold" style={{ color: 'var(--ws-fg)' }}>
-                  {pt('enterprise.sessions.title')}
-                </h3>
-                <p className="text-xs mt-1 ws-muted">
-                  {pt('enterprise.sessions.description')}
-                </p>
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="ops-icon-tile shrink-0">
+                  <MonitorSmartphone className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>
+                    {pt('enterprise.sessions.title')}
+                  </h3>
+                  <p className="text-xs mt-1" style={{ color: 'var(--ops-fg-muted)' }}>
+                    {pt('enterprise.sessions.description')}
+                  </p>
+                </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -1517,25 +1650,24 @@ function EnterpriseSettingsInner() {
                       onConfirm: () => revokeSessionsBulk('revoke-others'),
                     })
                   }
-                  className="ws-btn text-xs font-semibold disabled:opacity-50"
+                  className="ops-btn text-xs font-semibold disabled:opacity-50"
                 >
-                  {pt('common.revoke')}
+                  Revoke others
                 </button>
                 <button
                   type="button"
                   disabled={saving || sessionsUnavailable}
                   onClick={() =>
                     askConfirm({
-                      title: 'Revoke all sessions',
-                      body: 'Sign out every device including this one? You will need to sign in again.',
-                      confirmLabel: 'Revoke all',
+                      title: 'Sign out everywhere',
+                      body: 'Revoke every session including this one? You will need to sign in again.',
+                      confirmLabel: 'Sign out everywhere',
                       tone: 'danger',
                       requireText: 'REVOKE',
                       onConfirm: () => revokeSessionsBulk('revoke-all'),
                     })
                   }
-                  className="ws-btn text-xs font-semibold disabled:opacity-50"
-                  style={{ color: 'var(--ws-danger)' }}
+                  className="ops-btn ops-btn-danger text-xs font-semibold disabled:opacity-50"
                 >
                   {pt('common.signOutEverywhere')}
                 </button>
@@ -1543,110 +1675,164 @@ function EnterpriseSettingsInner() {
             </div>
             {sessionsLoading ? (
               <EntSkeleton rows={4} />
-            ) : sessionsUnavailable || sessions.length === 0 ? (
-              <div className="rounded-xl border px-4 py-6 text-center" style={{ borderColor: 'var(--ws-border)' }}>
-                <MonitorSmartphone
-                  className="w-8 h-8 mx-auto mb-2"
-                  style={{ color: 'var(--ws-fg-subtle)' }}
-                />
-                <p className="text-sm font-medium" style={{ color: 'var(--ws-fg)' }}>
-                  {sessionsUnavailable
-                    ? 'Session management unavailable'
-                    : pt('enterprise.sessions.empty')}
+            ) : sessionsUnavailable ? (
+              <div className="rounded-xl border px-4 py-8 text-center" style={{ borderColor: 'var(--ops-border)' }}>
+                <Ban className="w-8 h-8 mx-auto mb-2" style={{ color: 'var(--ops-fg-subtle)' }} />
+                <p className="text-sm font-medium" style={{ color: 'var(--ops-fg)' }}>
+                  Unable to load sessions
                 </p>
-                <p className="text-xs mt-1 ws-muted">
-                  {sessionsUnavailable
-                    ? 'The sessions API is not enabled on this install yet.'
-                    : 'When devices sign in, they will appear here.'}
+                <p className="text-xs mt-1" style={{ color: 'var(--ops-fg-muted)' }}>
+                  Session inventory is not available on this installation, or the request was denied.
+                </p>
+              </div>
+            ) : sessions.length === 0 ? (
+              <div className="rounded-xl border px-4 py-8 text-center" style={{ borderColor: 'var(--ops-border)' }}>
+                <MonitorSmartphone className="w-8 h-8 mx-auto mb-2" style={{ color: 'var(--ops-fg-subtle)' }} />
+                <p className="text-sm font-medium" style={{ color: 'var(--ops-fg)' }}>
+                  {pt('enterprise.sessions.empty')}
+                </p>
+                <p className="text-xs mt-1" style={{ color: 'var(--ops-fg-muted)' }}>
+                  When devices sign in, they appear here for remote revocation.
                 </p>
               </div>
             ) : (
-              <ul className="divide-y" style={{ borderColor: 'var(--ws-border)' }}>
-                {sessions.map((s) => (
-                  <li
-                    key={s.id}
-                    className="py-3 flex items-start justify-between gap-3"
-                    style={{ borderColor: 'var(--ws-border)' }}
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium truncate" style={{ color: 'var(--ws-fg)' }}>
-                        {s.label || s.device || s.userAgent || 'Session'}
-                        {s.current ? (
-                          <span className="ml-2 text-[10px] uppercase tracking-wide font-bold text-emerald-300">
-                            Current
-                          </span>
-                        ) : null}
-                      </p>
-                      <p className="text-xs ws-muted truncate">
-                        {[s.ip, s.lastSeenAt ? `Last seen ${new Date(s.lastSeenAt).toLocaleString()}` : null]
-                          .filter(Boolean)
-                          .join(' · ') || s.id}
-                      </p>
-                    </div>
-                    {!s.current && (
-                      <button
-                        type="button"
-                        disabled={saving}
-                        onClick={() =>
-                          askConfirm({
-                            title: 'Revoke session',
-                            body: 'Revoke this session? That device will need to sign in again.',
-                            confirmLabel: 'Revoke',
-                            tone: 'danger',
-                            onConfirm: () => revokeSession(s.id),
-                          })
-                        }
-                        className="text-[11px] font-semibold shrink-0"
-                        style={{ color: 'var(--ws-danger)' }}
-                      >
-                        Revoke
-                      </button>
-                    )}
-                  </li>
-                ))}
+              <ul className="space-y-2">
+                {sessions.map((s) => {
+                  const ip = s.ipAddress || s.ip;
+                  return (
+                    <li
+                      key={s.id}
+                      className="ops-card ops-card-static p-4 flex items-start justify-between gap-3"
+                    >
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div className="ops-icon-tile ops-icon-tile-muted shrink-0">
+                          <MonitorSmartphone className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold break-words" style={{ color: 'var(--ops-fg)' }}>
+                            {s.label || deviceLabelFromUa(s.userAgent)}
+                            {s.current ? (
+                              <span className="ops-badge ops-badge-ok ml-2 align-middle">Current</span>
+                            ) : null}
+                          </p>
+                          <p className="text-xs mt-1 break-words" style={{ color: 'var(--ops-fg-muted)' }}>
+                            {[
+                              ip || null,
+                              s.lastSeenAt ? `Last seen ${new Date(s.lastSeenAt).toLocaleString()}` : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ') || 'Session details unavailable'}
+                          </p>
+                        </div>
+                      </div>
+                      {!s.current && (
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() =>
+                            askConfirm({
+                              title: 'Revoke session',
+                              body: 'Revoke this session? That device will need to sign in again.',
+                              confirmLabel: 'Revoke',
+                              tone: 'danger',
+                              onConfirm: () => revokeSession(s.id),
+                            })
+                          }
+                          className="ops-btn ops-btn-danger text-xs shrink-0"
+                        >
+                          Revoke
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
         </div>
       ) : tab === 'network' ? (
-        <div className="max-w-xl space-y-5">
-          <div className="ws-card p-5 space-y-4">
-            <h3 className="text-sm font-semibold" style={{ color: 'var(--ws-fg)' }}>
-              {pt('enterprise.network.allowlistTitle')}
-            </h3>
-            <p className="text-xs leading-relaxed ws-muted">
-              {pt('enterprise.network.allowlistDescription')}
-            </p>
+        <div className="max-w-3xl space-y-5" data-tour="portal-security-network">
+          <div className="grid sm:grid-cols-3 gap-3">
+            <div className="ops-card ops-kpi ops-kpi-bar-sky p-4">
+              <div className="ops-icon-tile mb-2">
+                <MapPin className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+              </div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--ops-fg-subtle)' }}>
+                Your address
+              </p>
+              <p className="text-sm font-semibold mt-1 font-mono break-all" style={{ color: 'var(--ops-fg)' }}>
+                {clientIp || '—'}
+              </p>
+            </div>
+            <div className="ops-card ops-kpi ops-kpi-bar-emerald p-4">
+              <div className="ops-icon-tile mb-2">
+                <ShieldCheck className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+              </div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--ops-fg-subtle)' }}>
+                This request
+              </p>
+              <p className="text-sm font-semibold mt-1" style={{ color: 'var(--ops-fg)' }}>
+                {clientAllowed == null ? '—' : clientAllowed ? 'Allowed' : 'Blocked'}
+              </p>
+            </div>
+            <div className="ops-card ops-kpi ops-kpi-bar-amber p-4">
+              <div className="ops-icon-tile mb-2">
+                <Network className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+              </div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--ops-fg-subtle)' }}>
+                Enforcement
+              </p>
+              <p className="text-sm font-semibold mt-1" style={{ color: 'var(--ops-fg)' }}>
+                {ipEnforced ? 'Restricted' : 'Open'}
+              </p>
+            </div>
+          </div>
+
+          <div className="ops-card p-5 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="ops-icon-tile shrink-0">
+                <Network className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>
+                  {pt('enterprise.network.allowlistTitle')}
+                </h3>
+                <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>
+                  {pt('enterprise.network.allowlistDescription')}
+                </p>
+              </div>
+            </div>
             {ipLoading ? (
               <EntSkeleton rows={3} />
             ) : ipUnavailable ? (
-              <div className="rounded-xl border px-4 py-6 text-center" style={{ borderColor: 'var(--ws-border)' }}>
-                <Network className="w-8 h-8 mx-auto mb-2" style={{ color: 'var(--ws-fg-subtle)' }} />
-                <p className="text-sm font-medium" style={{ color: 'var(--ws-fg)' }}>
+              <div className="rounded-xl border px-4 py-8 text-center" style={{ borderColor: 'var(--ops-border)' }}>
+                <Ban className="w-8 h-8 mx-auto mb-2" style={{ color: 'var(--ops-fg-subtle)' }} />
+                <p className="text-sm font-medium" style={{ color: 'var(--ops-fg)' }}>
                   Network controls unavailable
                 </p>
-                <p className="text-xs mt-1 ws-muted">
-                  The IP allowlist API is not enabled on this install yet.
+                <p className="text-xs mt-1" style={{ color: 'var(--ops-fg-muted)' }}>
+                  The IP allowlist service is not available on this installation, or access was denied.
                 </p>
               </div>
             ) : (
               <>
-                <ul className="divide-y" style={{ borderColor: 'var(--ws-border)' }}>
+                <ul className="space-y-2">
                   {ipEntries.length === 0 ? (
-                    <li className="py-3 text-xs ws-muted">{pt('enterprise.network.empty')}</li>
+                    <li className="rounded-xl border px-4 py-6 text-center text-xs" style={{ borderColor: 'var(--ops-border)', color: 'var(--ops-fg-muted)' }}>
+                      {pt('enterprise.network.empty')}
+                    </li>
                   ) : (
                     ipEntries.map((entry) => (
                       <li
                         key={entry.id}
-                        className="py-3 flex items-center justify-between gap-3"
-                        style={{ borderColor: 'var(--ws-border)' }}
+                        className="ops-card ops-card-static p-4 flex items-center justify-between gap-3"
                       >
                         <div className="min-w-0">
-                          <p className="text-sm font-mono font-medium truncate" style={{ color: 'var(--ws-fg)' }}>
+                          <p className="text-sm font-mono font-semibold break-all" style={{ color: 'var(--ops-fg)' }}>
                             {entry.cidr}
                           </p>
                           {entry.label ? (
-                            <p className="text-xs ws-muted truncate">{entry.label}</p>
+                            <p className="text-xs mt-0.5" style={{ color: 'var(--ops-fg-muted)' }}>{entry.label}</p>
                           ) : null}
                         </div>
                         <button
@@ -1661,8 +1847,7 @@ function EnterpriseSettingsInner() {
                               onConfirm: () => removeIpEntry(entry.id),
                             })
                           }
-                          className="text-[11px] font-semibold shrink-0"
-                          style={{ color: 'var(--ws-danger)' }}
+                          className="ops-btn ops-btn-danger text-xs shrink-0"
                         >
                           Remove
                         </button>
@@ -1676,18 +1861,18 @@ function EnterpriseSettingsInner() {
                     onChange={(e) => setNewCidr(e.target.value)}
                     placeholder="IP or CIDR (e.g. 203.0.113.10 or 10.0.0.0/8)"
                     required
-                    className="ws-input"
+                    className="ops-field"
                   />
                   <input
                     value={newCidrLabel}
                     onChange={(e) => setNewCidrLabel(e.target.value)}
-                    placeholder="Label (optional)"
-                    className="ws-input"
+                    placeholder="Label (optional) — office, VPN, partner"
+                    className="ops-field"
                   />
                   <button
                     type="submit"
                     disabled={saving || !newCidr.trim()}
-                    className="inline-flex items-center gap-2 ws-btn ws-btn-primary text-sm font-semibold disabled:opacity-50"
+                    className="inline-flex items-center gap-2 ops-btn ops-btn-primary text-sm font-semibold disabled:opacity-50"
                   >
                     {saving && <Loader2 className="w-4 h-4 animate-spin" />}
                     Add entry
@@ -1697,99 +1882,30 @@ function EnterpriseSettingsInner() {
             )}
           </div>
         </div>
-      ) : tab === 'billing' ? (
-        <div className="space-y-4 max-w-3xl">
-          <div className="ws-card p-5 grid sm:grid-cols-3 gap-4">
-            <div>
-              <p className="text-[11px] uppercase tracking-wide font-semibold ws-muted">
-                {pt('common.plan')}
-              </p>
-              <p className="text-lg font-semibold mt-1" style={{ color: 'var(--ws-fg)' }}>
-                {billing.plan}
-              </p>
-            </div>
-            <div>
-              <p className="text-[11px] uppercase tracking-wide font-semibold ws-muted">
-                {pt('common.status')}
-              </p>
-              <p className="text-lg font-semibold mt-1 capitalize" style={{ color: 'var(--ws-fg)' }}>
-                {billing.status}
-              </p>
-            </div>
-            <div>
-              <p className="text-[11px] uppercase tracking-wide font-semibold ws-muted">
-                {pt('enterprise.billing.seatLimit')}
-              </p>
-              <p className="text-lg font-semibold mt-1" style={{ color: 'var(--ws-fg)' }}>
-                {billing.seatLimit != null ? billing.seatLimit : '—'}
-              </p>
-            </div>
-          </div>
-          <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs text-amber-100/90">
-            <span className="font-semibold">{pt('enterprise.billing.ownerLabel')} </span>
-            {ownerMember
-              ? `${ownerMember.name} (${ownerMember.email})`
-              : pt('enterprise.billing.resolving')}
-            . {pt('enterprise.billing.ownerOnly')}
-          </div>
-          {billing.renewsAt && (
-            <p className="text-xs ws-muted">Current period ends {billing.renewsAt}.</p>
-          )}
-          <div className="grid sm:grid-cols-2 gap-3">
-            {plans
-              .filter((p) => p.plan !== 'FREE')
-              .map((p) => (
-                <div key={p.plan} className="ws-card p-4 flex flex-col">
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <h3 className="text-sm font-semibold" style={{ color: 'var(--ws-fg)' }}>
-                      {p.name}
-                    </h3>
-                    {billing.plan === p.plan && (
-                      <span
-                        className="text-[10px] font-bold uppercase"
-                        style={{ color: 'var(--ws-accent)' }}
-                      >
-                        Current
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs flex-1 ws-muted">{p.description}</p>
-                  <p className="text-sm mt-3 mb-3" style={{ color: 'var(--ws-fg)' }}>
-                    {p.monthlyPrice === 0 ? 'Custom' : `${p.monthlyPrice}/mo`}
-                  </p>
-                  <button
-                    type="button"
-                    disabled={saving || billing.plan === p.plan}
-                    onClick={() => requestUpgrade(p.plan)}
-                    className="w-full ws-btn ws-btn-primary text-xs font-semibold disabled:opacity-40"
-                  >
-                    {billing.plan === p.plan ? 'Current plan' : `Request ${p.name}`}
-                  </button>
-                </div>
-              ))}
-          </div>
-          <p className="text-xs ws-muted">
-            Free workspaces do not generate invoices. Paid plans are fulfilled by your platform
-            operator or Stripe when configured.
-          </p>
-        </div>
       ) : tab === 'audit' ? (
-        <div className="max-w-xl space-y-5">
-          <div className="ws-card p-5 space-y-4">
-            <h3 className="text-sm font-semibold" style={{ color: 'var(--ws-fg)' }}>
-              {pt('enterprise.audit.title')}
-            </h3>
-            <p className="text-sm leading-relaxed" style={{ color: 'var(--ws-fg-muted)' }}>
-              {pt('enterprise.audit.description')}
-            </p>
-            <p className="text-xs ws-muted">
-              {pt('enterprise.audit.retentionNote')}
-            </p>
+        <div className="space-y-5" data-tour="portal-security-audit">
+          <div className="ops-card p-5 flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="ops-icon-tile shrink-0">
+                <ScrollText className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>
+                  {pt('enterprise.audit.title')}
+                </h3>
+                <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>
+                  {pt('enterprise.audit.description')}
+                </p>
+                <p className="text-[11px] mt-2" style={{ color: 'var(--ops-fg-subtle)' }}>
+                  {pt('enterprise.audit.retentionNote')}
+                </p>
+              </div>
+            </div>
             <button
               type="button"
               disabled={exporting}
               onClick={() => void exportAudit()}
-              className="inline-flex items-center gap-2 ws-btn ws-btn-primary text-sm font-semibold disabled:opacity-50"
+              className="inline-flex items-center gap-2 ops-btn ops-btn-primary text-sm font-semibold disabled:opacity-50"
             >
               {exporting ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -1799,13 +1915,108 @@ function EnterpriseSettingsInner() {
               {pt('enterprise.audit.export')}
             </button>
           </div>
+
+          <div className="ops-card ops-card-static overflow-hidden">
+            <div className="px-4 py-3 flex items-center justify-between border-b" style={{ borderColor: 'var(--ops-border)' }}>
+              <h3 className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>Recent events</h3>
+              <span className="text-[11px]" style={{ color: 'var(--ops-fg-subtle)' }}>
+                {auditTotal} total
+              </span>
+            </div>
+            {auditLoading ? (
+              <div className="p-5"><EntSkeleton rows={5} /></div>
+            ) : auditUnavailable ? (
+              <div className="px-4 py-8 text-center">
+                <Ban className="w-8 h-8 mx-auto mb-2" style={{ color: 'var(--ops-fg-subtle)' }} />
+                <p className="text-sm font-medium" style={{ color: 'var(--ops-fg)' }}>Unable to load audit trail</p>
+                <p className="text-xs mt-1" style={{ color: 'var(--ops-fg-muted)' }}>
+                  Audit query is unavailable on this installation, or access was denied.
+                </p>
+              </div>
+            ) : auditEntries.length === 0 ? (
+              <div className="px-4 py-8 text-center">
+                <ScrollText className="w-8 h-8 mx-auto mb-2" style={{ color: 'var(--ops-fg-subtle)' }} />
+                <p className="text-sm font-medium" style={{ color: 'var(--ops-fg)' }}>No events yet</p>
+                <p className="text-xs mt-1" style={{ color: 'var(--ops-fg-muted)' }}>
+                  Privileged actions for this workspace will appear here.
+                </p>
+              </div>
+            ) : (
+              <div className="ops-h-rail is-plain">
+                <table className="ops-table" style={{ minWidth: '44rem' }}>
+                  <thead>
+                    <tr>
+                      <th>When</th>
+                      <th>Action</th>
+                      <th>Actor</th>
+                      <th>Result</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {auditEntries.map((e, idx) => {
+                      const when = e.timestamp || e.createdAt;
+                      const action = e.actionName || e.action || e.category || '—';
+                      return (
+                        <tr key={e.id || `${action}-${idx}`}>
+                          <td className="whitespace-nowrap">
+                            {when ? new Date(when).toLocaleString() : '—'}
+                          </td>
+                          <td>
+                            <p className="font-medium break-words" style={{ color: 'var(--ops-fg)' }}>{action}</p>
+                            {e.category && e.category !== action && (
+                              <p className="text-[11px]" style={{ color: 'var(--ops-fg-subtle)' }}>{e.category}</p>
+                            )}
+                          </td>
+                          <td className="break-words">{actorLabel(e)}</td>
+                          <td>
+                            <span
+                              className={`ops-badge ${
+                                String(e.result || '').toLowerCase().includes('fail') ||
+                                String(e.result || '').toLowerCase().includes('deny')
+                                  ? 'ops-badge-danger'
+                                  : String(e.severity || '').toLowerCase() === 'high' ||
+                                      String(e.severity || '').toLowerCase() === 'critical'
+                                    ? 'ops-badge-warn'
+                                    : 'ops-badge-ok'
+                              }`}
+                            >
+                              {e.result || e.severity || 'Recorded'}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       ) : tab === 'residency' ? (
-        <div className="max-w-xl space-y-5">
-          <div className="ws-card p-5 space-y-4">
-            <p className="text-sm" style={{ color: 'var(--ws-fg-muted)' }}>
-              {pt('enterprise.residency.description')}
-            </p>
+        <div className="max-w-3xl space-y-5" data-tour="portal-security-residency">
+          <div className="ops-card p-5 flex items-start gap-3">
+            <div className="ops-icon-tile shrink-0">
+              <Globe2 className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>
+                {pt('enterprise.residency.title')}
+              </h3>
+              <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>
+                {pt('enterprise.residency.description')}
+              </p>
+              {regions.find((r) => r.id === region) && (
+                <p className="text-xs mt-2" style={{ color: 'var(--ops-fg)' }}>
+                  Selected:{' '}
+                  <span className="font-semibold">{regions.find((r) => r.id === region)?.name}</span>
+                  {regions.find((r) => r.id === region)?.gdprCompliant ? (
+                    <span className="ops-badge ops-badge-ok ml-2">GDPR-ready</span>
+                  ) : null}
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="ops-card p-5 space-y-3">
             <div className="space-y-2">
               {regions.map((r) => (
                 <label
@@ -1814,10 +2025,10 @@ function EnterpriseSettingsInner() {
                   style={
                     region === r.id
                       ? {
-                          borderColor: 'var(--ws-border-strong)',
-                          background: 'var(--ws-accent-soft)',
+                          borderColor: 'var(--ops-border-strong)',
+                          background: 'var(--ops-accent-soft)',
                         }
-                      : { borderColor: 'var(--ws-border)' }
+                      : { borderColor: 'var(--ops-border)' }
                   }
                 >
                   <input
@@ -1827,26 +2038,29 @@ function EnterpriseSettingsInner() {
                     onChange={() => setRegion(r.id)}
                     className="sr-only"
                   />
-                  <CheckCircle2
+                  <Building2
                     className="w-4 h-4 shrink-0"
                     style={{
-                      color: region === r.id ? 'var(--ws-accent)' : 'var(--ws-fg-subtle)',
+                      color: region === r.id ? 'var(--ops-accent)' : 'var(--ops-fg-subtle)',
                     }}
                   />
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <span
                       className="text-sm font-medium block"
-                      style={{ color: 'var(--ws-fg)' }}
+                      style={{ color: 'var(--ops-fg)' }}
                     >
                       {r.name}
                     </span>
                     {r.location && (
-                      <span className="text-[11px] ws-muted">
+                      <span className="text-[11px]" style={{ color: 'var(--ops-fg-muted)' }}>
                         {r.location}
-                        {r.gdprCompliant ? ' · GDPR' : ''}
                       </span>
                     )}
                   </div>
+                  {r.gdprCompliant && <span className="ops-badge ops-badge-ok">GDPR</span>}
+                  {region === r.id && (
+                    <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'var(--ops-accent)' }} />
+                  )}
                 </label>
               ))}
             </div>
@@ -1855,20 +2069,20 @@ function EnterpriseSettingsInner() {
             type="button"
             disabled={saving || regions.length === 0}
             onClick={saveResidency}
-            className="inline-flex items-center gap-2 ws-btn ws-btn-primary text-sm font-semibold disabled:opacity-50"
+            className="inline-flex items-center gap-2 ops-btn ops-btn-primary text-sm font-semibold disabled:opacity-50"
           >
             {saving && <Loader2 className="w-4 h-4 animate-spin" />}
             {pt('enterprise.residency.save')}
           </button>
         </div>
       ) : null}
-    </PortalShell>
+    </>
   );
 }
 
 export default function EnterpriseSettingsPage() {
   return (
-    <Suspense fallback={<PortalLoading />}>
+    <Suspense fallback={<EntSkeleton rows={8} />}>
       <EnterpriseSettingsInner />
     </Suspense>
   );

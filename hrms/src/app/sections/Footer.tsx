@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Building2 } from 'lucide-react';
 import { clientBundleRegisterUrl, clientLandingUrl } from '@/lib/platform-urls';
+import { PRODUCT_NAME } from '@/lib/product';
 
 const REGISTER_URL = clientBundleRegisterUrl();
 const DEMO_URL = `${clientLandingUrl()}/demo`;
@@ -52,7 +53,7 @@ export default function Footer() {
         </div>
 
         <div className="border-t border-white/5 pt-8 flex flex-col sm:flex-row justify-between items-center gap-3">
-          <p className="text-white/25 text-xs">© {new Date().getFullYear()} DevLumiq Suite. Built for modern people teams.</p>
+          <p className="text-white/25 text-xs">© {new Date().getFullYear()} {PRODUCT_NAME}. Built for modern people teams.</p>
           <div className="flex items-center gap-4">
             {['Privacy', 'Terms', 'Security'].map(l => (
               <span key={l} className="text-white/25 text-xs">{l}</span>

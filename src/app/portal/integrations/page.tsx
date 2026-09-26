@@ -3,10 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ExternalLink, Plug, RefreshCw, Search } from 'lucide-react';
 import {
-  PortalLoading,
   PortalNoticeModal,
-  PortalShell,
-  usePortalSession,
+  usePortal,
 } from '@/components/portal/PortalShell';
 import { EntEmpty, EntSkeleton } from '@/components/enterprise/EntKit';
 import { usePortalT } from '@/lib/portal-i18n';
@@ -34,20 +32,12 @@ interface HubItem {
   primaryConfigureUrl: string | null;
 }
 
-const CATEGORY_LABELS: Record<string, string> = {
-  job_board: 'Job boards',
-  calendar: 'Calendar',
-  communication: 'Communication',
-  background_check: 'Background checks',
-  assessment: 'Assessments',
-  payroll: 'Payroll',
-  accounting: 'Accounting',
-  storage: 'Storage',
-  analytics: 'Analytics & automation',
-};
+function prettyCategory(value: string) {
+  return value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
 export default function IntegrationsPage() {
-  const { session, loading: sessionLoading, logout } = usePortalSession();
+  const { setMeta } = usePortal();
   const pt = usePortalT();
   const [integrations, setIntegrations] = useState<HubItem[]>([]);
   const [connectedCount, setConnectedCount] = useState(0);
@@ -58,37 +48,50 @@ export default function IntegrationsPage() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'connected' | 'available'>('all');
   const [notice, setNotice] = useState<{ title: string; body: string } | null>(null);
+  const [syncedAt, setSyncedAt] = useState<Date | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const categoryLabel = useCallback(
+    (c: string) => pt(`integrations.cat.${c}`) !== `integrations.cat.${c}`
+      ? pt(`integrations.cat.${c}`)
+      : prettyCategory(c),
+    [pt],
+  );
+
+  const load = useCallback(async (soft = false) => {
+    if (!soft) setLoading(true);
+    else setSyncing(true);
     try {
-      const res = await fetch('/api/platform/integrations');
+      const res = await fetch('/api/platform/integrations', { cache: 'no-store' });
       const data = await res.json();
       if (!res.ok) {
         setNotice({
-          title: 'Unable to load integrations',
-          body: data.error || 'Please refresh and try again.',
+          title: pt('integrations.loadErrorTitle'),
+          body: data.error || pt('integrations.loadErrorBody'),
         });
         return;
       }
       setIntegrations(data.integrations || []);
       setConnectedCount(data.connectedCount || 0);
       setLiveSynced(!!data.liveSynced);
+      setSyncedAt(new Date());
     } catch {
       setNotice({
-        title: 'Unable to load integrations',
-        body: 'The integrations hub could not be reached.',
+        title: pt('integrations.loadErrorTitle'),
+        body: pt('integrations.unreachableBody'),
       });
     } finally {
       setLoading(false);
+      setSyncing(false);
     }
-  }, []);
+  }, [pt]);
 
   useEffect(() => {
-    if (session) void load();
-  }, [session, load]);
+    void load(false);
+    const poll = window.setInterval(() => void load(true), 45_000);
+    return () => window.clearInterval(poll);
+  }, [load]);
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     setSyncing(true);
     try {
       await fetch('/api/platform/integrations', {
@@ -96,11 +99,30 @@ export default function IntegrationsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'refresh' }),
       });
-      await load();
+      await load(true);
     } finally {
       setSyncing(false);
     }
-  };
+  }, [load]);
+
+  useEffect(() => {
+    setMeta({
+      title: pt('integrations.title'),
+      subtitle: syncedAt
+        ? pt('integrations.subtitleUpdated', { time: syncedAt.toLocaleTimeString() })
+        : pt('integrations.subtitleDefault'),
+      healthLabel: liveSynced ? pt('integrations.live') : pt('integrations.cached'),
+      healthTone: liveSynced ? 'ok' : 'warn',
+      refreshing: syncing,
+      onRefresh: () => void refresh(),
+      actions: (
+        <button type="button" onClick={() => void refresh()} disabled={syncing} className="ops-btn">
+          <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+          <span className="hidden sm:inline">{pt('integrations.refresh')}</span>
+        </button>
+      ),
+    });
+  }, [setMeta, syncing, liveSynced, syncedAt, pt, refresh]);
 
   const categories = useMemo(() => {
     const set = new Set(integrations.map((i) => i.category));
@@ -116,23 +138,8 @@ export default function IntegrationsPage() {
     return i.name.toLowerCase().includes(q) || i.description.toLowerCase().includes(q);
   });
 
-  if (sessionLoading || !session) return <PortalLoading />;
-
-  const chip = (active: boolean) => (active ? 'ws-btn ws-btn-primary' : 'ws-btn');
-
   return (
-    <PortalShell
-      title={pt('integrations.title')}
-      subtitle={pt('integrations.subtitle')}
-      session={session}
-      onLogout={logout}
-      actions={
-        <button type="button" onClick={() => void refresh()} disabled={syncing} className="ws-btn">
-          <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-          Sync status
-        </button>
-      }
-    >
+    <>
       <PortalNoticeModal
         open={!!notice}
         title={notice?.title || ''}
@@ -140,113 +147,153 @@ export default function IntegrationsPage() {
         onClose={() => setNotice(null)}
       />
 
-      <div className="mb-5 flex flex-wrap items-center gap-3 text-xs" style={{ color: 'var(--ws-fg-subtle)' }}>
-        <span className={`ws-status-pill ${liveSynced ? 'ws-status-ok' : 'ws-status-muted'}`}>
-          {liveSynced ? 'Live from ATS / HRMS' : 'Cached status'}
-        </span>
-        <span>{connectedCount} connected</span>
-      </div>
-
-      <div className="flex flex-col lg:flex-row gap-3 mb-6">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -trany-1/2" style={{ color: 'var(--ws-fg-subtle)' }} />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search integrations…"
-            className="ws-input !pl-10"
-          />
+      <div className="ops-card ops-card-static overflow-hidden mb-5" data-tour="portal-integrations">
+        <div className="ops-dir-toolbar">
+          <label className="relative flex-1 min-w-[12rem]">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--ops-fg-subtle)' }} />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={pt('integrations.searchPlaceholder')}
+              aria-label={pt('integrations.searchAria')}
+              className="ops-search !pl-9"
+            />
+          </label>
+          <div className="ops-seg">
+            {(['all', 'connected', 'available'] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                className={filter === f ? 'is-on' : ''}
+                onClick={() => setFilter(f)}
+              >
+                {f === 'all'
+                  ? pt('integrations.filterAll')
+                  : f === 'connected'
+                    ? pt('integrations.filterConnected')
+                    : pt('integrations.filterAvailable')}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {(['all', 'connected', 'available'] as const).map((f) => (
-            <button key={f} type="button" onClick={() => setFilter(f)} className={`${chip(filter === f)} capitalize`}>
-              {f}
+        <div className="px-4 py-3 flex flex-wrap items-center gap-2 border-t" style={{ borderColor: 'var(--ops-border)' }}>
+          <span className={`ops-badge ${liveSynced ? 'ops-badge-ok' : 'ops-badge-accent'}`}>
+            {liveSynced ? pt('integrations.liveFromApps') : pt('integrations.cachedStatus')}
+          </span>
+          <span className="text-xs break-words" style={{ color: 'var(--ops-fg-subtle)' }}>
+            {pt('integrations.countLine', {
+              connected: String(connectedCount),
+              shown: String(filtered.length),
+            })}
+          </span>
+          <div className="flex flex-wrap gap-1.5 w-full mt-1">
+            <button type="button" onClick={() => setCategory(null)} className={`ops-btn ${!category ? 'ops-btn-primary' : ''}`}>
+              {pt('integrations.allCategories')}
             </button>
-          ))}
+            {categories.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setCategory(c)}
+                className={`ops-btn ${category === c ? 'ops-btn-primary' : ''}`}
+              >
+                {categoryLabel(c)}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2 mb-6">
-        <button type="button" onClick={() => setCategory(null)} className={chip(!category)}>
-          All categories
-        </button>
-        {categories.map((c) => (
-          <button key={c} type="button" onClick={() => setCategory(c)} className={chip(category === c)}>
-            {CATEGORY_LABELS[c] || c}
-          </button>
-        ))}
       </div>
 
       {loading ? (
-        <EntSkeleton rows={8} />
+        <div className="ops-card p-5">
+          <EntSkeleton rows={8} />
+        </div>
       ) : filtered.length === 0 ? (
-        <div className="ws-card px-6 py-8">
+        <div className="ops-card p-6">
           <EntEmpty
             icon={<Plug className="w-5 h-5" />}
-            title="No integrations match"
-            body="Try another category or clear filters. Connect systems from ATS or HRMS to populate this hub."
+            title={pt('integrations.emptyTitle')}
+            body={pt('integrations.emptyBody')}
             action={
-              <button type="button" className="ws-btn" onClick={() => setCategory(null)}>
-                Clear filters
+              <button type="button" className="ops-btn" onClick={() => setCategory(null)}>
+                {pt('integrations.clearFilters')}
               </button>
             }
           />
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filtered.map((item) => (
-            <div key={item.id} className="ws-card p-4 flex flex-col">
-              <div className="flex items-start justify-between gap-2 mb-3">
-                <div>
-                  <h3 className="text-sm font-semibold" style={{ color: 'var(--ws-fg)' }}>{item.name}</h3>
-                  <p className="text-[11px] mt-0.5" style={{ color: 'var(--ws-fg-subtle)' }}>
-                    {CATEGORY_LABELS[item.category] || item.category}
-                    {' · '}
-                    {item.apps.join(' + ')}
-                  </p>
-                </div>
-                <span className={`ws-badge ${item.connected ? 'ws-badge-ok' : 'ws-badge-muted'}`}>
-                  {item.connected ? 'Connected' : item.status === 'coming_soon' ? 'Soon' : 'Not connected'}
-                </span>
-              </div>
-              <p className="text-xs leading-relaxed flex-1" style={{ color: 'var(--ws-fg-muted)' }}>
-                {item.description}
-              </p>
-
-              <div className="mt-3 space-y-1.5">
-                {item.connections.map((c) => (
-                  <div key={c.app} className="ws-list-row text-[11px] !py-1.5">
-                    <span style={{ color: 'var(--ws-fg-subtle)' }}>{c.app}</span>
-                    <span
-                      className="ml-auto font-semibold"
-                      style={{ color: c.status === 'connected' ? 'var(--ws-ok)' : 'var(--ws-fg-subtle)' }}
-                    >
-                      {c.status === 'connected' ? 'Connected' : 'Not connected'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-4 flex items-center gap-2">
-                {item.status === 'coming_soon' ? (
-                  <button type="button" disabled className="ws-btn flex-1 justify-center opacity-60">
-                    Coming soon
-                  </button>
-                ) : item.primaryConfigureUrl ? (
-                  <a href={item.primaryConfigureUrl} className="ws-btn ws-btn-primary flex-1 justify-center">
-                    {item.connected ? 'Manage in app' : 'Configure in app'}
-                  </a>
-                ) : null}
-                {item.website && (
-                  <a href={item.website} target="_blank" rel="noreferrer" className="ws-icon-btn" aria-label="Open website">
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                )}
-              </div>
-            </div>
-          ))}
+        <div className="ops-card ops-card-static overflow-hidden">
+          <div className="ops-h-rail is-plain">
+            <table className="ops-table" style={{ minWidth: '56rem' }}>
+              <thead>
+                <tr>
+                  <th>{pt('integrations.col.integration')}</th>
+                  <th>{pt('integrations.col.category')}</th>
+                  <th>{pt('integrations.col.apps')}</th>
+                  <th>{pt('integrations.col.ats')}</th>
+                  <th>{pt('integrations.col.hrms')}</th>
+                  <th>{pt('integrations.col.status')}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((item) => {
+                  const ats = item.connections.find((c) => c.app === 'ATS');
+                  const hrms = item.connections.find((c) => c.app === 'HRMS');
+                  const statusLabel = item.connected
+                    ? pt('integrations.status.connected')
+                    : item.status === 'coming_soon'
+                      ? pt('integrations.status.comingSoon')
+                      : pt('integrations.status.notConnected');
+                  return (
+                    <tr key={item.id}>
+                      <td>
+                        <p className="font-semibold break-words" style={{ color: 'var(--ops-fg)' }}>{item.name}</p>
+                        <p className="text-[11px] mt-0.5 leading-snug break-words" style={{ color: 'var(--ops-fg-subtle)' }}>
+                          {item.description}
+                        </p>
+                      </td>
+                      <td>{categoryLabel(item.category)}</td>
+                      <td>{item.apps.join(' · ')}</td>
+                      <td>
+                        <span className={`ops-badge ${ats?.status === 'connected' ? 'ops-badge-ok' : 'ops-badge-accent'}`}>
+                          {ats?.status === 'connected' ? pt('integrations.on') : pt('integrations.off')}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`ops-badge ${hrms?.status === 'connected' ? 'ops-badge-ok' : 'ops-badge-accent'}`}>
+                          {hrms?.status === 'connected' ? pt('integrations.on') : pt('integrations.off')}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`ops-badge ${item.connected ? 'ops-badge-ok' : 'ops-badge-accent'}`}>
+                          {statusLabel}
+                        </span>
+                      </td>
+                      <td className="text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          {item.status === 'coming_soon' ? (
+                            <span className="text-xs" style={{ color: 'var(--ops-fg-subtle)' }}>{pt('integrations.soon')}</span>
+                          ) : item.primaryConfigureUrl ? (
+                            <a href={item.primaryConfigureUrl} className="ops-btn">
+                              {item.connected ? pt('integrations.manage') : pt('integrations.configure')}
+                            </a>
+                          ) : null}
+                          {item.website && (
+                            <a href={item.website} target="_blank" rel="noreferrer" className="ops-icon-btn" aria-label={pt('integrations.openWebsite')}>
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
-    </PortalShell>
+    </>
   );
 }

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 import ConditionalMarketingChrome from "@/components/ConditionalMarketingChrome";
 import { LandingLocaleProvider } from "@/components/providers/LandingLocaleProvider";
+import { LandingCmsProvider } from "@/components/providers/LandingCmsProvider";
+import { PRODUCT_NAME } from "@/lib/product";
 
 export const viewport = {
   width: "device-width",
@@ -10,10 +12,14 @@ export const viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "DevLumiq Suite — Complete HR & Recruitment Suite",
+  title: `${PRODUCT_NAME} — ATS & HR for your company`,
   description:
-    "Unified ATS + HRMS platform. One signup for linked hiring and people-ops workspaces — Kanban pipeline, AI screening, attendance, payroll, and more.",
-  metadataBase: new URL("https://devlumiq-suite.vercel.app"),
+    "Hire in ATS and manage people in HRMS from one workspace. Self-serve signup, Super Admin control plane, Macedonian and English.",
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_LANDING_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      "https://workflow.mk",
+  ),
   keywords: [
     "HRMS",
     "ATS",
@@ -21,23 +27,22 @@ export const metadata: Metadata = {
     "human resource management",
     "recruitment software",
     "HR suite",
-    "Next.js HR",
-    "SaaS template",
+    "Macedonia HR",
   ],
-  authors: [{ name: "DevLumiq Suite" }],
+  authors: [{ name: PRODUCT_NAME }],
   openGraph: {
-    title: "DevLumiq Suite — Complete HR & Recruitment Suite",
+    title: `${PRODUCT_NAME} — ATS & HR for your company`,
     description:
-      "Hire smarter, manage better. One signup for linked ATS + HRMS. Built with Next.js 15, React 19, Prisma & PostgreSQL.",
+      "Recruitment and people operations in one workspace. Create your company, then open ATS and HRMS.",
     type: "website",
     locale: "en_US",
-    siteName: "DevLumiq Suite",
+    siteName: PRODUCT_NAME,
   },
   twitter: {
     card: "summary_large_image",
-    title: "DevLumiq Suite — Complete HR & Recruitment Suite",
+    title: `${PRODUCT_NAME} — ATS & HR for your company`,
     description:
-      "Hire smarter, manage better. One signup for linked ATS + HRMS. Built with Next.js 15, React 19, Prisma & PostgreSQL.",
+      "Recruitment and people operations in one workspace. Create your company, then open ATS and HRMS.",
   },
 };
 
@@ -62,7 +67,9 @@ export default function RootLayout({
       </head>
       <body className="font-sans noise-overlay relative overflow-x-clip">
         <LandingLocaleProvider>
+          <LandingCmsProvider>
           <ConditionalMarketingChrome>{children}</ConditionalMarketingChrome>
+          </LandingCmsProvider>
         </LandingLocaleProvider>
       </body>
     </html>

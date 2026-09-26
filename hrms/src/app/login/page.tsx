@@ -45,6 +45,7 @@ import { HrmsRole, HRMS_ROLES } from "@/lib/hrms-db";
 import { writeHrmsSession } from "@/lib/authSession";
 import { getRoleDefaultRoute } from "@/lib/hrms-permissions";
 import { emitAudit, fetchCurrentEmployee } from "@/lib/hrms-api";
+import { PRODUCT_NAME } from "@/lib/product";
 
 // --- End Imports -----------------------------------------------------------
 
@@ -570,7 +571,7 @@ function LoginForm() {
               <Logo className="w-5 h-5 text-white" />
             </div>
             <span className="font-extrabold text-xl text-white">
-              DevLumiq <span className="text-brand-300">Suite</span>
+              {PRODUCT_NAME}
             </span>
           </Link>
           <div className="flex items-center gap-2">
@@ -765,7 +766,7 @@ function LoginForm() {
           </motion.div>
         </div>
         <div className="relative text-stone-600 text-sm">
-          © {new Date().getFullYear()} DevLumiq Suite · All rights reserved
+          © {new Date().getFullYear()} {PRODUCT_NAME} · All rights reserved
         </div>
       </motion.div>
 
@@ -783,7 +784,7 @@ function LoginForm() {
                 <Logo className="w-5 h-5 text-white" />
               </div>
               <span className="font-extrabold text-lg sm:text-xl text-stone-900">
-                DevLumiq <span className="text-brand-600">Suite</span>
+                {PRODUCT_NAME}
               </span>
             </div>
             <a

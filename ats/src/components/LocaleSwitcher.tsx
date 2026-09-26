@@ -89,6 +89,11 @@ export default function LocaleSwitcher() {
                     }`}
                   >
                     {localeLabels[l as Locale]}
+                    {l === 'en' ? (
+                      <span className="ml-2 text-[10px] uppercase tracking-wide text-stone-400 font-semibold">
+                        Default
+                      </span>
+                    ) : null}
                   </button>
                 ))}
               </motion.div>

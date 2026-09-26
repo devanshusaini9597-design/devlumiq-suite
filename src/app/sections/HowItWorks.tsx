@@ -4,16 +4,18 @@ import { motion } from 'framer-motion';
 import { Package, Settings, Code2, Rocket } from 'lucide-react';
 import { fadeUp, stagger } from '@/lib/landing-animations';
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
+import { useLandingCms } from '@/components/providers/LandingCmsProvider';
 
 const stepIcons = [Package, Settings, Code2, Rocket];
 
 export default function HowItWorks() {
   const { t } = useLandingLocale();
+  const { steps: cmsSteps } = useLandingCms();
   const steps = stepIcons.map((icon, i) => ({
     step: t(`howItWorks.steps.${i}.step`),
     icon,
-    title: t(`howItWorks.steps.${i}.title`),
-    desc: t(`howItWorks.steps.${i}.desc`),
+    title: cmsSteps[i]?.title || t(`howItWorks.steps.${i}.title`),
+    desc: cmsSteps[i]?.description || t(`howItWorks.steps.${i}.desc`),
   }));
 
   return (

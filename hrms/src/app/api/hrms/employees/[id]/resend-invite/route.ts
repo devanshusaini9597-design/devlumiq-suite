@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/server-auth";
 import bcrypt from "bcryptjs";
 import { generateEmployeeInvitationEmail } from "@/lib/email";
 import { enqueueEmail } from "@/lib/enqueue-email";
+import { PRODUCT_NAME } from "@/lib/product";
 import crypto from "crypto";
 
 // POST /api/hrms/employees/[id]/resend-invite - Resend invitation to an employee
@@ -86,7 +87,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     const emailPayload = generateEmployeeInvitationEmail(
       `${employee.firstName} ${employee.lastName}`,
-      company?.name || "DevLumiq Suite",
+      company?.name || PRODUCT_NAME,
       setPasswordUrl,
       tempPassword,
     );

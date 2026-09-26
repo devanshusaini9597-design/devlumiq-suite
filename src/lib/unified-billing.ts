@@ -4,12 +4,17 @@
  */
 
 import Stripe from 'stripe';
+import {
+  SAAS_PLANS,
+  getBundleStripePriceIds,
+  type SaasPlanId,
+} from '@/lib/saas-plans';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type BundlePlan = 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE';
+export type BundlePlan = SaasPlanId;
 
 export interface BundlePricing {
   plan: BundlePlan;
@@ -69,92 +74,67 @@ export interface UsageMetrics {
 // Bundle Plans Configuration
 // ─────────────────────────────────────────────────────────────────────────────
 
+function withStripeIds(plan: BundlePlan): BundlePricing {
+  // Prefer sync code defaults; callers that need DB overrides use getBundlePlansAsync().
+  const base = SAAS_PLANS[plan];
+  const stripePriceId = getBundleStripePriceIds(plan);
+  return {
+    plan: base.plan,
+    name: base.name,
+    description: base.description,
+    monthlyPrice: base.monthlyPrice,
+    yearlyPrice: base.yearlyPrice,
+    currency: base.currency,
+    features: base.features,
+    limits: base.limits,
+    ...(stripePriceId ? { stripePriceId } : {}),
+  };
+}
+
+function toBundlePricing(base: import('@/lib/saas-plans').SaasPlan): BundlePricing {
+  const stripePriceId = getBundleStripePriceIds(base.plan, base);
+  return {
+    plan: base.plan,
+    name: base.name,
+    description: base.description,
+    monthlyPrice: base.monthlyPrice,
+    yearlyPrice: base.yearlyPrice,
+    currency: base.currency,
+    features: base.features,
+    limits: base.limits,
+    ...(stripePriceId ? { stripePriceId } : {}),
+  };
+}
+
+/** Live plan catalog — Stripe Price IDs resolved from env at call time. */
 export const BUNDLE_PLANS: Record<BundlePlan, BundlePricing> = {
-  FREE: {
-    plan: 'FREE',
-    name: 'Free',
-    description: 'For small teams getting started',
-    monthlyPrice: 0,
-    yearlyPrice: 0,
-    currency: 'MKD',
-    features: {
-      ats: ['Up to 2 active jobs', 'Basic candidate tracking', 'Email notifications'],
-      hrms: ['Up to 5 employees', 'Basic leave management', 'Employee directory'],
-      platform: ['Unified login', 'Basic support'],
-    },
-    limits: {
-      maxUsers: 3,
-      maxJobs: 2,
-      maxCandidates: 50,
-      maxEmployees: 5,
-      storageGb: 1,
-      apiCallsPerMonth: 1000,
-    },
-  },
-  STARTER: {
-    plan: 'STARTER',
-    name: 'Starter',
-    description: 'For growing teams',
-    monthlyPrice: 2990, // 2,990 MKD
-    yearlyPrice: 29900, // 29,900 MKD (2 months free)
-    currency: 'MKD',
-    features: {
-      ats: ['Up to 10 active jobs', 'Kanban board', 'Email templates', 'Basic analytics'],
-      hrms: ['Up to 25 employees', 'Leave & attendance', 'Payroll basics', 'Document storage'],
-      platform: ['Unified login', 'App switcher', 'Email support'],
-    },
-    limits: {
-      maxUsers: 10,
-      maxJobs: 10,
-      maxCandidates: 500,
-      maxEmployees: 25,
-      storageGb: 10,
-      apiCallsPerMonth: 10000,
-    },
-  },
-  PRO: {
-    plan: 'PRO',
-    name: 'Pro',
-    description: 'For established companies',
-    monthlyPrice: 7990, // 7,990 MKD
-    yearlyPrice: 79900, // 79,900 MKD
-    currency: 'MKD',
-    features: {
-      ats: ['Unlimited jobs', 'AI screening', 'Advanced analytics', 'Custom pipelines', 'Integrations'],
-      hrms: ['Up to 100 employees', 'Full payroll', 'Performance reviews', 'Training module', 'Reports'],
-      platform: ['SSO support', 'API access', 'Priority support', 'Custom branding'],
-    },
-    limits: {
-      maxUsers: 50,
-      maxJobs: -1, // unlimited
-      maxCandidates: 5000,
-      maxEmployees: 100,
-      storageGb: 50,
-      apiCallsPerMonth: 100000,
-    },
-  },
-  ENTERPRISE: {
-    plan: 'ENTERPRISE',
-    name: 'Enterprise',
-    description: 'For large organizations',
-    monthlyPrice: 19990, // 19,990 MKD
-    yearlyPrice: 199900, // 199,900 MKD
-    currency: 'MKD',
-    features: {
-      ats: ['Everything in Pro', 'Dedicated support', 'Custom integrations', 'SLA guarantee'],
-      hrms: ['Unlimited employees', 'Multi-entity support', 'Advanced compliance', 'Custom workflows'],
-      platform: ['SAML/OIDC SSO', 'Audit logs', 'Data residency options', 'Dedicated success manager'],
-    },
-    limits: {
-      maxUsers: -1, // unlimited
-      maxJobs: -1,
-      maxCandidates: -1,
-      maxEmployees: -1,
-      storageGb: 500,
-      apiCallsPerMonth: -1,
-    },
-  },
+  FREE: withStripeIds('FREE'),
+  STARTER: withStripeIds('STARTER'),
+  PRO: withStripeIds('PRO'),
+  ENTERPRISE: withStripeIds('ENTERPRISE'),
 };
+
+/** Refresh Stripe IDs from current env (call inside request handlers). */
+export function getBundlePlans(): Record<BundlePlan, BundlePricing> {
+  return {
+    FREE: withStripeIds('FREE'),
+    STARTER: withStripeIds('STARTER'),
+    PRO: withStripeIds('PRO'),
+    ENTERPRISE: withStripeIds('ENTERPRISE'),
+  };
+}
+
+/** Resolved catalog including Super Admin Plan CMS overrides. */
+export async function getBundlePlansAsync(): Promise<Record<BundlePlan, BundlePricing>> {
+  const { getResolvedSaasPlans } = await import('@/lib/saas-plans');
+  const plans = await getResolvedSaasPlans();
+  return {
+    FREE: toBundlePricing(plans.FREE),
+    STARTER: toBundlePricing(plans.STARTER),
+    PRO: toBundlePricing(plans.PRO),
+    ENTERPRISE: toBundlePricing(plans.ENTERPRISE),
+  };
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Unified Billing Manager
@@ -186,8 +166,8 @@ export class UnifiedBillingManager {
       throw new Error('Stripe not configured');
     }
 
-    const pricing = BUNDLE_PLANS[opts.plan];
-    if (!pricing.stripePriceId) {
+    const pricing = (await getBundlePlansAsync())[opts.plan];
+    if (!pricing.stripePriceId?.monthly) {
       throw new Error(`No Stripe price configured for plan: ${opts.plan}`);
     }
 

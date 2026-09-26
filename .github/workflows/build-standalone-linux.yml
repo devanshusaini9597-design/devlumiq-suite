@@ -21,6 +21,8 @@ env:
   NEXT_PUBLIC_PRODUCT_NAME: Workflow
   NEXT_PUBLIC_ATS_URL: https://ats.workflow.mk
   NEXT_PUBLIC_HRMS_URL: https://hr.workflow.mk
+  NEXT_PUBLIC_LANDING_URL: https://workflow.mk
+  NEXT_PUBLIC_SHOW_SOURCE_LANDING: 'false'
   NEXT_PUBLIC_APP_URL: https://ats.workflow.mk
   # Dummy secrets for Next page-data collection at build time only.
   # Real secrets stay on the server .env files — never use these in production.

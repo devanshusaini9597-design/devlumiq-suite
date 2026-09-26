@@ -7,19 +7,24 @@ import {
   Zap, CheckCircle, X, ExternalLink, Link2, ChevronRight,
   Search, Database, Webhook, Code2, Clock, Layers, Sparkles,
   Crown, CheckCheck, RefreshCw, Plus, AlertCircle,
-  Activity, Wifi,
+  Activity, Wifi, Loader2,
 } from 'lucide-react';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import PageHeader from '@/components/ui/PageHeader';
 import PageShell from '@/components/ui/PageShell';
 import StatCard from '@/components/ui/StatCard';
+import { PremiumSelect } from '@/components/ui/PremiumSelect';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import Link from 'next/link';
+import { useAuth } from '@/hooks/useAuth';
 import { useIntegrationsDashboard } from '@/hooks/useIntegrationsDashboard';
 import IntegrationCard from '@/components/dashboard/IntegrationCard';
 import ActivityFeed from '@/components/dashboard/ActivityFeed';
 import HealthMatrix from '@/components/dashboard/HealthMatrix';
 import DataFlowDiagram from '@/components/dashboard/DataFlowDiagram';
 import ConnectionTestModal from '@/components/dashboard/ConnectionTestModal';
+import IntegrationsManager from '@/components/dashboard/IntegrationsManager';
+import HrmsSyncCard from '@/components/dashboard/HrmsSyncCard';
 
 /* ------------------------------------------------------------------ */
 /*  Category definitions                                               */
@@ -70,6 +75,8 @@ function GlobalHealthDot({
 
 export default function IntegrationsPage() {
   const { t } = useLocale();
+  const { hasPermission, loading: authLoading } = useAuth();
+  const canManage = hasPermission('MANAGE_INTEGRATIONS');
   const {
     stats,
     integrations,
@@ -85,9 +92,12 @@ export default function IntegrationsPage() {
   } = useIntegrationsDashboard();
 
   const [activeCategory, setActiveCategory] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [disconnectConfirm, setDisconnectConfirm] = useState<string | null>(null);
+  const [disconnecting, setDisconnecting] = useState(false);
   const [testProvider, setTestProvider] = useState<{ id: string; name: string } | null>(null);
+  const [showSetup, setShowSetup] = useState(false);
 
   /* ---- Derived data ---- */
 
@@ -131,9 +141,28 @@ export default function IntegrationsPage() {
         i.name.toLowerCase().includes(q) ||
         i.description.toLowerCase().includes(q) ||
         i.features.some((f) => f.toLowerCase().includes(q));
-      return matchesCategory && matchesSearch;
+      const matchesStatus =
+        statusFilter === 'ALL' ||
+        (statusFilter === 'CONNECTED' && i.status === 'connected') ||
+        (statusFilter === 'AVAILABLE' && i.status !== 'connected') ||
+        (statusFilter === 'ERROR' &&
+          (i.status === 'error' || i.health === 'down' || i.health === 'degraded'));
+      return matchesCategory && matchesSearch && matchesStatus;
     });
-  }, [integrations, activeCategory, searchQuery]);
+  }, [integrations, activeCategory, searchQuery, statusFilter]);
+
+  const categoryOptions = useMemo(
+    () =>
+      CATEGORY_DEFS.map((c) => {
+        const Icon = c.icon;
+        return {
+          value: c.id,
+          label: c.name,
+          icon: <Icon className="w-3.5 h-3.5" />,
+        };
+      }),
+    [],
+  );
 
   const connectedCount = stats?.connected ?? 0;
   const jobBoardsConnected = stats?.byCategory?.jobboards ?? 0;
@@ -157,11 +186,14 @@ export default function IntegrationsPage() {
   const handleDisconnectConfirm = useCallback(async () => {
     if (!disconnectConfirm) return;
     const id = disconnectConfirm;
-    setDisconnectConfirm(null);
+    setDisconnecting(true);
     try {
       await disconnectIntegration(id);
     } catch {
       /* hook already manages optimistic state */
+    } finally {
+      setDisconnecting(false);
+      setDisconnectConfirm(null);
     }
   }, [disconnectConfirm, disconnectIntegration]);
 
@@ -176,6 +208,29 @@ export default function IntegrationsPage() {
   );
 
   /* ---- Loading skeleton ---- */
+
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[50vh] text-stone-500 gap-2">
+        <Loader2 className="w-5 h-5 animate-spin" />
+        <span className="text-sm">Loading…</span>
+      </div>
+    );
+  }
+
+  if (!canManage) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 text-center px-4">
+        <div className="p-4 bg-red-50 rounded-2xl border border-red-100">
+          <Shield className="w-8 h-8 text-red-400" />
+        </div>
+        <h2 className="text-lg font-bold text-stone-900">Access restricted</h2>
+        <p className="text-stone-500 text-sm max-w-sm">
+          Integrations require organisation admin permission. Contact your owner if you need access.
+        </p>
+      </div>
+    );
+  }
 
   if (loading && integrations.length === 0) {
     return (
@@ -250,14 +305,19 @@ export default function IntegrationsPage() {
               Refresh
             </button>
 
-            {/* Add Integration CTA */}
-            <Link
-              href="/dashboard/settings?tab=integrations"
+            <button
+              type="button"
+              onClick={() => {
+                setShowSetup(true);
+                setTimeout(() => {
+                  document.getElementById('integration-setup')?.scrollIntoView({ behavior: 'smooth' });
+                }, 50);
+              }}
               className="inline-flex items-center gap-1.5 px-3 py-2 bg-brand-600 text-white rounded-xl text-xs font-semibold hover:bg-brand-700 transition-colors shadow-sm"
             >
               <Plus className="w-3.5 h-3.5" />
-              Add Integration
-            </Link>
+              Configure
+            </button>
           </div>
         </PageHeader>
 
@@ -331,68 +391,73 @@ export default function IntegrationsPage() {
           />
         </div>
 
-        {/* ── C. Enhanced Category Tabs ── */}
-        <div className="relative flex flex-wrap gap-1 border-b border-stone-200 pb-0">
-          {CATEGORY_DEFS.map((category) => {
-            const Icon = category.icon;
-            const isActive = activeCategory === category.id;
-            const count = categoryCounts[category.id] ?? 0;
-            const hasError = categoryHasError[category.id];
-
-            return (
-              <button
-                key={category.id}
-                onClick={() => setActiveCategory(category.id)}
-                className={`relative flex items-center gap-2 px-4 py-2.5 font-medium text-sm transition-colors ${
-                  isActive
-                    ? 'text-brand-700'
-                    : 'text-stone-500 hover:text-stone-700'
-                }`}
-              >
-                <Icon className={`w-4 h-4 ${isActive ? 'text-brand-600' : 'text-stone-400'}`} />
-                <span className="hidden sm:inline">{category.name}</span>
-                <span className="sm:hidden">{category.name.split(' ')[0]}</span>
-                <span
-                  className={`ml-0.5 px-1.5 py-0.5 text-xs rounded-full ${
-                    isActive ? 'bg-brand-100 text-brand-700' : 'bg-stone-100 text-stone-500'
+        {/* ── C. Filters (PremiumSelect) ── */}
+        <div className="rounded-2xl border border-stone-200 bg-white overflow-hidden shadow-[var(--shadow-card)]">
+          <div className="p-4 sm:p-5 flex flex-col lg:flex-row flex-wrap items-stretch lg:items-center gap-3">
+            <div className="relative flex-1 min-w-0">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search integrations by name, feature…"
+                className="w-full pl-11 pr-10 py-3 rounded-xl border border-stone-200 bg-stone-50/50 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 outline-none text-sm font-medium text-stone-900 placeholder:text-stone-400 transition-all"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md hover:bg-stone-100 text-stone-400 transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+            <div className="w-full sm:w-52">
+              <PremiumSelect
+                value={activeCategory}
+                onChange={setActiveCategory}
+                options={categoryOptions}
+                placeholder="All categories"
+              />
+            </div>
+            <div className="w-full sm:w-44">
+              <PremiumSelect
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={[
+                  { value: 'ALL', label: 'All statuses' },
+                  { value: 'CONNECTED', label: 'Connected', icon: <CheckCircle className="w-3.5 h-3.5" /> },
+                  { value: 'AVAILABLE', label: 'Available', icon: <Plus className="w-3.5 h-3.5" /> },
+                  { value: 'ERROR', label: 'Needs attention', icon: <AlertCircle className="w-3.5 h-3.5" /> },
+                ]}
+                placeholder="All statuses"
+              />
+            </div>
+          </div>
+          <div className="px-4 sm:px-5 pb-4 flex flex-wrap gap-2">
+            {CATEGORY_DEFS.filter((c) => c.id !== 'all').map((category) => {
+              const count = categoryCounts[category.id] ?? 0;
+              const hasError = categoryHasError[category.id];
+              const active = activeCategory === category.id;
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  onClick={() => setActiveCategory(active ? 'all' : category.id)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                    active
+                      ? 'bg-brand-50 text-brand-700 border-brand-200'
+                      : 'bg-stone-50 text-stone-600 border-stone-200 hover:border-brand-200'
                   }`}
                 >
-                  {count}
-                </span>
-                {hasError && (
-                  <span className="absolute top-1.5 right-1 w-1.5 h-1.5 rounded-full bg-red-500" />
-                )}
-                {/* Animated underline */}
-                {isActive && (
-                  <motion.div
-                    layoutId="category-underline"
-                    className="absolute bottom-0 left-2 right-2 h-0.5 bg-brand-600 rounded-full"
-                    transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Search Bar */}
-        <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search integrations by name, feature..."
-            className="w-full pl-10 pr-4 py-3 bg-white border border-stone-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-400 transition-all"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md hover:bg-stone-100 text-stone-400 transition-colors"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
+                  {category.name.split(' ')[0]}
+                  <span className="tabular-nums opacity-70">{count}</span>
+                  {hasError && <span className="w-1.5 h-1.5 rounded-full bg-red-500" />}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Quick Actions */}
@@ -598,64 +663,45 @@ export default function IntegrationsPage() {
           </div>
         </div>
 
-        {/* Disconnect Confirm Modal */}
-        <AnimatePresence>
-          {disconnectConfirm && (
-            <>
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setDisconnectConfirm(null)}
-                className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50"
-              />
-              <div
-                className="fixed inset-0 z-50 flex items-center justify-center p-4"
-                onClick={() => setDisconnectConfirm(null)}
-              >
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.95, y: 8 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95, y: 8 }}
-                  transition={{ type: 'spring', stiffness: 340, damping: 30 }}
-                  onClick={(e) => e.stopPropagation()}
-                  className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden"
-                >
-                  <div className="p-5 sm:p-6">
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center flex-shrink-0">
-                        <X className="w-5 h-5 text-red-600" />
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-stone-900">
-                          Disconnect{' '}
-                          {integrations.find((i) => i.id === disconnectConfirm)?.name}?
-                        </h3>
-                        <p className="text-sm text-stone-500">
-                          This will deactivate the integration and stop syncing.
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex gap-3">
-                      <button
-                        onClick={() => setDisconnectConfirm(null)}
-                        className="flex-1 py-2.5 border border-stone-200 rounded-xl font-semibold text-stone-700 hover:bg-stone-50 transition-colors text-sm"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={handleDisconnectConfirm}
-                        className="flex-1 py-2.5 bg-red-500 hover:bg-red-600 text-white rounded-xl font-semibold text-sm transition-colors"
-                      >
-                        Disconnect
-                      </button>
-                    </div>
-                  </div>
-                </motion.div>
-              </div>
-            </>
+        {/* ── Setup & connect (OAuth / API keys) ── */}
+        <div id="integration-setup" className="space-y-4 scroll-mt-6">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-stone-900">Connect &amp; configure</h2>
+              <p className="text-xs text-stone-500 mt-0.5">
+                OAuth one-click connect or paste API credentials. Tokens stay encrypted for this organisation.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowSetup((v) => !v)}
+              className="text-xs font-semibold text-brand-700 hover:underline"
+            >
+              {showSetup ? 'Hide setup' : 'Show setup'}
+            </button>
+          </div>
+          {(showSetup || connectedCount === 0) && (
+            <div className="space-y-4">
+              <HrmsSyncCard />
+              <IntegrationsManager returnUrl="/dashboard/integrations" />
+            </div>
           )}
-        </AnimatePresence>
+        </div>
+
+        {/* Disconnect Confirm Modal */}
+        <ConfirmModal
+          open={!!disconnectConfirm}
+          title={`Disconnect ${integrations.find((i) => i.id === disconnectConfirm)?.name ?? 'integration'}?`}
+          description="This will deactivate the integration and stop syncing for this organisation. You can reconnect later."
+          confirmLabel="Disconnect"
+          cancelLabel="Cancel"
+          variant="danger"
+          loading={disconnecting}
+          onClose={() => setDisconnectConfirm(null)}
+          onConfirm={() => {
+            void handleDisconnectConfirm();
+          }}
+        />
 
         {/* Connection Test Modal */}
         <ConnectionTestModal

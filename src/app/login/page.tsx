@@ -3,7 +3,7 @@
 import { useEffect, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   Eye, EyeOff, Loader2, Shield, ArrowRight, ArrowLeft,
   Mail, Lock, Users, BarChart3, Building2, Crown, AlertCircle, X, CheckCircle2,
@@ -48,15 +48,21 @@ type AuthModal = {
   secondaryLabel?: string;
 } | null;
 
+type TFn = (key: string, vars?: Record<string, string>) => string;
+
 function AuthMessageModal({
   modal,
   onClose,
+  t,
 }: {
   modal: AuthModal;
   onClose: () => void;
+  t: TFn;
 }) {
   if (!modal) return null;
   const Icon = modal.tone === 'success' ? CheckCircle2 : AlertCircle;
+  const accent =
+    modal.tone === 'success' ? '#10b981' : modal.tone === 'info' ? '#14b8a6' : '#e11d48';
   const iconClass =
     modal.tone === 'success'
       ? 'text-emerald-600 bg-emerald-50 border-emerald-100'
@@ -71,122 +77,117 @@ function AuthMessageModal({
         : 'bg-stone-900 hover:bg-stone-800';
 
   return (
-    <AnimatePresence>
-      <motion.div
-        key="auth-modal-scrim"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-stone-950/50"
+    <div
+      className="fixed inset-0 z-[200] flex items-center justify-center p-4"
+      role="presentation"
+    >
+      <button
+        type="button"
+        className="absolute inset-0 border-0 bg-stone-950/55 backdrop-blur-[2px]"
+        aria-label={t('loginPage.closeDialog')}
         onClick={onClose}
-        role="presentation"
+      />
+      <div
+        className="relative w-full max-w-md rounded-2xl bg-white border border-stone-200 shadow-2xl overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
+        onClick={(e) => e.stopPropagation()}
       >
-        <motion.div
-          key="auth-modal-panel"
-          initial={{ opacity: 0, y: 12, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 8, scale: 0.98 }}
-          transition={{ duration: 0.18 }}
-          className="w-full max-w-md rounded-2xl bg-white border border-stone-200 shadow-2xl overflow-hidden"
-          onClick={(e) => e.stopPropagation()}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="auth-modal-title"
-        >
-          <div className="flex items-start gap-3 p-5 sm:p-6">
-            <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${iconClass}`}>
-              <Icon className="w-5 h-5" />
-            </div>
-            <div className="min-w-0 flex-1 pt-0.5">
-              <h3 id="auth-modal-title" className="text-base font-bold text-stone-900 tracking-tight">
-                {modal.title}
-              </h3>
-              <p className="mt-1.5 text-sm text-stone-600 leading-relaxed">{modal.body}</p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100"
-              aria-label="Close"
-            >
-              <X className="w-4 h-4" />
-            </button>
+        <div className="h-[5px] w-full" style={{ background: accent }} aria-hidden />
+        <div className="flex items-start gap-3 p-5 sm:p-6">
+          <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${iconClass}`}>
+            <Icon className="w-5 h-5" />
           </div>
-          <div className="px-5 sm:px-6 pb-5 sm:pb-6 flex flex-wrap items-center justify-end gap-2">
-            {modal.secondaryHref && modal.secondaryLabel && (
-              <Link
-                href={modal.secondaryHref}
-                className="px-4 py-2.5 rounded-xl text-sm font-semibold text-stone-700 border border-stone-200 hover:bg-stone-50"
-              >
-                {modal.secondaryLabel}
-              </Link>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className={`px-4 py-2.5 rounded-xl text-sm font-semibold text-white ${btnClass}`}
-            >
-              {modal.primaryLabel || 'Continue'}
-            </button>
+          <div className="min-w-0 flex-1 pt-0.5">
+            <h3 id="auth-modal-title" className="text-base font-bold text-stone-900 tracking-tight">
+              {modal.title}
+            </h3>
+            <p className="mt-1.5 text-sm text-stone-600 leading-relaxed">{modal.body}</p>
           </div>
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100"
+            aria-label={t('loginPage.close')}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="px-5 sm:px-6 pb-5 sm:pb-6 flex flex-wrap items-center justify-end gap-2">
+          {modal.secondaryHref && modal.secondaryLabel && (
+            <Link
+              href={modal.secondaryHref}
+              className="px-4 py-2.5 rounded-xl text-sm font-semibold text-stone-700 border border-stone-200 hover:bg-stone-50"
+            >
+              {modal.secondaryLabel}
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            className={`px-4 py-2.5 rounded-xl text-sm font-semibold text-white ${btnClass}`}
+          >
+            {modal.primaryLabel || t('loginPage.continue')}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
 function mapLoginError(
   status: number,
+  t: TFn,
   raw?: string,
   code?: string,
 ): AuthModal {
   if (code === 'WORKSPACE_REQUIRED') {
     return {
       tone: 'info',
-      title: 'Create your company workspace',
-      body:
-        'This email is ready to use, but a company workspace has not been created for it yet. Create your workspace once, then return here to open your portal.',
-      primaryLabel: 'Got it',
+      title: t('loginPage.error.workspaceRequiredTitle'),
+      body: t('loginPage.error.workspaceRequiredBody'),
+      primaryLabel: t('loginPage.continue'),
       secondaryHref: '/register',
-      secondaryLabel: 'Create workspace',
+      secondaryLabel: t('loginPage.createWorkspace'),
     };
   }
   if (code === 'WORKSPACE_LOGIN_REQUIRED') {
     return {
       tone: 'info',
-      title: 'Use Workspace sign-in',
-      body: 'This email belongs to a company workspace. Sign in from Workspace login to open your portal.',
-      primaryLabel: 'Got it',
+      title: t('loginPage.error.workspaceLoginTitle'),
+      body: t('loginPage.error.workspaceLoginBody'),
+      primaryLabel: t('loginPage.continue'),
       secondaryHref: '/login?redirect=/portal',
-      secondaryLabel: 'Workspace sign-in',
+      secondaryLabel: t('loginPage.error.workspaceSignIn'),
     };
   }
   const msg = (raw || '').toLowerCase();
   if (status === 403 && msg.includes('suspended')) {
     return {
       tone: 'error',
-      title: 'Workspace unavailable',
-      body: 'This workspace is currently suspended. Please contact support for assistance.',
+      title: t('loginPage.error.suspendedTitle'),
+      body: t('loginPage.error.suspendedBody'),
     };
   }
   if (status === 403) {
     return {
       tone: 'error',
-      title: 'Unable to continue',
-      body: raw?.trim() || 'This account cannot sign in from this page.',
+      title: t('loginPage.error.unableContinue'),
+      body: raw?.trim() || t('loginPage.error.cannotSignIn'),
     };
   }
   if (status === 401 || msg.includes('invalid')) {
     return {
       tone: 'error',
-      title: 'Sign-in unsuccessful',
-      body: 'We could not verify that work email and password. Confirm your credentials and try again.',
+      title: t('loginPage.error.invalidTitle'),
+      body: t('loginPage.error.invalidBody'),
     };
   }
   return {
     tone: 'error',
-    title: 'Unable to sign in',
-    body: raw?.trim() || 'Something went wrong while signing in. Please try again in a moment.',
+    title: t('loginPage.error.unableTitle'),
+    body: raw?.trim() || t('loginPage.error.unableBody'),
   };
 }
 
@@ -230,7 +231,6 @@ function LoginForm() {
     let cancelled = false;
     (async () => {
       try {
-        // After invite activation: wipe any leftover Owner/demo session and always show login.
         if (justActivated && !isOperatorLogin) {
           await fetch('/api/platform/logout', { method: 'POST' }).catch(() => null);
           if (!cancelled) {
@@ -256,7 +256,6 @@ function LoginForm() {
           setOperatorSession(null);
           return;
         }
-        // Workspace login page
         if (role === 'SUPER_ADMIN' && !data.user?.tenantId) {
           setOperatorSession({
             email: data.user.email,
@@ -286,20 +285,20 @@ function LoginForm() {
     const nextErrors: { email?: string; password?: string } = {};
     const trimmed = email.trim();
     if (!trimmed) {
-      nextErrors.email = 'Work email is required';
+      nextErrors.email = t('loginPage.emailRequired');
     } else if (!EMAIL_RE.test(trimmed)) {
-      nextErrors.email = 'Enter a valid work email (example: name@company.com)';
+      nextErrors.email = t('loginPage.emailInvalid');
     }
     if (!password) {
-      nextErrors.password = 'Password is required';
+      nextErrors.password = t('loginPage.passwordRequired');
     } else if (password.length < 8) {
-      nextErrors.password = 'Password must be at least 8 characters';
+      nextErrors.password = t('loginPage.passwordMin');
     }
     setFieldErrors(nextErrors);
     if (nextErrors.email || nextErrors.password) {
       setModal({
         tone: 'error',
-        title: 'Please review your details',
+        title: t('loginPage.reviewDetails'),
         body: [nextErrors.email, nextErrors.password].filter(Boolean).join(' '),
       });
       return false;
@@ -324,8 +323,7 @@ function LoginForm() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const mapped = mapLoginError(res.status, data.error, data.code);
-        setModal(mapped);
+        setModal(mapLoginError(res.status, t, data.error, data.code));
         return;
       }
 
@@ -335,14 +333,23 @@ function LoginForm() {
         localStorage.removeItem('suiteRememberEmail');
       }
 
-      // Prefer API redirect (portal, change-password, or command center).
       const dest = data.redirect || (isOperatorLogin ? '/super-admin' : '/portal');
-      router.push(dest);
+      setModal({
+        tone: 'success',
+        title: t('loginPage.successTitle'),
+        body: isOperatorLogin
+          ? 'Opening the Platform Operator Command Center.'
+          : t('loginPage.successBodyWorkspace'),
+        primaryLabel: t('loginPage.continue'),
+      });
+      window.setTimeout(() => {
+        router.push(dest);
+      }, 650);
     } catch {
       setModal({
         tone: 'error',
-        title: 'Connection problem',
-        body: 'Unable to reach the sign-in service. Check your network connection and try again.',
+        title: t('loginPage.connectionTitle'),
+        body: t('loginPage.connectionBody'),
       });
     } finally {
       setLoading(false);
@@ -352,16 +359,16 @@ function LoginForm() {
   const handleSocialLogin = (provider: string) => {
     setModal({
       tone: 'info',
-      title: `${provider} sign-in`,
-      body: `${provider} authentication can be enabled by your administrator in environment and identity settings. Until then, use your work email and password.`,
+      title: t('loginPage.socialTitle', { provider }),
+      body: t('loginPage.socialBody', { provider }),
     });
   };
 
   const handleSsoLogin = () => {
     setModal({
       tone: 'info',
-      title: 'Enterprise SSO',
-      body: 'Single sign-on is configured per workspace. Sign in with your work email first, then ask your admin to enable SSO under Settings → Security.',
+      title: t('loginPage.ssoTitle'),
+      body: t('loginPage.ssoBody'),
     });
   };
 
@@ -375,9 +382,8 @@ function LoginForm() {
 
   return (
     <div className="min-h-screen flex overflow-x-hidden w-full bg-stone-50">
-      <AuthMessageModal modal={modal} onClose={() => setModal(null)} />
+      <AuthMessageModal modal={modal} onClose={() => setModal(null)} t={t} />
 
-      {/* Left — branding panel */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -394,14 +400,14 @@ function LoginForm() {
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center shadow-lg shadow-brand-500/30">
               <Shield className="w-5 h-5 text-white" />
             </div>
-            <span className="font-extrabold text-xl text-white">DevLumiq Suite</span>
+            <span className="font-extrabold text-xl text-white">{t('loginPage.brand')}</span>
           </Link>
           <Link
             href="/"
             className="group inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 hover:border-white/20 transition-all duration-300 backdrop-blur-sm"
           >
             <ArrowLeft className="w-4 h-4 text-stone-300 group-hover:-translate-x-1 transition-transform duration-300" />
-            <span className="text-sm font-semibold text-stone-200 group-hover:text-white">Back to website</span>
+            <span className="text-sm font-semibold text-stone-200 group-hover:text-white">{t('loginPage.backToWebsite')}</span>
           </Link>
         </div>
 
@@ -414,7 +420,7 @@ function LoginForm() {
           >
             {isOperatorLogin
               ? 'Secure access to your Command Center.'
-              : 'One login for hiring, people ops, and your workspace.'}
+              : t('loginPage.heroWorkspace')}
           </motion.h1>
           <motion.p
             initial={{ opacity: 0, y: 20 }}
@@ -439,9 +445,9 @@ function LoginForm() {
                   { icon: Shield, label: 'Security', desc: 'One-time setup' },
                 ]
               : [
-                  { icon: Users, label: 'ATS', desc: 'Hiring pipeline' },
-                  { icon: Building2, label: 'HRMS', desc: 'People ops' },
-                  { icon: BarChart3, label: 'Suite', desc: 'Unified workspace' },
+                  { icon: Users, label: t('loginPage.statAts'), desc: t('loginPage.statAtsDesc') },
+                  { icon: Building2, label: t('loginPage.statHrms'), desc: t('loginPage.statHrmsDesc') },
+                  { icon: BarChart3, label: t('loginPage.statSuite'), desc: t('loginPage.statSuiteDesc') },
                 ]
             ).map((stat) => (
               <div key={stat.label} className="bg-white/5 backdrop-blur-sm rounded-xl p-4 border border-white/10">
@@ -454,11 +460,10 @@ function LoginForm() {
         </div>
 
         <div className="relative text-stone-600 text-sm">
-          © {new Date().getFullYear()} DevLumiq Suite
+          © {new Date().getFullYear()} {t('loginPage.brand')}
         </div>
       </motion.div>
 
-      {/* Right — login card */}
       <motion.div
         initial={{ opacity: 0, x: 20 }}
         animate={{ opacity: 1, x: 0 }}
@@ -471,14 +476,14 @@ function LoginForm() {
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center">
                 <Shield className="w-5 h-5 text-white" />
               </div>
-              <span className="font-extrabold text-xl text-stone-900">DevLumiq Suite</span>
+              <span className="font-extrabold text-xl text-stone-900">{t('loginPage.brand')}</span>
             </div>
             <Link
               href="/"
               className="group inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-stone-100 hover:bg-stone-200 border border-stone-200 hover:border-stone-300 transition-all duration-300"
             >
               <ArrowLeft className="w-4 h-4 text-stone-500 group-hover:-translate-x-1 transition-transform duration-300" />
-              <span className="text-sm font-semibold text-stone-600 group-hover:text-stone-800">Back</span>
+              <span className="text-sm font-semibold text-stone-600 group-hover:text-stone-800">{t('loginPage.back')}</span>
             </Link>
           </div>
 
@@ -496,42 +501,40 @@ function LoginForm() {
                 </div>
               )}
               <h2 className="text-2xl sm:text-[1.75rem] font-extrabold tracking-tight text-stone-900">
-                {isOperatorLogin ? 'Command Center sign-in' : 'Workspace sign-in'}
+                {isOperatorLogin ? 'Command Center sign-in' : t('loginPage.workspaceTitle')}
               </h2>
               <p className="mt-1.5 text-stone-500 font-medium text-sm leading-relaxed">
                 {isOperatorLogin
                   ? 'Use the operator work email and password created during install setup.'
-                  : 'Sign in with your work email and password to open your workspace portal (ATS + HRMS hub).'}
+                  : t('loginPage.workspaceDesc')}
               </p>
               {!isOperatorLogin && justActivated && (
                 <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-950">
-                  <p className="font-semibold">Account activated</p>
+                  <p className="font-semibold">{t('loginPage.activatedTitle')}</p>
                   <p className="mt-1 text-emerald-900/80 leading-relaxed">
-                    Your password is set. Sign in below to open your workspace portal.
+                    {t('loginPage.activatedBody')}
                   </p>
                 </div>
               )}
               {!isOperatorLogin && operatorSession && (
                 <div className="mt-4 rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-sm text-stone-700">
-                  <p className="font-semibold text-stone-900">Almost there</p>
+                  <p className="font-semibold text-stone-900">{t('loginPage.almostThereTitle')}</p>
                   <p className="mt-1 text-stone-600 leading-relaxed">
-                    You are signed in as {operatorSession.email}, but a company workspace is not
-                    linked to this email yet. Create a workspace once, then open your portal from
-                    Workspace login.
+                    {t('loginPage.almostThereBody', { email: operatorSession.email })}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Link
                       href="/register"
                       className="px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700"
                     >
-                      Create workspace
+                      {t('loginPage.createWorkspace')}
                     </Link>
                     <button
                       type="button"
                       onClick={signOutOperator}
                       className="px-3 py-1.5 rounded-lg border border-stone-300 bg-white text-stone-800 text-xs font-semibold hover:bg-stone-100"
                     >
-                      Sign out
+                      {t('loginPage.signOut')}
                     </button>
                   </div>
                 </div>
@@ -541,7 +544,7 @@ function LoginForm() {
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               <div>
                 <label className="block text-sm font-semibold text-stone-700 mb-2">
-                  Work email
+                  {t('loginPage.email')}
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
@@ -553,7 +556,7 @@ function LoginForm() {
                       setEmail(e.target.value);
                       setFieldErrors((p) => ({ ...p, email: undefined }));
                     }}
-                    placeholder="name@company.com"
+                    placeholder={t('loginPage.emailPlaceholder')}
                     className={`w-full pl-11 pr-4 py-3.5 rounded-xl border bg-stone-50/50 focus:bg-white focus:ring-2 focus:ring-brand-500/15 outline-none font-medium text-stone-900 transition-all placeholder:text-stone-400 ${
                       fieldErrors.email ? 'border-red-400 focus:border-red-500' : 'border-stone-200 focus:border-brand-500'
                     }`}
@@ -565,12 +568,10 @@ function LoginForm() {
 
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="block text-sm font-semibold text-stone-700">Password</label>
-                  {!isOperatorLogin && (
-                    <Link href="/forgot-password" className="text-xs font-semibold text-brand-600 hover:text-brand-700">
-                      Forgot password?
-                    </Link>
-                  )}
+                  <label className="block text-sm font-semibold text-stone-700">{t('loginPage.password')}</label>
+                  <Link href="/forgot-password" className="text-xs font-semibold text-brand-600 hover:text-brand-700">
+                    {t('loginPage.forgotPassword')}
+                  </Link>
                 </div>
                 <div className="relative">
                   <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
@@ -582,7 +583,7 @@ function LoginForm() {
                       setPassword(e.target.value);
                       setFieldErrors((p) => ({ ...p, password: undefined }));
                     }}
-                    placeholder="Enter your password"
+                    placeholder={t('loginPage.passwordPlaceholder')}
                     className={`w-full pl-11 pr-12 py-3.5 rounded-xl border bg-stone-50/50 focus:bg-white focus:ring-2 focus:ring-brand-500/15 outline-none font-medium text-stone-900 transition-all placeholder:text-stone-400 ${
                       fieldErrors.password ? 'border-red-400 focus:border-red-500' : 'border-stone-200 focus:border-brand-500'
                     }`}
@@ -592,7 +593,7 @@ function LoginForm() {
                     type="button"
                     onClick={() => setShowPassword((p) => !p)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-lg text-stone-400 hover:text-stone-600 hover:bg-stone-100 transition-colors"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? t('loginPage.hidePassword') : t('loginPage.showPassword')}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -609,7 +610,7 @@ function LoginForm() {
                   className="rounded border-stone-300 text-brand-600 focus:ring-brand-500"
                 />
                 <label htmlFor="remember" className="ml-2 text-sm font-medium text-stone-600">
-                  Remember work email on this device
+                  {t('loginPage.rememberMe')}
                 </label>
               </div>
 
@@ -622,11 +623,11 @@ function LoginForm() {
                 {loading ? (
                   <>
                     <Loader2 className="w-5 h-5 animate-spin" />
-                    Verifying credentials…
+                    {t('loginPage.verifying')}
                   </>
                 ) : (
                   <>
-                    {isOperatorLogin ? 'Sign in to Command Center' : 'Open workspace portal'}
+                    {isOperatorLogin ? t('loginPage.operatorSignIn') : t('loginPage.openPortal')}
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
@@ -641,15 +642,15 @@ function LoginForm() {
                   </div>
                   <div className="relative flex justify-center">
                     <span className="bg-white px-3 text-[10px] sm:text-[11px] font-bold text-stone-400 uppercase tracking-[0.14em]">
-                      Other sign-in options
+                      {t('loginPage.otherOptions')}
                     </span>
                   </div>
                 </div>
                 <div className="grid grid-cols-4 gap-2 sm:gap-2.5">
                   <button
                     type="button"
-                    title="Continue with Google"
-                    aria-label="Continue with Google"
+                    title={t('loginPage.continueGoogle')}
+                    aria-label={t('loginPage.continueGoogle')}
                     onClick={() => handleSocialLogin('Google')}
                     disabled={loading}
                     className="group flex flex-col items-center justify-center gap-1.5 min-w-0 h-[4.25rem] px-1 rounded-xl border border-stone-200/90 bg-stone-50/60 hover:bg-white hover:border-stone-300 transition-all duration-200 disabled:opacity-50"
@@ -659,8 +660,8 @@ function LoginForm() {
                   </button>
                   <button
                     type="button"
-                    title="Continue with LinkedIn"
-                    aria-label="Continue with LinkedIn"
+                    title={t('loginPage.continueLinkedIn')}
+                    aria-label={t('loginPage.continueLinkedIn')}
                     onClick={() => handleSocialLogin('LinkedIn')}
                     disabled={loading}
                     className="group flex flex-col items-center justify-center gap-1.5 min-w-0 h-[4.25rem] px-1 rounded-xl border border-stone-200/90 bg-stone-50/60 hover:bg-white transition-all duration-200 disabled:opacity-50"
@@ -670,8 +671,8 @@ function LoginForm() {
                   </button>
                   <button
                     type="button"
-                    title="Continue with GitHub"
-                    aria-label="Continue with GitHub"
+                    title={t('loginPage.continueGitHub')}
+                    aria-label={t('loginPage.continueGitHub')}
                     onClick={() => handleSocialLogin('GitHub')}
                     disabled={loading}
                     className="group flex flex-col items-center justify-center gap-1.5 min-w-0 h-[4.25rem] px-1 rounded-xl border border-stone-200/90 bg-stone-50/60 hover:bg-white transition-all duration-200 disabled:opacity-50"
@@ -681,8 +682,8 @@ function LoginForm() {
                   </button>
                   <button
                     type="button"
-                    title="Continue with SSO"
-                    aria-label="Continue with SSO"
+                    title={t('loginPage.continueSso')}
+                    aria-label={t('loginPage.continueSso')}
                     onClick={handleSsoLogin}
                     disabled={loading}
                     className="group flex flex-col items-center justify-center gap-1.5 min-w-0 h-[4.25rem] px-1 rounded-xl border border-stone-200/90 bg-stone-50/60 hover:bg-white transition-all duration-200 disabled:opacity-50"
@@ -702,7 +703,7 @@ function LoginForm() {
                 </Link>
                 {' '}or{' '}
                 <Link href="/register" className="font-bold text-brand-600 hover:text-brand-700">
-                  create a workspace
+                  {t('loginPage.createWorkspace').toLowerCase()}
                 </Link>
                 .
               </p>
@@ -715,12 +716,12 @@ function LoginForm() {
                   </Link>
                 </p>
                 <p className="text-xs text-stone-400">
-                  Suite administrator?{' '}
+                  {t('loginPage.suiteAdmin')}{' '}
                   <Link
                     href="/login?redirect=/super-admin&role=operator"
                     className="font-semibold text-stone-600 underline hover:text-stone-800"
                   >
-                    Administration sign-in
+                    {t('loginPage.adminSignIn')}
                   </Link>
                 </p>
               </div>
@@ -728,10 +729,10 @@ function LoginForm() {
           </motion.div>
 
           <p className="text-center text-xs text-stone-400 mt-6">
-            By signing in, you agree to our{' '}
-            <Link href="/terms" className="underline hover:text-stone-600">Terms of Service</Link>{' '}
-            and{' '}
-            <Link href="/privacy" className="underline hover:text-stone-600">Privacy Policy</Link>
+            {t('loginPage.termsAgree')}{' '}
+            <Link href="/terms" className="underline hover:text-stone-600">{t('loginPage.terms')}</Link>{' '}
+            {t('loginPage.and')}{' '}
+            <Link href="/privacy" className="underline hover:text-stone-600">{t('loginPage.privacy')}</Link>
           </p>
         </div>
       </motion.div>

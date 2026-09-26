@@ -10,21 +10,82 @@ import { ChevronRight, ChevronLeft } from 'lucide-react';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import type { CalendarEventData } from './CalendarEventModal';
 
-interface FullCalendarClientProps {
-  events: { id: string; title: string; start: Date; end: Date; extendedProps?: { type?: string; candidate?: string } }[];
-  onEventClick?: (event: CalendarEventData) => void;
-}
-
-const EVENT_COLORS: Record<string, { bg: string; accent: string; text: string }> = {
-  interview: { bg: 'rgba(13,148,136,0.08)', accent: '#0d9488', text: '#0f766e' },
-  callback: { bg: 'rgba(217,119,6,0.08)', accent: '#d97706', text: '#b45309' },
-  offer: { bg: 'rgba(5,150,105,0.08)', accent: '#059669', text: '#047857' },
+export type FcEvent = {
+  id: string;
+  title: string;
+  start: Date;
+  end: Date;
+  extendedProps?: {
+    type?: string;
+    candidate?: string;
+    candidateId?: string | null;
+    position?: string | null;
+    jobId?: string | null;
+    location?: string | null;
+    videoLink?: string | null;
+    status?: string;
+    agenda?: string | null;
+  };
 };
 
-type ViewType = 'dayGridMonth' | 'timeGridWeek';
+interface FullCalendarClientProps {
+  events: FcEvent[];
+  onEventClick?: (event: CalendarEventData) => void;
+  onDateSelect?: (range: { start: Date; end: Date; allDay: boolean }) => void;
+  onEventDrop?: (payload: { id: string; start: Date; end: Date }) => void | Promise<void>;
+  editable?: boolean;
+  selectable?: boolean;
+}
 
-export default function FullCalendarClient({ events, onEventClick }: FullCalendarClientProps) {
-  const { locale } = useLocale();
+const EVENT_COLORS: Record<string, { accent: string }> = {
+  interview: { accent: '#0d9488' },
+  video: { accent: '#0d9488' },
+  phone: { accent: '#d97706' },
+  callback: { accent: '#d97706' },
+  onsite: { accent: '#0284c7' },
+  technical: { accent: '#7c3aed' },
+  panel: { accent: '#7c3aed' },
+  offer: { accent: '#059669' },
+};
+
+type ViewType = 'dayGridMonth' | 'timeGridWeek' | 'timeGridDay';
+
+function toEventData(info: {
+  event: {
+    id: string;
+    title: string | null;
+    start: Date | null;
+    end: Date | null;
+    extendedProps?: FcEvent['extendedProps'];
+  };
+}): CalendarEventData {
+  const ep = info.event.extendedProps || {};
+  return {
+    id: info.event.id,
+    title: info.event.title ?? '',
+    start: info.event.start ?? new Date(),
+    end: info.event.end ?? info.event.start ?? new Date(),
+    type: ep.type,
+    candidate: ep.candidate,
+    candidateId: ep.candidateId,
+    position: ep.position,
+    jobId: ep.jobId,
+    location: ep.location,
+    videoLink: ep.videoLink,
+    status: ep.status,
+    agenda: ep.agenda,
+  };
+}
+
+export default function FullCalendarClient({
+  events,
+  onEventClick,
+  onDateSelect,
+  onEventDrop,
+  editable = false,
+  selectable = false,
+}: FullCalendarClientProps) {
+  const { locale, t } = useLocale();
   const [isMobile, setIsMobile] = useState(false);
   const [currentView, setCurrentView] = useState<ViewType>('dayGridMonth');
   const [currentTitle, setCurrentTitle] = useState('');
@@ -40,10 +101,11 @@ export default function FullCalendarClient({ events, onEventClick }: FullCalenda
   useEffect(() => {
     const timer = setTimeout(() => {
       const api = calendarRef.current?.getApi();
-      if (api && isMobile) {
+      if (!api) return;
+      if (isMobile) {
         api.changeView('timeGridWeek');
         setCurrentView('timeGridWeek');
-      } else if (api && !isMobile) {
+      } else {
         api.changeView('dayGridMonth');
         setCurrentView('dayGridMonth');
       }
@@ -51,7 +113,7 @@ export default function FullCalendarClient({ events, onEventClick }: FullCalenda
     return () => clearTimeout(timer);
   }, [isMobile]);
 
-  const handleViewChange = useCallback((view: 'today' | 'dayGridMonth' | 'timeGridWeek') => {
+  const handleViewChange = useCallback((view: 'today' | ViewType) => {
     const api = calendarRef.current?.getApi();
     if (!api) return;
     if (view === 'today') {
@@ -77,7 +139,7 @@ export default function FullCalendarClient({ events, onEventClick }: FullCalenda
               type="button"
               onClick={() => calendarRef.current?.getApi().prev()}
               className="p-2 rounded-lg hover:bg-stone-200/60 active:bg-stone-300/60 transition-colors touch-manipulation"
-              aria-label="Previous"
+              aria-label={t('calendar.aria.prev')}
             >
               <ChevronLeft className="w-5 h-5 text-stone-600" />
             </button>
@@ -88,25 +150,29 @@ export default function FullCalendarClient({ events, onEventClick }: FullCalenda
               type="button"
               onClick={() => calendarRef.current?.getApi().next()}
               className="p-2 rounded-lg hover:bg-stone-200/60 active:bg-stone-300/60 transition-colors touch-manipulation"
-              aria-label="Next"
+              aria-label={t('calendar.aria.next')}
             >
               <ChevronRight className="w-5 h-5 text-stone-600" />
             </button>
           </div>
           <div className="flex rounded-xl bg-stone-200/60 p-1 gap-0.5 w-full overflow-hidden">
-            {(['today', 'dayGridMonth', 'timeGridWeek'] as const).map((view) => {
-              const label = view === 'today' ? 'Today' : view === 'dayGridMonth' ? 'Month' : 'Week';
-              const isActive =
-                view === 'today' ? false : currentView === view;
+            {(['today', 'dayGridMonth', 'timeGridWeek', 'timeGridDay'] as const).map((view) => {
+              const label =
+                view === 'today'
+                  ? t('calendar.view.today')
+                  : view === 'dayGridMonth'
+                    ? t('calendar.view.month')
+                    : view === 'timeGridWeek'
+                      ? t('calendar.view.week')
+                      : t('calendar.view.day');
+              const isActive = view !== 'today' && currentView === view;
               return (
                 <button
                   key={view}
                   type="button"
                   onClick={() => handleViewChange(view)}
                   className={`flex-1 min-w-0 py-2.5 rounded-lg text-sm font-medium transition-all touch-manipulation ${
-                    isActive
-                      ? 'bg-white text-brand-700 shadow-sm'
-                      : 'text-stone-600 hover:text-stone-800'
+                    isActive ? 'bg-white text-brand-700 shadow-sm' : 'text-stone-600 hover:text-stone-800'
                   }`}
                 >
                   {label}
@@ -117,65 +183,127 @@ export default function FullCalendarClient({ events, onEventClick }: FullCalenda
         </div>
       )}
       <div className={isMobile ? 'calendar-ats-mobile-toolbar' : ''}>
-      <FullCalendar
-      ref={calendarRef}
-      plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
-      locales={allLocales}
-      locale={locale}
-      initialView={isMobile ? 'timeGridWeek' : 'dayGridMonth'}
-      headerToolbar={
-        isMobile
-          ? false
-          : { left: 'prev,next', center: 'title', right: 'today dayGridMonth,timeGridWeek' }
-      }
-      datesSet={handleDatesSet}
-      events={events.map((e) => {
-        const type = e.extendedProps?.type ?? 'interview';
-        return { ...e, extendedProps: { ...e.extendedProps, type } };
-      })}
-      eventDisplay="block"
-      height="auto"
-      contentHeight={isMobile ? 320 : 460}
-      firstDay={0}
-      slotMinTime="06:00:00"
-      slotMaxTime="22:00:00"
-      nowIndicator
-      dayMaxEvents={3}
-      moreLinkClick="popover"
-      dayHeaderFormat={isMobile ? { weekday: 'short' } : { weekday: 'long' }}
-      slotLabelFormat={isMobile ? { hour: '2-digit', minute: '2-digit' } : { hour: '2-digit', minute: '2-digit' }}
-      buttonText={{ today: 'Today', month: 'Month', week: 'Week' }}
-      eventClick={(info) => {
-        info.jsEvent.preventDefault();
-        onEventClick?.({
-          id: info.event.id,
-          title: info.event.title ?? '',
-          start: info.event.start ?? new Date(),
-          end: info.event.end ?? new Date(),
-          type: info.event.extendedProps?.type,
-          candidate: info.event.extendedProps?.candidate,
-        });
-      }}
-      eventClassNames={(arg) => {
-        const type = arg.event.extendedProps?.type ?? 'interview';
-        return [`fc-event-type-${type}`, 'enterprise-event'];
-      }}
-      eventContent={(arg) => {
-        const type = arg.event.extendedProps?.type ?? 'interview';
-        const colors = EVENT_COLORS[type] ?? EVENT_COLORS.interview;
-        const timeStr = arg.timeText ? `${arg.timeText} · ` : '';
-        return (
-          <div
-            className="enterprise-event-chip flex items-center gap-1.5 w-full min-h-[26px] px-2 py-1 rounded border-l-2 hover:opacity-90 transition-opacity cursor-pointer text-left"
-            style={{ borderLeftColor: colors.accent }}
-          >
-            <span className="text-[11px] font-semibold text-stone-600 flex-shrink-0">{timeStr}</span>
-            <span className="text-[11px] font-medium text-stone-800 truncate flex-1">{arg.event.title}</span>
-            <ChevronRight className="w-3 h-3 text-stone-400 flex-shrink-0" />
-          </div>
-        );
-      }}
-    />
+        <FullCalendar
+          ref={calendarRef}
+          plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+          locales={allLocales}
+          locale={locale}
+          initialView={isMobile ? 'timeGridWeek' : 'dayGridMonth'}
+          headerToolbar={
+            isMobile
+              ? false
+              : {
+                  left: 'prev,next today',
+                  center: 'title',
+                  right: 'dayGridMonth,timeGridWeek,timeGridDay',
+                }
+          }
+          datesSet={handleDatesSet}
+          events={events.map((e) => {
+            const type = e.extendedProps?.type ?? 'interview';
+            const cancelled = e.extendedProps?.status === 'cancelled';
+            return {
+              ...e,
+              classNames: cancelled ? ['fc-event-cancelled'] : [],
+              extendedProps: { ...e.extendedProps, type },
+            };
+          })}
+          eventDisplay="block"
+          height="auto"
+          contentHeight={isMobile ? 340 : 520}
+          firstDay={0}
+          slotMinTime="07:00:00"
+          slotMaxTime="21:00:00"
+          nowIndicator
+          dayMaxEvents={3}
+          moreLinkClick="popover"
+          selectable={selectable}
+          selectMirror={selectable}
+          editable={editable}
+          eventStartEditable={editable}
+          eventDurationEditable={editable}
+          longPressDelay={250}
+          select={(info) => {
+            onDateSelect?.({ start: info.start, end: info.end, allDay: info.allDay });
+            info.view.calendar.unselect();
+          }}
+          dateClick={(info) => {
+            if (!selectable || !onDateSelect) return;
+            if (info.view.type === 'dayGridMonth') {
+              const start = new Date(info.date);
+              start.setHours(10, 0, 0, 0);
+              const end = new Date(start.getTime() + 60 * 60 * 1000);
+              onDateSelect({ start, end, allDay: false });
+            }
+          }}
+          eventDrop={async (info) => {
+            if (!onEventDrop || !info.event.start) {
+              info.revert();
+              return;
+            }
+            try {
+              await onEventDrop({
+                id: info.event.id,
+                start: info.event.start,
+                end: info.event.end ?? new Date(info.event.start.getTime() + 60 * 60 * 1000),
+              });
+            } catch {
+              info.revert();
+            }
+          }}
+          eventResize={async (info) => {
+            if (!onEventDrop || !info.event.start) {
+              info.revert();
+              return;
+            }
+            try {
+              await onEventDrop({
+                id: info.event.id,
+                start: info.event.start,
+                end: info.event.end ?? new Date(info.event.start.getTime() + 60 * 60 * 1000),
+              });
+            } catch {
+              info.revert();
+            }
+          }}
+          dayHeaderFormat={isMobile ? { weekday: 'short' } : { weekday: 'short' }}
+          buttonText={{
+            today: t('calendar.view.today'),
+            month: t('calendar.view.month'),
+            week: t('calendar.view.week'),
+            day: t('calendar.view.day'),
+          }}
+          eventClick={(info) => {
+            info.jsEvent.preventDefault();
+            onEventClick?.(toEventData(info));
+          }}
+          eventClassNames={(arg) => {
+            const type = arg.event.extendedProps?.type ?? 'interview';
+            const cancelled = arg.event.extendedProps?.status === 'cancelled';
+            return [`fc-event-type-${type}`, 'enterprise-event', cancelled ? 'fc-event-cancelled' : ''].filter(
+              Boolean,
+            );
+          }}
+          eventContent={(arg) => {
+            const type = arg.event.extendedProps?.type ?? 'interview';
+            const colors = EVENT_COLORS[type] ?? EVENT_COLORS.interview;
+            const timeStr = arg.timeText ? `${arg.timeText} · ` : '';
+            const candidate = arg.event.extendedProps?.candidate as string | undefined;
+            return (
+              <div
+                className="enterprise-event-chip flex items-center gap-1.5 w-full min-h-[26px] px-2 py-1 rounded border-l-2 hover:opacity-90 transition-opacity cursor-pointer text-left"
+                style={{ borderLeftColor: colors.accent }}
+              >
+                <span className="text-[11px] font-semibold text-stone-600 flex-shrink-0">{timeStr}</span>
+                <span className="text-[11px] font-medium text-stone-800 truncate flex-1">
+                  {arg.event.title}
+                  {candidate ? ` · ${candidate}` : ''}
+                </span>
+                <ChevronRight className="w-3 h-3 text-stone-400 flex-shrink-0" />
+              </div>
+            );
+          }}
+        />
       </div>
     </React.Fragment>
   );

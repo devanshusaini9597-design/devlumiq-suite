@@ -11,10 +11,11 @@ import { assertModuleEnabled } from '@/lib/tenant-modules';
 export const POST = withPermission('CREATE_JOB', async (request: NextRequest, _ctx, session) => {
   try {
     // Plan feature gate: AI JD generation requires AI-enabled plan
-    if (session?.organizationId) {
+    const aiReady = await isAIEnabledForOrg(session?.organizationId);
+    if (session?.organizationId && !aiReady) {
       const { plan } = await getPlanContext(session.organizationId);
       if (!hasFeature(plan, 'ai')) {
-        return NextResponse.json({ error: 'AI features require a STARTER or higher plan.', code: 'PLAN_UPGRADE_REQUIRED' }, { status: 403 });
+        return NextResponse.json({ error: 'AI features require a STARTER or higher plan, or an OpenAI key in Settings → API Keys.', code: 'PLAN_UPGRADE_REQUIRED' }, { status: 403 });
       }
       const moduleGate = await assertModuleEnabled(session.organizationId, 'PREMIUM_AI');
       if (moduleGate) return moduleGate;

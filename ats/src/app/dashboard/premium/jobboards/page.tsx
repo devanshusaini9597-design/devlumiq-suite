@@ -16,6 +16,32 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import PageHeader from '@/components/ui/PageHeader';
+import PageShell from '@/components/ui/PageShell';
+import StatCard from '@/components/ui/StatCard';
+import { PageTour, type PageTourStep } from '@/components/dashboard/PageTour';
+import Link from 'next/link';
+
+const TOUR_STEPS: PageTourStep[] = [
+  {
+    id: 'welcome',
+    title: 'Job board distribution',
+    body: 'Select a live role, then post to LinkedIn, Indeed, Naukri, or your careers page. Partner boards need keys in Settings → Integrations.',
+    target: '[data-tour="jb-header"]',
+  },
+  {
+    id: 'job',
+    title: 'Choose the role',
+    body: 'The list is loaded from your job library. Publishing uses that role’s title, location, and description.',
+    target: '[data-tour="jb-job"]',
+  },
+  {
+    id: 'boards',
+    title: 'Boards and status',
+    body: 'Connect & Post writes a real board record. Refresh pulls the latest posting status for the selected job.',
+    target: '[data-tour="jb-boards"]',
+  },
+];
 
 interface Job {
   id: string;
@@ -235,6 +261,7 @@ function JobBoardsPage() {
   const [disconnecting, setDisconnecting] = useState<string | null>(null);
   const [confirmDisconnect, setConfirmDisconnect] = useState<{ boardId: string; boardName: string } | null>(null);
   const [showQuickPost, setShowQuickPost] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const jobDropdownRef = useRef<HTMLDivElement>(null);
   const toast = useToast();
 
@@ -249,9 +276,36 @@ function JobBoardsPage() {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
+  const applyPostings = (postings: Array<{ board?: string; status?: string; postUrl?: string | null }>) => {
+    setBoards((prev) =>
+      prev.map((b) => {
+        const match = postings.find((p) => String(p.board || '').toLowerCase() === b.id);
+        if (!match) return b;
+        const live = String(match.status || '').toLowerCase() === 'published';
+        return {
+          ...b,
+          connected: live || b.id === 'website',
+          postUrl: match.postUrl || b.postUrl,
+        };
+      }),
+    );
+  };
+
+  const loadPostings = async (jobId: string) => {
+    try {
+      const res = await fetch(`/api/jobboards/post?jobId=${encodeURIComponent(jobId)}`, { credentials: 'include' });
+      const data = await res.json().catch(() => []);
+      if (res.ok && Array.isArray(data)) applyPostings(data);
+    } catch { /* ignore */ }
+  };
+
   useEffect(() => {
     fetchJobs();
   }, []);
+
+  useEffect(() => {
+    if (selectedJob?.id) void loadPostings(selectedJob.id);
+  }, [selectedJob?.id]);
 
   const fetchJobs = async () => {
     try {
@@ -302,18 +356,13 @@ function JobBoardsPage() {
 
     setPosting(boardId);
     try {
-      if (boardId === 'website') {
-        toast.success('Live on careers page', `${selectedJob.title} is already public at /careers`);
-        return;
-      }
-
       const res = await fetch('/api/jobboards/post', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({
           jobId: selectedJob.id,
-          boards: [boardId.toUpperCase()],
+          boards: [boardId === 'website' ? 'WEBSITE' : boardId.toUpperCase()],
         }),
       });
 
@@ -324,19 +373,20 @@ function JobBoardsPage() {
 
       const boardName = boards.find(b => b.id === boardId)?.name || boardId;
       const live = !!data.postings?.[0]?.live;
+      const postUrl = data.postings?.[0]?.postUrl as string | undefined;
       toast.success(
         live ? `Posted to ${boardName}` : `Staged on ${boardName}`,
         live
-          ? `${selectedJob.title} is now live`
+          ? (postUrl ? `${selectedJob.title} — ${postUrl}` : `${selectedJob.title} is now live`)
           : 'Add BYOK keys in Settings → Integrations for live partner APIs',
       );
       setBoards(prev => prev.map(b =>
         b.id === boardId
           ? {
               ...b,
-              connected: live,
+              connected: live || b.id === 'website',
               clicks: b.clicks + 1,
-              postUrl: data.postings?.[0]?.postUrl || b.postUrl,
+              postUrl: postUrl || b.postUrl,
             }
           : b
       ));
@@ -349,21 +399,28 @@ function JobBoardsPage() {
 
   const syncBoard = async (boardId: string) => {
     if (!selectedJob) {
-      toast.error('Please select a job first');
+      toast.error('Select a job first');
       return;
     }
     setPosting(boardId);
     try {
-      await new Promise(r => setTimeout(r, 1200));
+      await loadPostings(selectedJob.id);
       const boardName = boards.find(b => b.id === boardId)?.name || boardId;
-      toast.success(`${boardName} synced`, 'Job listing updated successfully');
-      setBoards(prev => prev.map(b =>
-        b.id === boardId ? { ...b, clicks: b.clicks + Math.floor(Math.random() * 5) } : b
-      ));
+      toast.success(`${boardName} refreshed`, 'Latest posting status loaded from the server.');
     } catch {
-      toast.error('Sync failed');
+      toast.error('Refresh unsuccessful');
     } finally {
       setPosting(null);
+    }
+  };
+
+  const refreshAll = async () => {
+    setRefreshing(true);
+    try {
+      await fetchJobs();
+      if (selectedJob?.id) await loadPostings(selectedJob.id);
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -393,68 +450,66 @@ function JobBoardsPage() {
   const availableBoards = boards.filter(b => !b.connected);
 
   return (
+    <PageShell>
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       className="space-y-6"
     >
-      {/* ── Integration Notice ────────────────────────────────────────── */}
+      <PageTour steps={TOUR_STEPS} storageKey="ats-jobboards-tour-seen-v1" />
+
+      <div data-tour="jb-header">
+        <PageHeader
+          icon={Share2}
+          title="Job board integrations"
+          subtitle="Distribute a published role to partner boards or your careers page. LinkedIn, Indeed, and Naukri require API keys in Settings."
+        >
+          <Link
+            href="/dashboard/settings/integrations"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-stone-200 bg-white text-sm font-semibold text-stone-700"
+          >
+            Integrations
+          </Link>
+          <button
+            type="button"
+            onClick={() => void refreshAll()}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-stone-200 bg-white text-sm font-semibold text-stone-700"
+          >
+            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => {
+              if (!selectedJob) { toast.error('Select a job first'); return; }
+              setShowQuickPost(true);
+            }}
+            disabled={posting !== null}
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-brand-600 to-teal-500 text-white rounded-xl font-semibold text-sm disabled:opacity-50"
+          >
+            <Zap className="w-4 h-4" />
+            Quick post
+          </motion.button>
+        </PageHeader>
+      </div>
+
       <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-sm">
         <AlertCircle className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
-        <div>
-          <span className="font-semibold text-amber-800">LinkedIn / Indeed / Naukri need BYOK keys in Settings → Integrations. </span>
-          <span className="text-amber-700">
-            LinkedIn, Indeed, and other third-party boards are on the public roadmap — not live yet.
-            Your built-in careers page is available today for public job listings.
-          </span>
-        </div>
+        <p className="text-amber-800">
+          <span className="font-semibold">Careers page is live today.</span>{' '}
+          Partner APIs post when you have BYOK keys. Without keys, the ATS still records a staged board posting for the selected role.
+        </p>
       </div>
 
-      {/* ── Header ──────────────────────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-3 rounded-xl bg-gradient-to-br from-rose-500 to-red-600 shadow-lg shadow-rose-500/25">
-            <Share2 className="w-6 h-6 text-white" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-stone-900">Job Board Integrations</h1>
-            <p className="text-stone-500 text-sm">Post to multiple platforms and track performance</p>
-          </div>
-        </div>
-        <motion.button
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-          onClick={() => {
-            if (!selectedJob) { toast.error('Select a job first'); return; }
-            setShowQuickPost(true);
-          }}
-          disabled={posting !== null}
-          className="hidden sm:flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-brand-600 to-teal-500 text-white rounded-xl font-semibold text-sm shadow-md shadow-brand-500/20 hover:shadow-lg hover:shadow-brand-500/30 transition-all disabled:opacity-50"
-        >
-          <Zap className="w-4 h-4" />
-          Quick Post
-        </motion.button>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <StatCard label="Clicks" value={totalClicks} icon={Activity} iconClassName="text-sky-600 bg-sky-50" sub="Tracked locally" />
+        <StatCard label="Applications" value={totalApplications} icon={Users} iconClassName="text-emerald-600 bg-emerald-50" sub="Board-reported" />
+        <StatCard label="Active boards" value={`${activeBoards}/${boards.length}`} icon={Link2} iconClassName="text-amber-600 bg-amber-50" sub="Connected" />
+        <StatCard label="Conversion" value={`${conversionRate}%`} icon={Target} iconClassName="text-violet-600 bg-violet-50" sub="Apps / clicks" />
       </div>
 
-      {/* ── Stats Row ───────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {[
-          { icon: Activity, label: 'Total Clicks', value: totalClicks.toLocaleString(), gradient: 'from-blue-500 to-indigo-600', bg: 'from-blue-50 to-indigo-50', border: 'border-blue-100', text: 'text-blue-600' },
-          { icon: Users, label: 'Applications', value: totalApplications.toString(), gradient: 'from-emerald-500 to-teal-600', bg: 'from-emerald-50 to-teal-50', border: 'border-emerald-100', text: 'text-emerald-600' },
-          { icon: Link2, label: 'Active Boards', value: `${activeBoards} / ${boards.length}`, gradient: 'from-amber-500 to-orange-500', bg: 'from-amber-50 to-orange-50', border: 'border-amber-100', text: 'text-amber-600' },
-          { icon: Target, label: 'Conversion Rate', value: `${conversionRate}%`, gradient: 'from-purple-500 to-violet-600', bg: 'from-purple-50 to-violet-50', border: 'border-purple-100', text: 'text-purple-600' },
-        ].map((stat) => (
-          <div key={stat.label} className={`p-4 rounded-xl bg-gradient-to-br ${stat.bg} border ${stat.border} relative overflow-hidden`}>
-            <div className={`absolute top-0 right-0 w-16 h-16 bg-gradient-to-br ${stat.gradient} opacity-5 rounded-full translate-x-4 -translate-y-4 pointer-events-none`} />
-            <stat.icon className={`w-5 h-5 ${stat.text} mb-2`} />
-            <p className="text-2xl font-bold text-stone-900">{stat.value}</p>
-            <p className="text-xs text-stone-500 font-medium">{stat.label}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* ── Job Selector ────────────────────────────────────────────────── */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-white border border-stone-200 shadow-sm">
+      <div data-tour="jb-job" className="p-4 sm:p-5 rounded-2xl bg-white border border-stone-200 shadow-sm">
         <div className="flex items-center justify-between mb-3">
           <h3 className="font-bold text-stone-900 flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-brand-100 flex items-center justify-center">
@@ -577,7 +632,7 @@ function JobBoardsPage() {
         )}
       </div>
 
-      {/* ── Connected Boards ────────────────────────────────────────────── */}
+      <div data-tour="jb-boards" className="space-y-6">
       {connectedBoards.length > 0 && (
         <div>
           <div className="flex items-center gap-2 mb-3">
@@ -772,6 +827,7 @@ function JobBoardsPage() {
           </div>
         </div>
       )}
+      </div>
 
       {/* ── Quick Post Modal ────────────────────────────────────────────── */}
       <AnimatePresence>
@@ -897,6 +953,7 @@ function JobBoardsPage() {
         )}
       </AnimatePresence>
     </motion.div>
+    </PageShell>
   );
 }
 

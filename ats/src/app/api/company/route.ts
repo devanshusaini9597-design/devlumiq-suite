@@ -1,11 +1,37 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { withAuth, withPermission } from '@/lib/with-permission';
+import { withOrg, withOrgPermission } from '@/lib/with-permission';
+import { getPlanContext } from '@/lib/with-plan';
+import { hasFeature } from '@/lib/plan-limits';
 
-// GET /api/company - Get company profile
-export const GET = withAuth(async () => {
+function normalizeWebsite(raw: unknown): string | null | undefined {
+  if (raw === undefined) return undefined;
+  if (raw === null || raw === '') return null;
+  const s = String(raw).trim();
+  if (!s) return null;
+  if (!/^https?:\/\//i.test(s)) return `https://${s}`;
   try {
-    const company = await prisma.company.findFirst({
+    // eslint-disable-next-line no-new
+    new URL(s);
+    return s;
+  } catch {
+    return undefined; // signal invalid
+  }
+}
+
+function slugify(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
+    .slice(0, 80) || 'workspace';
+}
+
+// GET /api/company — tenant-scoped company profile
+export const GET = withOrg(async (_req, _ctx, session) => {
+  try {
+    const company = await prisma.company.findUnique({
+      where: { id: session.organizationId! },
       include: {
         benefits: { orderBy: { sortOrder: 'asc' } },
         teamMembers: { orderBy: { sortOrder: 'asc' } },
@@ -24,16 +50,34 @@ export const GET = withAuth(async () => {
   }
 });
 
-// POST /api/company - Create or update company profile
-export const POST = withPermission('MANAGE_COMPANY', async (request: NextRequest) => {
+// POST /api/company — update this tenant's company profile (create only if missing for org)
+export const POST = withOrgPermission('MANAGE_COMPANY', async (request: NextRequest, _ctx, session) => {
   try {
     const data = await request.json();
-    
+    const orgId = session.organizationId!;
+
+    const { plan } = await getPlanContext(orgId);
+    if (!hasFeature(plan, 'whiteLabel')) {
+      // Basic branding (logo/colors) stays available; Enterprise-only fields are stripped.
+      delete data.customCss;
+      delete data.customDomain;
+    }
+
+    const websiteNorm = normalizeWebsite(data.website);
+    if (data.website !== undefined && websiteNorm === undefined) {
+      return NextResponse.json({ error: 'Invalid website URL' }, { status: 400 });
+    }
+
+    const name = typeof data.name === 'string' ? data.name.trim() : '';
+    if (!name) {
+      return NextResponse.json({ error: 'Company name is required' }, { status: 400 });
+    }
+
+    const slugRaw = typeof data.slug === 'string' ? data.slug.trim() : '';
+    const slug = slugRaw || slugify(name);
+
     const {
-      name,
-      slug,
       description,
-      website,
       logoUrl,
       faviconUrl,
       primaryColor,
@@ -62,14 +106,11 @@ export const POST = withPermission('MANAGE_COMPANY', async (request: NextRequest
       socialLinks,
     } = data;
 
-    // Check if company exists
-    const existing = await prisma.company.findFirst();
-
-    const companyData: any = {
+    const companyData: Record<string, unknown> = {
       name,
       slug,
       description,
-      website,
+      website: websiteNorm === undefined ? undefined : websiteNorm,
       logoUrl,
       faviconUrl,
       primaryColor,
@@ -95,89 +136,105 @@ export const POST = withPermission('MANAGE_COMPANY', async (request: NextRequest
       isPublished,
     };
 
-    let company;
+    // Strip undefined so Prisma doesn't overwrite with null unintentionally
+    for (const key of Object.keys(companyData)) {
+      if (companyData[key] === undefined) delete companyData[key];
+    }
 
+    const existing = await prisma.company.findUnique({ where: { id: orgId } });
+
+    let company;
     if (existing) {
-      // Update existing
+      // Slug uniqueness across tenants
+      if (slug && slug !== existing.slug) {
+        const clash = await prisma.company.findFirst({
+          where: { slug, NOT: { id: orgId } },
+          select: { id: true },
+        });
+        if (clash) {
+          return NextResponse.json({ error: 'That workspace URL slug is already taken' }, { status: 409 });
+        }
+      }
+
       company = await prisma.company.update({
-        where: { id: existing.id },
+        where: { id: orgId },
         data: companyData,
       });
 
-      // Update benefits
       if (benefits) {
-        await prisma.companyBenefit.deleteMany({ where: { companyId: existing.id } });
+        await prisma.companyBenefit.deleteMany({ where: { companyId: orgId } });
         if (benefits.length > 0) {
           await prisma.companyBenefit.createMany({
-            data: benefits.map((b: any, i: number) => ({
+            data: benefits.map((b: { title?: string; description?: string; icon?: string }, i: number) => ({
               title: b.title || '',
               description: b.description || '',
               icon: b.icon || '',
-              companyId: existing.id,
+              companyId: orgId,
               sortOrder: i,
             })),
           });
         }
       }
 
-      // Update team members
       if (teamMembers) {
-        await prisma.teamMember.deleteMany({ where: { companyId: existing.id } });
+        await prisma.teamMember.deleteMany({ where: { companyId: orgId } });
         if (teamMembers.length > 0) {
           await prisma.teamMember.createMany({
-            data: teamMembers.map((m: any, i: number) => ({
+            data: teamMembers.map((m: { name?: string; role?: string; bio?: string; photoUrl?: string }, i: number) => ({
               name: m.name || '',
               role: m.role || '',
               bio: m.bio || '',
               photoUrl: m.photoUrl || '',
-              companyId: existing.id,
+              companyId: orgId,
               sortOrder: i,
             })),
           });
         }
       }
 
-      // Update social links
       if (socialLinks) {
-        await prisma.companySocialLink.deleteMany({ where: { companyId: existing.id } });
+        await prisma.companySocialLink.deleteMany({ where: { companyId: orgId } });
         if (socialLinks.length > 0) {
           await prisma.companySocialLink.createMany({
-            data: socialLinks.map((l: any, i: number) => ({
+            data: socialLinks.map((l: { platform?: string; url?: string }, i: number) => ({
               platform: l.platform || '',
               url: l.url || '',
-              companyId: existing.id,
+              companyId: orgId,
               sortOrder: i,
             })),
           });
         }
       }
     } else {
-      // Create new
+      // Rare: org id exists on session but company row missing — create with that id
       company = await prisma.company.create({
         data: {
+          id: orgId,
           ...companyData,
+          name,
+          slug,
           benefits: benefits?.length > 0 ? {
             createMany: {
-              data: benefits.map((b: any, i: number) => ({
+              data: benefits.map((b: { title?: string; description?: string; icon?: string }, i: number) => ({
                 title: b.title || '', description: b.description || '', icon: b.icon || '', sortOrder: i,
               })),
             },
           } : undefined,
           teamMembers: teamMembers?.length > 0 ? {
             createMany: {
-              data: teamMembers.map((m: any, i: number) => ({
+              data: teamMembers.map((m: { name?: string; role?: string; bio?: string; photoUrl?: string }, i: number) => ({
                 name: m.name || '', role: m.role || '', bio: m.bio || '', photoUrl: m.photoUrl || '', sortOrder: i,
               })),
             },
           } : undefined,
           socialLinks: socialLinks?.length > 0 ? {
             createMany: {
-              data: socialLinks.map((l: any, i: number) => ({
+              data: socialLinks.map((l: { platform?: string; url?: string }, i: number) => ({
                 platform: l.platform || '', url: l.url || '', sortOrder: i,
               })),
             },
           } : undefined,
-        },
+        } as Parameters<typeof prisma.company.create>[0]['data'],
       });
     }
 
@@ -188,19 +245,26 @@ export const POST = withPermission('MANAGE_COMPANY', async (request: NextRequest
   }
 });
 
-// PATCH /api/company - Partial update
-export const PATCH = withPermission('MANAGE_COMPANY', async (request: NextRequest) => {
+// PATCH /api/company — partial update for this tenant only
+export const PATCH = withOrgPermission('MANAGE_COMPANY', async (request: NextRequest, _ctx, session) => {
   try {
     const data = await request.json();
-    const existing = await prisma.company.findFirst();
+    const orgId = session.organizationId!;
+    const existing = await prisma.company.findUnique({ where: { id: orgId } });
 
     if (!existing) {
       return NextResponse.json({ error: 'Company not found' }, { status: 404 });
     }
 
+    const { plan } = await getPlanContext(orgId);
+    if (!hasFeature(plan, 'whiteLabel')) {
+      delete data.customCss;
+      delete data.customDomain;
+    }
+
     const allowed: Record<string, unknown> = {};
     const scalarKeys = [
-      'name', 'slug', 'description', 'website', 'logoUrl', 'faviconUrl',
+      'name', 'slug', 'description', 'logoUrl', 'faviconUrl',
       'primaryColor', 'secondaryColor', 'accentColor', 'fontFamily', 'customCss',
       'metaTitle', 'metaDescription', 'ogImageUrl', 'twitterHandle', 'linkedinUrl',
       'heroTitle', 'heroSubtitle', 'heroBackground', 'showBenefits', 'showTeamPhotos',
@@ -209,6 +273,24 @@ export const PATCH = withPermission('MANAGE_COMPANY', async (request: NextReques
     ] as const;
     for (const k of scalarKeys) {
       if (data[k] !== undefined) allowed[k] = data[k];
+    }
+
+    if (data.website !== undefined) {
+      const websiteNorm = normalizeWebsite(data.website);
+      if (websiteNorm === undefined) {
+        return NextResponse.json({ error: 'Invalid website URL' }, { status: 400 });
+      }
+      allowed.website = websiteNorm;
+    }
+
+    if (typeof allowed.slug === 'string' && allowed.slug !== existing.slug) {
+      const clash = await prisma.company.findFirst({
+        where: { slug: allowed.slug as string, NOT: { id: orgId } },
+        select: { id: true },
+      });
+      if (clash) {
+        return NextResponse.json({ error: 'That workspace URL slug is already taken' }, { status: 409 });
+      }
     }
 
     if (data.careersFaq !== undefined) {
@@ -231,7 +313,7 @@ export const PATCH = withPermission('MANAGE_COMPANY', async (request: NextReques
     }
 
     const company = await prisma.company.update({
-      where: { id: existing.id },
+      where: { id: orgId },
       data: allowed,
     });
 

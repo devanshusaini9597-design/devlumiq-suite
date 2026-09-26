@@ -4,13 +4,19 @@ import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Building2, Image as ImageIcon, Sparkles, Users, Link2, Globe,
-  Plus, Trash2, Save, Check, Loader2, ChevronRight,
+  Plus, Trash2, Save, Check, Loader2,
   AlertCircle, ExternalLink, Eye, Heart,
   Twitter, Linkedin, Github, Facebook, Instagram, Youtube,
-  RefreshCw,
+  RefreshCw, ArrowLeft, ArrowRight, X,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
-import { useLocale } from '@/components/providers/LocaleProvider';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import PageHeader from '@/components/ui/PageHeader';
+import PageShell from '@/components/ui/PageShell';
+import StatCard from '@/components/ui/StatCard';
+import PremiumSelect from '@/components/ui/PremiumSelect';
+import { PageTour, type PageTourStep } from '@/components/dashboard/PageTour';
+import { PRODUCT_NAME } from '@/lib/product';
 
 /* ── Types ─────────────────────────────────────────────────────────────── */
 interface Benefit  { id?: string; icon: string; title: string; description: string; sortOrder?: number }
@@ -22,6 +28,7 @@ interface CompanyData {
   logoUrl: string; faviconUrl: string;
   primaryColor: string; secondaryColor: string; accentColor: string;
   fontFamily: string;
+  customCss: string; customDomain: string;
   heroTitle: string; heroSubtitle: string; heroBackground: string;
   showBenefits: boolean; showTeamPhotos: boolean; isPublished: boolean;
   metaTitle: string; metaDescription: string;
@@ -35,6 +42,7 @@ const EMPTY: CompanyData = {
   logoUrl: '', faviconUrl: '',
   primaryColor: '#0d9488', secondaryColor: '#14b8a6', accentColor: '#5eead4',
   fontFamily: 'inter',
+  customCss: '', customDomain: '',
   heroTitle: 'Join Our Team', heroSubtitle: '', heroBackground: '',
   showBenefits: true, showTeamPhotos: false, isPublished: false,
   metaTitle: '', metaDescription: '',
@@ -42,15 +50,15 @@ const EMPTY: CompanyData = {
   benefits: [], teamMembers: [], socialLinks: [],
 };
 
-const TABS = [
-  { id: 'brand',    label: 'Brand',      icon: Building2 },
-  { id: 'hero',     label: 'Hero',       icon: Sparkles },
-  { id: 'benefits', label: 'Benefits',   icon: Heart },
-  { id: 'team',     label: 'Team',       icon: Users },
-  { id: 'social',   label: 'Social',     icon: Link2 },
-  { id: 'seo',      label: 'SEO',        icon: Globe },
+const STEPS = [
+  { id: 'brand',    label: 'Brand',      hint: 'Name & identity', optional: false, icon: Building2 },
+  { id: 'hero',     label: 'Hero',       hint: 'Optional headline', optional: true, icon: Sparkles },
+  { id: 'benefits', label: 'Benefits',   hint: 'Add later if needed', optional: true, icon: Heart },
+  { id: 'team',     label: 'Team',       hint: 'Add later if needed', optional: true, icon: Users },
+  { id: 'social',   label: 'Social',     hint: 'Add later if needed', optional: true, icon: Link2 },
+  { id: 'seo',      label: 'SEO',        hint: 'Optional listing', optional: true, icon: Globe },
 ] as const;
-type TabId = (typeof TABS)[number]['id'];
+type TabId = (typeof STEPS)[number]['id'];
 
 const SOCIAL_PLATFORMS = ['LinkedIn', 'Twitter', 'GitHub', 'Facebook', 'Instagram', 'YouTube', 'Website', 'Other'];
 const SOCIAL_ICONS: Record<string, React.ElementType> = {
@@ -63,6 +71,21 @@ const FONT_OPTIONS = [
   { id: 'inter', label: 'Inter (Modern)' },
   { id: 'georgia', label: 'Georgia (Classic)' },
   { id: 'mono', label: 'Monospace (Tech)' },
+];
+
+const TOUR_STEPS: PageTourStep[] = [
+  {
+    id: 'welcome',
+    title: 'Company page',
+    body: 'Walk the careers brand in six optional steps. Save a step when you want, or skip and finish later.',
+    target: '[data-tour="co-header"]',
+  },
+  {
+    id: 'tabs',
+    title: 'Steps',
+    body: 'Only Brand needs a name to persist. Everything else can be skipped.',
+    target: '[data-tour="co-tabs"]',
+  },
 ];
 
 /* ── Shared UI helpers ─────────────────────────────────────────────────── */
@@ -109,13 +132,16 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: 
 /* ── Main Component ────────────────────────────────────────────────────── */
 export default function CompanyBuilder() {
   const toast = useToast();
-  const { t } = useLocale();
-  const [activeTab, setActiveTab] = useState<TabId>('brand');
+  const [step, setStep] = useState(0);
   const [data, setData] = useState<CompanyData>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [loadErr, setLoadErr] = useState('');
+  const [saveConfirm, setSaveConfirm] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [removeConfirm, setRemoveConfirm] = useState<null | { kind: 'benefit' | 'team' | 'social'; idx: number }>(null);
+  const activeTab = STEPS[step].id;
 
   /* ── Load existing company data ─────────────────────────────────────── */
   useEffect(() => {
@@ -143,8 +169,11 @@ export default function CompanyBuilder() {
     name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
   /* ── Save ───────────────────────────────────────────────────────────── */
-  const handleSave = async () => {
-    if (!data.name.trim()) { toast.error('Validation', 'Company name is required.'); return; }
+  const handleSave = async (label?: string) => {
+    if (!data.name.trim()) {
+      toast.error('Add a company name', 'Save Brand first, or skip this step and come back later.');
+      return false;
+    }
     setSaving(true);
     try {
       const res = await fetch('/api/company', {
@@ -154,13 +183,31 @@ export default function CompanyBuilder() {
         body: JSON.stringify({ ...data, slug: data.slug || toSlug(data.name) }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) { toast.error('Save failed', json?.error ?? 'Unexpected error'); return; }
-      setData((prev) => ({ ...prev, ...json, benefits: json.benefits ?? prev.benefits, teamMembers: json.teamMembers ?? prev.teamMembers, socialLinks: json.socialLinks ?? prev.socialLinks }));
+      if (!res.ok) { toast.error('Save failed', json?.error ?? 'Unexpected error'); return false; }
+      setData((prev) => ({
+        ...prev,
+        ...json,
+        benefits: json.benefits ?? prev.benefits,
+        teamMembers: json.teamMembers ?? prev.teamMembers,
+        socialLinks: json.socialLinks ?? prev.socialLinks,
+      }));
       setSaved(true);
-      toast.success('Company saved!', 'Your careers page has been updated.');
-      setTimeout(() => setSaved(false), 3500);
-    } catch { toast.error('Save failed', 'Network error. Please try again.'); }
+      toast.success(`${label || STEPS[step].label} saved`, 'Careers page updated for this step.');
+      setTimeout(() => setSaved(false), 2500);
+      return true;
+    } catch { toast.error('Save failed', 'Network error. Please try again.'); return false; }
     finally { setSaving(false); }
+  };
+
+  const goNext = () => setStep((s) => Math.min(STEPS.length - 1, s + 1));
+  const goBack = () => setStep((s) => Math.max(0, s - 1));
+  const skipStep = () => {
+    toast.info('Step skipped', 'You can finish this later. Nothing required to continue.');
+    goNext();
+  };
+  const saveThisStep = async (andNext = false) => {
+    const ok = await handleSave(STEPS[step].label);
+    if (ok && andNext) goNext();
   };
 
   /* ── Benefits helpers ───────────────────────────────────────────────── */
@@ -194,42 +241,40 @@ export default function CompanyBuilder() {
   }
 
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
-      {/* ── Page header ──────────────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center shadow-lg shadow-brand-500/25">
-            <Building2 className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <h1 className="text-xl font-extrabold text-stone-900">Company Builder</h1>
-            <p className="text-sm text-stone-500">Customize your public careers page</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
+    <PageShell>
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="space-y-5">
+      <PageTour steps={TOUR_STEPS} storageKey="ats-company-tour-seen-v1" />
+      <div data-tour="co-header">
+        <PageHeader
+          icon={Building2}
+          title="Company page"
+          subtitle="Six optional steps. Save a step when you are ready, or skip and finish later."
+        >
+          <button
+            type="button"
+            onClick={() => setPreviewOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-stone-200 bg-white text-sm font-semibold text-stone-700 hover:bg-stone-50"
+          >
+            <Eye className="w-4 h-4" />
+            Preview
+          </button>
           <a
             href="/careers"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-stone-200 bg-white text-sm font-semibold text-stone-700 hover:bg-stone-50 transition-colors shadow-sm"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-stone-200 bg-white text-sm font-semibold text-stone-700 hover:bg-stone-50"
           >
-            <Eye className="w-4 h-4" />
-            Preview Page
-            <ExternalLink className="w-3.5 h-3.5 text-stone-400" />
+            <ExternalLink className="w-3.5 h-3.5" />
+            Open /careers
           </a>
-          <motion.button
-            type="button" onClick={handleSave} disabled={saving}
-            whileHover={{ scale: saving ? 1 : 1.015 }} whileTap={{ scale: 0.97 }}
-            className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm transition-all shadow-lg ${
-              saved
-                ? 'bg-emerald-50 text-emerald-700 border-2 border-emerald-300 shadow-emerald-100'
-                : 'bg-gradient-to-r from-brand-600 to-teal-600 text-white shadow-brand-500/25 hover:shadow-brand-500/40 disabled:opacity-70'
-            }`}
-          >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : saved ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
-            {saving ? 'Saving…' : saved ? 'Saved!' : 'Save & Publish'}
-          </motion.button>
-        </div>
+        </PageHeader>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <StatCard label="Benefits" value={data.benefits.length} icon={Heart} iconClassName="text-rose-600 bg-rose-50" sub="On careers" />
+        <StatCard label="Team" value={data.teamMembers.length} icon={Users} iconClassName="text-brand-600 bg-brand-50" sub="Profiles" />
+        <StatCard label="Social links" value={data.socialLinks.length} icon={Link2} iconClassName="text-sky-600 bg-sky-50" sub="Channels" />
+        <StatCard label="Status" value={data.isPublished ? 'Live' : 'Draft'} icon={Globe} iconClassName="text-emerald-600 bg-emerald-50" sub={data.name || 'Unnamed'} />
       </div>
 
       {/* ── Error banner ─────────────────────────────────────────────── */}
@@ -240,43 +285,40 @@ export default function CompanyBuilder() {
         </div>
       )}
 
-      <div className="flex flex-col xl:flex-row gap-6">
-        {/* ── Tab sidebar ──────────────────────────────────────────────── */}
-        <aside className="xl:w-48 flex-shrink-0">
-          <nav className="rounded-2xl border border-stone-200/80 bg-white overflow-hidden shadow-[var(--shadow-card,0_2px_12px_rgba(0,0,0,.06))]">
-            {TABS.map((tb, idx) => {
-              const Icon = tb.icon;
-              const active = activeTab === tb.id;
-              return (
-                <button
-                  key={tb.id} type="button" onClick={() => setActiveTab(tb.id)}
-                  className={`w-full flex items-center gap-3 px-4 py-3.5 text-sm font-semibold transition-all ${
-                    idx !== TABS.length - 1 ? 'border-b border-stone-100' : ''
-                  } ${active ? 'bg-brand-50 text-brand-700' : 'text-stone-600 hover:bg-stone-50 hover:text-stone-900'}`}
-                >
-                  <Icon className={`w-4 h-4 flex-shrink-0 ${active ? 'text-brand-600' : 'text-stone-400'}`} />
-                  <span className="flex-1 text-left">{tb.label}</span>
-                  {active && <ChevronRight className="w-3.5 h-3.5 text-brand-400" />}
-                </button>
-              );
-            })}
-          </nav>
+      <div data-tour="co-tabs" className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
+        {STEPS.map((tb, idx) => {
+          const active = step === idx;
+          const done = idx < step;
+          return (
+            <button
+              key={tb.id}
+              type="button"
+              onClick={() => setStep(idx)}
+              className={`card-ats-bordered text-left px-3 py-3 min-w-0 ${
+                active ? 'border-brand-400 ring-1 ring-brand-200 bg-brand-50/40' : done ? 'border-emerald-200 bg-emerald-50/30' : 'hover:border-stone-300'
+              }`}
+            >
+              <div className="flex items-center gap-2 mb-1">
+                <span className={`w-6 h-6 rounded-lg text-[11px] font-bold flex items-center justify-center flex-shrink-0 ${
+                  active ? 'bg-brand-600 text-white' : done ? 'bg-emerald-600 text-white' : 'bg-white text-stone-500 border border-stone-200'
+                }`}>
+                  {done && !active ? <Check className="w-3.5 h-3.5" /> : idx + 1}
+                </span>
+                <span className="text-sm font-bold text-stone-900 truncate">{tb.label}</span>
+              </div>
+              <p className="text-[11px] text-stone-500 pl-8 truncate">{tb.optional ? 'Optional' : 'Needed to save'}</p>
+            </button>
+          );
+        })}
+      </div>
 
-          {/* Publish toggle */}
-          <div className="mt-4 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-[var(--shadow-card,0_2px_12px_rgba(0,0,0,.06))]">
-            <Toggle
-              label={data.isPublished ? '🟢 Published' : '⚪ Draft'}
-              checked={data.isPublished}
-              onChange={(v) => set('isPublished', v)}
-            />
-            <p className="text-[11px] text-stone-400 mt-2 text-center">
-              {data.isPublished ? 'Careers page is live' : 'Save to publish your page'}
-            </p>
+      <div className="max-w-3xl">
+        <div className="rounded-2xl border border-stone-200/80 bg-white shadow-sm overflow-hidden">
+          <div className="px-5 py-4 border-b border-stone-100">
+            <p className="text-sm font-bold text-stone-900">Step {step + 1} of {STEPS.length} · {STEPS[step].label}</p>
+            <p className="text-xs text-stone-500 mt-0.5">{STEPS[step].hint}. You can skip and complete this later.</p>
           </div>
-        </aside>
-
-        {/* ── Tab content ─────────────────────────────────────────────── */}
-        <div className="flex-1 min-w-0">
+          <div className="p-5 sm:p-7">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
@@ -284,7 +326,6 @@ export default function CompanyBuilder() {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -10 }}
               transition={{ duration: 0.16 }}
-              className="rounded-2xl border border-stone-200/80 bg-white p-6 sm:p-8 shadow-[var(--shadow-card,0_2px_12px_rgba(0,0,0,.06))]"
             >
 
               {/* ── BRAND TAB ─────────────────────────────────────────── */}
@@ -299,7 +340,7 @@ export default function CompanyBuilder() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     <Field label="Company Name *">
                       <input
-                        type="text" value={data.name} placeholder="DevLumiq"
+                        type="text" value={data.name} placeholder={PRODUCT_NAME}
                         onChange={(e) => { set('name', e.target.value); if (!data.slug) set('slug', toSlug(e.target.value)); }}
                         className={inputCls}
                       />
@@ -376,10 +417,37 @@ export default function CompanyBuilder() {
 
                   {/* Font */}
                   <Field label="Font Family">
-                    <select value={data.fontFamily} onChange={(e) => set('fontFamily', e.target.value)} className={inputCls}>
-                      {FONT_OPTIONS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-                    </select>
+                    <PremiumSelect
+                      value={data.fontFamily}
+                      onChange={(v) => set('fontFamily', v)}
+                      options={FONT_OPTIONS.map((f) => ({ value: f.id, label: f.label }))}
+                    />
                   </Field>
+
+                  <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-4 space-y-3">
+                    <p className="text-xs font-semibold text-teal-800">Enterprise white-label</p>
+                    <p className="text-[11px] text-teal-700/80 leading-relaxed">
+                      Custom domain and CSS require the Enterprise plan. Values are saved only when your plan includes white-label; otherwise the API strips them.
+                    </p>
+                    <Field label="Custom careers domain">
+                      <input
+                        type="text"
+                        value={data.customDomain}
+                        placeholder="jobs.yourcompany.com"
+                        onChange={(e) => set('customDomain', e.target.value.trim().toLowerCase())}
+                        className={inputCls}
+                      />
+                      <p className="text-[10px] text-stone-500 mt-1">Point a CNAME to your ATS host, then enter the hostname here (no https://).</p>
+                    </Field>
+                    <Field label="Custom CSS">
+                      <textarea
+                        value={data.customCss}
+                        placeholder={'.careers-hero { border-radius: 1rem; }'}
+                        onChange={(e) => set('customCss', e.target.value)}
+                        className={`${inputCls} min-h-[100px] font-mono text-xs`}
+                      />
+                    </Field>
+                  </div>
                 </div>
               )}
 
@@ -474,7 +542,7 @@ export default function CompanyBuilder() {
                                 <input type="text" value={b.title} placeholder="e.g. Health Insurance" onChange={(e) => setBenefit(idx, 'title', e.target.value)} className={inputCls} />
                               </div>
                             </div>
-                            <button type="button" onClick={() => removeBenefit(idx)} className="flex-shrink-0 mt-5 p-2 rounded-lg text-red-400 hover:text-red-600 hover:bg-red-50 transition-colors">
+                            <button type="button" onClick={() => setRemoveConfirm({ kind: 'benefit', idx })} className="flex-shrink-0 mt-5 p-2 rounded-lg text-red-400 hover:text-red-600 hover:bg-red-50 transition-colors">
                               <Trash2 className="w-4 h-4" />
                             </button>
                           </div>
@@ -542,7 +610,7 @@ export default function CompanyBuilder() {
                                 <input type="text" value={m.role} placeholder="Head of Engineering" onChange={(e) => setMember(idx, 'role', e.target.value)} className={inputCls} />
                               </div>
                             </div>
-                            <button type="button" onClick={() => removeMember(idx)} className="flex-shrink-0 p-2 rounded-lg text-red-400 hover:text-red-600 hover:bg-red-50 transition-colors">
+                            <button type="button" onClick={() => setRemoveConfirm({ kind: 'team', idx })} className="flex-shrink-0 p-2 rounded-lg text-red-400 hover:text-red-600 hover:bg-red-50 transition-colors">
                               <Trash2 className="w-4 h-4" />
                             </button>
                           </div>
@@ -600,20 +668,20 @@ export default function CompanyBuilder() {
                             <div className="flex-shrink-0 p-2.5 rounded-xl bg-stone-100 text-stone-500">
                               <Icon className="w-4 h-4" />
                             </div>
-                            <select
-                              value={s.platform}
-                              onChange={(e) => setSocial(idx, 'platform', e.target.value)}
-                              className="flex-shrink-0 px-3 py-3 rounded-xl border border-stone-200 bg-stone-50/50 font-medium text-stone-900 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
-                            >
-                              {SOCIAL_PLATFORMS.map((p) => <option key={p} value={p}>{p}</option>)}
-                            </select>
+                            <div className="w-40 flex-shrink-0">
+                              <PremiumSelect
+                                value={s.platform}
+                                onChange={(v) => setSocial(idx, 'platform', v)}
+                                options={SOCIAL_PLATFORMS.map((p) => ({ value: p, label: p }))}
+                              />
+                            </div>
                             <input
                               type="url" value={s.url}
                               placeholder="https://linkedin.com/company/yourcompany"
                               onChange={(e) => setSocial(idx, 'url', e.target.value)}
                               className={`flex-1 ${inputCls}`}
                             />
-                            <button type="button" onClick={() => removeSocial(idx)} className="flex-shrink-0 p-2.5 rounded-lg text-red-400 hover:text-red-600 hover:bg-red-50 transition-colors">
+                            <button type="button" onClick={() => setRemoveConfirm({ kind: 'social', idx })} className="flex-shrink-0 p-2.5 rounded-lg text-red-400 hover:text-red-600 hover:bg-red-50 transition-colors">
                               <Trash2 className="w-4 h-4" />
                             </button>
                           </motion.div>
@@ -642,7 +710,7 @@ export default function CompanyBuilder() {
                   />
 
                   <Field label="Meta Title">
-                    <input type="text" value={data.metaTitle ?? ''} placeholder="Careers at DevLumiq — Join Our Team" onChange={(e) => set('metaTitle', e.target.value)} className={inputCls} />
+                    <input type="text" value={data.metaTitle ?? ''} placeholder={`Careers at ${PRODUCT_NAME} — Join Our Team`} onChange={(e) => set('metaTitle', e.target.value)} className={inputCls} />
                     <p className="text-[11px] text-stone-400 mt-1">{(data.metaTitle ?? '').length} / 60 characters</p>
                   </Field>
 
@@ -683,31 +751,157 @@ export default function CompanyBuilder() {
               )}
             </motion.div>
           </AnimatePresence>
+          </div>
+          <div className="border-t border-stone-100 px-5 py-4 space-y-3">
+            {step === STEPS.length - 1 && (
+              <Toggle
+                label={data.isPublished ? 'Published on /careers' : 'Keep as draft (not public yet)'}
+                checked={data.isPublished}
+                onChange={(v) => set('isPublished', v)}
+              />
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={goBack}
+                disabled={step === 0}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-stone-200 text-sm font-semibold text-stone-700 disabled:opacity-40"
+              >
+                <ArrowLeft className="w-4 h-4" /> Back
+              </button>
+              {step < STEPS.length - 1 && (
+                <button
+                  type="button"
+                  onClick={skipStep}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-stone-200 text-sm font-semibold text-stone-600"
+                >
+                  Skip
+                </button>
+              )}
+              <div className="flex-1" />
+              <button
+                type="button"
+                onClick={() => void saveThisStep(false)}
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-stone-200 text-sm font-semibold text-stone-800 disabled:opacity-50"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                {saved ? 'Saved' : 'Save this step'}
+              </button>
+              {step < STEPS.length - 1 ? (
+                <button
+                  type="button"
+                  onClick={() => void saveThisStep(true)}
+                  disabled={saving}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-semibold disabled:opacity-50"
+                >
+                  Save & continue <ArrowRight className="w-4 h-4" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setSaveConfirm(true)}
+                  disabled={saving}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-semibold disabled:opacity-50"
+                >
+                  Finish
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* ── Bottom save bar ──────────────────────────────────────────── */}
-      <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl border border-stone-200/80 bg-white shadow-[var(--shadow-card,0_2px_12px_rgba(0,0,0,.06))]">
-        <div className="flex items-center gap-3 text-sm text-stone-500">
-          <div className="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0" />
-          Changes save to your live careers page at{' '}
-          <a href="/careers" target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline font-semibold">
-            /careers ↗
-          </a>
-        </div>
-        <motion.button
-          type="button" onClick={handleSave} disabled={saving}
-          whileHover={{ scale: saving ? 1 : 1.015 }} whileTap={{ scale: 0.97 }}
-          className={`inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${
-            saved
-              ? 'bg-emerald-50 text-emerald-700 border-2 border-emerald-300'
-              : 'bg-gradient-to-r from-brand-600 to-teal-600 text-white shadow-lg shadow-brand-500/25 hover:shadow-brand-500/40 disabled:opacity-70'
-          }`}
-        >
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : saved ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
-          {saving ? 'Saving…' : saved ? 'Saved!' : 'Save & Publish'}
-        </motion.button>
-      </div>
+      <AnimatePresence>
+        {previewOpen && (
+          <div className="fixed inset-0 z-[90] flex justify-end">
+            <motion.button
+              type="button"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-stone-900/40"
+              onClick={() => setPreviewOpen(false)}
+            />
+            <motion.aside
+              initial={{ x: 40, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: 40, opacity: 0 }}
+              className="relative w-full max-w-md h-full bg-white shadow-2xl overflow-y-auto"
+            >
+              <div className="flex items-center justify-between px-5 py-4 border-b border-stone-100">
+                <p className="text-sm font-bold text-stone-900">Careers preview</p>
+                <button type="button" onClick={() => setPreviewOpen(false)} className="p-2 rounded-lg hover:bg-stone-50">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-6" style={{ background: data.heroBackground || `linear-gradient(135deg, ${data.primaryColor}, ${data.secondaryColor})` }}>
+                <p className="text-xs font-semibold text-white/80 uppercase tracking-wide">{data.name || 'Company'}</p>
+                <h3 className="text-2xl font-bold text-white mt-1">{data.heroTitle || 'Join Our Team'}</h3>
+                <p className="text-sm text-white/90 mt-2">{data.heroSubtitle || data.description || 'Hero subtitle appears here.'}</p>
+              </div>
+              <div className="p-5 space-y-4">
+                <p className="text-sm text-stone-600">{data.description || 'Add a company description in Brand.'}</p>
+                {data.showBenefits && data.benefits.length > 0 && (
+                  <div className="grid grid-cols-2 gap-2">
+                    {data.benefits.slice(0, 6).map((b, i) => (
+                      <div key={i} className="card-ats-bordered p-3">
+                        <p className="text-sm font-semibold text-stone-900">{b.icon} {b.title || 'Benefit'}</p>
+                        <p className="text-xs text-stone-500 mt-1 line-clamp-2">{b.description || '—'}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {data.showTeamPhotos && data.teamMembers.length > 0 && (
+                  <div className="space-y-2">
+                    {data.teamMembers.slice(0, 4).map((m, i) => (
+                      <div key={i} className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-full bg-brand-100 text-brand-700 text-xs font-bold flex items-center justify-center">
+                          {(m.name || '?').slice(0, 1).toUpperCase()}
+                        </div>
+                        <div>
+                          <p className="text-sm font-semibold text-stone-900">{m.name || 'Team member'}</p>
+                          <p className="text-xs text-stone-500">{m.role || 'Role'}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
+      <ConfirmModal
+        open={saveConfirm}
+        title={data.isPublished ? 'Save and publish?' : 'Save company page?'}
+        description="Brand, hero, benefits, team, social, and SEO write together. Published pages update /careers immediately."
+        confirmLabel={data.isPublished ? 'Save & publish' : 'Save draft'}
+        cancelLabel="Cancel"
+        variant="primary"
+        loading={saving}
+        onConfirm={() => {
+          setSaveConfirm(false);
+          void handleSave();
+        }}
+        onClose={() => setSaveConfirm(false)}
+      />
+      <ConfirmModal
+        open={!!removeConfirm}
+        title="Remove this item?"
+        description="It will stay gone after you save the company page."
+        confirmLabel="Remove"
+        cancelLabel="Cancel"
+        variant="danger"
+        onConfirm={() => {
+          if (removeConfirm?.kind === 'benefit') removeBenefit(removeConfirm.idx);
+          if (removeConfirm?.kind === 'team') removeMember(removeConfirm.idx);
+          if (removeConfirm?.kind === 'social') removeSocial(removeConfirm.idx);
+          setRemoveConfirm(null);
+        }}
+        onClose={() => setRemoveConfirm(null)}
+      />
     </motion.div>
+    </PageShell>
   );
 }

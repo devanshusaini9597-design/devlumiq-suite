@@ -5,15 +5,19 @@ import { motion } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
 import { fadeUp, stagger } from '@/lib/landing-animations';
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
+import { useLandingCms } from '@/components/providers/LandingCmsProvider';
 
 export default function FAQ() {
   const { t } = useLandingLocale();
+  const { faq } = useLandingCms();
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
-  const faqs = Array.from({ length: 9 }, (_, i) => ({
-    q: t(`faq.items.${i}.q`),
-    a: t(`faq.items.${i}.a`),
-  }));
+  const faqs = faq.length
+    ? faq
+    : Array.from({ length: 9 }, (_, i) => ({
+        q: t(`faq.items.${i}.q`),
+        a: t(`faq.items.${i}.a`),
+      }));
 
   return (
     <section className="py-16 sm:py-24 lg:py-28 relative overflow-x-clip">

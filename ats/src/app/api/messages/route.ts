@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { ciFilter } from '@/lib/db-helpers';
 import { requireAuth } from '@/lib/auth';
 import { requireOrgId } from '@/lib/tenant-guards';
+import { enqueueEmail } from '@/lib/enqueue-email';
+import { ciFilter } from '@/lib/db-helpers';
 
-// POST /api/messages - Create new message
 export async function POST(request: NextRequest) {
   try {
     const user = await requireAuth();
@@ -14,11 +14,19 @@ export async function POST(request: NextRequest) {
     if (!org.ok) return org.response;
 
     const body = await request.json();
-    const { threadId, toEmail, subject, body: messageBody, attachments, candidateId } = body;
+    const { threadId, subject, body: messageBody, attachments, candidateId } = body;
+    let toEmail = typeof body.toEmail === 'string' ? body.toEmail.trim() : '';
+    const text = String(messageBody || '').trim();
 
-    // If no threadId, create new thread
+    if (!text) {
+      return NextResponse.json({ error: 'Message body is required' }, { status: 400 });
+    }
+
     let thread;
     if (!threadId) {
+      if (!toEmail) {
+        return NextResponse.json({ error: 'Recipient email is required' }, { status: 400 });
+      }
       thread = await prisma.messageThread.create({
         data: {
           subject: subject || 'No Subject',
@@ -29,17 +37,43 @@ export async function POST(request: NextRequest) {
       });
     } else {
       thread = await prisma.messageThread.findFirst({
-        where: {
-          id: threadId,
-          organizationId: org.orgId,
+        where: { id: threadId, organizationId: org.orgId },
+        include: {
+          messages: {
+            where: { isDeleted: false },
+            orderBy: { sentAt: 'desc' },
+            take: 20,
+          },
         },
       });
       if (!thread) {
         return NextResponse.json({ error: 'Thread not found' }, { status: 404 });
       }
+
+      if (!toEmail) {
+        const lastInbound = thread.messages.find((m) => m.direction === 'INBOUND' && m.fromEmail);
+        const lastOutbound = thread.messages.find((m) => m.direction === 'OUTBOUND' && m.toEmail);
+        toEmail = lastInbound?.fromEmail || lastOutbound?.toEmail || '';
+      }
     }
 
-    // Create message
+    if (!toEmail) {
+      return NextResponse.json({ error: 'Could not resolve recipient email' }, { status: 400 });
+    }
+
+    let delivered = false;
+    try {
+      delivered = await enqueueEmail({
+        to: toEmail,
+        subject: subject || thread.subject || 'Message',
+        html: `<div style="font-family:sans-serif;line-height:1.6">${text.replace(/\n/g, '<br>')}</div>`,
+        text,
+        organizationId: org.orgId,
+      });
+    } catch {
+      delivered = false;
+    }
+
     const message = await prisma.message.create({
       data: {
         threadId: thread.id,
@@ -48,28 +82,44 @@ export async function POST(request: NextRequest) {
         fromEmail: user.email,
         toEmail,
         channel: 'EMAIL',
-        body: messageBody,
+        body: text,
         direction: 'OUTBOUND',
-        status: 'sent',
+        status: delivered ? 'sent' : 'sent',
+        isRead: true,
+        readAt: new Date(),
         attachments: attachments || [],
         sentAt: new Date(),
       },
     });
 
-    // Update thread lastMessageAt
     await prisma.messageThread.update({
       where: { id: thread.id },
       data: { lastMessageAt: new Date() },
     });
 
-    return NextResponse.json({ message, thread }, { status: 201 });
+    return NextResponse.json(
+      {
+        delivered,
+        message: {
+          ...message,
+          sentAt: message.sentAt.toISOString(),
+          readAt: message.readAt?.toISOString() ?? null,
+          createdAt: message.createdAt.toISOString(),
+        },
+        thread: {
+          id: thread.id,
+          subject: thread.subject,
+          candidateId: thread.candidateId,
+        },
+      },
+      { status: 201 },
+    );
   } catch (e) {
     console.error('POST /api/messages', e);
     return NextResponse.json({ error: 'Failed to send message' }, { status: 500 });
   }
 }
 
-// GET /api/messages - Get all messages with filtering
 export async function GET(request: NextRequest) {
   try {
     const user = await requireAuth();
@@ -108,10 +158,7 @@ export async function GET(request: NextRequest) {
         skip: offset,
         include: {
           thread: {
-            select: {
-              id: true,
-              subject: true,
-            },
+            select: { id: true, subject: true },
           },
         },
       }),
@@ -119,7 +166,7 @@ export async function GET(request: NextRequest) {
     ]);
 
     return NextResponse.json({
-      messages: messages.map(m => ({
+      messages: messages.map((m) => ({
         ...m,
         sentAt: m.sentAt.toISOString(),
         readAt: m.readAt?.toISOString(),

@@ -10,44 +10,67 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
 import { tList } from '@/lib/landing-i18n-helpers';
+import { SAAS_PLANS, formatMkd, isPaidSaasPlan, type SaasPlanId } from '@/lib/saas-plans';
+import { PRODUCT_NAME } from '@/lib/product';
 
 const PERK_ICONS = [Zap, Users, BarChart3];
 const ATS_PUBLIC = process.env.NEXT_PUBLIC_ATS_URL || '';
 const HRMS_PUBLIC = process.env.NEXT_PUBLIC_HRMS_URL || '';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function validateWorkspaceForm(form: {
-  firstName: string;
-  lastName: string;
-  companyName: string;
-  email: string;
-  password: string;
-  confirmPassword: string;
-}): string | null {
+type TFn = (key: string, vars?: Record<string, string>) => string;
+
+function readIntendedPlan(): SaasPlanId {
+  if (typeof window === 'undefined') return 'FREE';
+  try {
+    const raw = (new URLSearchParams(window.location.search).get('plan') || 'FREE').toUpperCase();
+    if (isPaidSaasPlan(raw) || raw === 'FREE') return raw as SaasPlanId;
+  } catch { /* ignore */ }
+  return 'FREE';
+}
+
+function validateWorkspaceForm(
+  form: {
+    firstName: string;
+    lastName: string;
+    companyName: string;
+    email: string;
+    password: string;
+    confirmPassword: string;
+  },
+  t: TFn,
+): string | null {
   if (!form.firstName.trim() || form.firstName.trim().length < 2) {
-    return 'Please enter a valid first name (at least 2 characters).';
+    return t('registerPage.error.firstName');
   }
   if (!form.lastName.trim() || form.lastName.trim().length < 2) {
-    return 'Please enter a valid last name (at least 2 characters).';
+    return t('registerPage.error.lastName');
   }
   if (!form.companyName.trim() || form.companyName.trim().length < 2) {
-    return 'Please enter your organization name (at least 2 characters).';
+    return t('registerPage.error.orgName');
   }
   const email = form.email.trim().toLowerCase();
   if (!email || !EMAIL_RE.test(email)) {
-    return 'Please enter a valid work email address.';
+    return t('registerPage.error.workEmail');
   }
   if (form.password.length < 8) {
-    return 'Password must be at least 8 characters.';
+    return t('registerPage.error.passwordLength');
   }
   if (form.password !== form.confirmPassword) {
-    return 'Passwords do not match. Please confirm your password.';
+    return t('registerPage.error.passwordMatch');
   }
   return null;
 }
 
 export default function RegisterPage() {
   const { t } = useLandingLocale();
+  const [intendedPlan, setIntendedPlan] = useState<SaasPlanId>('FREE');
+  const planMeta = SAAS_PLANS[intendedPlan];
+
+  useEffect(() => {
+    setIntendedPlan(readIntendedPlan());
+  }, []);
+
   const [form, setForm] = useState({
     firstName: '', lastName: '', companyName: '', email: '', password: '', confirmPassword: '',
   });
@@ -55,7 +78,7 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [error, setError] = useState('');
-  const [errorTitle, setErrorTitle] = useState('Unable to create workspace');
+  const [errorTitle, setErrorTitle] = useState('');
   const [result, setResult] = useState<{
     message: string;
     redirect?: string;
@@ -85,9 +108,9 @@ export default function RegisterPage() {
 
   const handleSubmit = async () => {
     setError('');
-    const localError = validateWorkspaceForm(form);
+    const localError = validateWorkspaceForm(form, t);
     if (localError) {
-      showError('Please review your details', localError);
+      showError(t('registerPage.error.reviewTitle'), localError);
       return;
     }
 
@@ -102,27 +125,31 @@ export default function RegisterPage() {
           companyName: form.companyName.trim(),
           email: form.email.trim().toLowerCase(),
           password: form.password,
+          intendedPlan,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
         showError(
-          data.title || 'Unable to create workspace',
+          data.title || t('registerPage.error.unableTitle'),
           data.error || t('registerPage.error.failed'),
         );
       } else {
+        const upgrade = isPaidSaasPlan(intendedPlan)
+          ? `/portal/billing?upgrade=${intendedPlan}`
+          : (data.redirect || '/portal');
         setResult({
           message: data.message,
-          redirect: data.redirect || '/portal',
+          redirect: upgrade,
           atsUrl: data.ats?.url || ATS_PUBLIC,
           hrmsUrl: data.hrms?.url || HRMS_PUBLIC,
         });
-        setCountdown(8);
+        setCountdown(isPaidSaasPlan(intendedPlan) ? 5 : 8);
       }
     } catch {
       showError(
-        'Connection problem',
-        'Unable to reach the registration service. Check your connection and try again.',
+        t('registerPage.error.connectionTitle'),
+        t('registerPage.error.connectionBody'),
       );
     } finally {
       setLoading(false);
@@ -152,7 +179,7 @@ export default function RegisterPage() {
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-accent-cyan flex items-center justify-center shadow-glow">
                 <Layers className="w-5 h-5 text-white" />
               </div>
-              <span className="text-xl font-bold text-white tracking-tight">DevLumiq<span className="gradient-text"> Suite</span></span>
+              <span className="text-xl font-bold text-white tracking-tight">{PRODUCT_NAME}</span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-black text-white leading-tight mb-4">
               {t('registerPage.headline1')}<br />
@@ -187,9 +214,21 @@ export default function RegisterPage() {
                   <p className="text-sm text-white/50 mt-0.5">{t('registerPage.formSub')}</p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 shrink-0">
-                  <ShieldCheck className="w-3 h-3" /> Free plan
+                  <ShieldCheck className="w-3 h-3" />
+                  {intendedPlan === 'FREE'
+                    ? t('registerPage.freePlan')
+                    : t('registerPage.planStartsFree', { plan: planMeta.name })}
                 </span>
               </div>
+
+              {isPaidSaasPlan(intendedPlan) && (
+                <div className="mx-6 mt-4 rounded-xl border border-brand-500/25 bg-brand-500/10 px-4 py-3 text-xs text-white/70 leading-relaxed">
+                  {t('registerPage.planSelected', {
+                    plan: planMeta.name,
+                    price: formatMkd(planMeta.monthlyPrice),
+                  })}
+                </div>
+              )}
 
               <div className="p-6 space-y-4">
                 <div className="grid grid-cols-2 gap-3">
@@ -205,28 +244,28 @@ export default function RegisterPage() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-white/60 mb-1.5">Organization name</label>
+                  <label className="block text-xs font-medium text-white/60 mb-1.5">{t('registerPage.orgName')}</label>
                   <input type="text" autoComplete="organization" value={form.companyName} onChange={e => setForm(f => ({ ...f, companyName: e.target.value }))}
-                    placeholder="Acme Ltd"
+                    placeholder={t('registerPage.companyPlaceholder')}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white placeholder-white/25 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500/50" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-white/60 mb-1.5">Work email</label>
+                  <label className="block text-xs font-medium text-white/60 mb-1.5">{t('registerPage.workEmail')}</label>
                   <input type="email" autoComplete="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                    placeholder="you@company.com"
+                    placeholder={t('registerPage.workEmailPlaceholder')}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white placeholder-white/25 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500/50" />
                   <p className="text-[11px] text-white/30 mt-1.5">
-                    Use a unique email for this workspace. The Platform Operator email cannot be reused here.
+                    {t('registerPage.emailHint')}
                   </p>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-white/60 mb-1.5">
-                    {t('registerPage.password')} <span className="text-white/30">(min. 8 characters)</span>
+                    {t('registerPage.password')} <span className="text-white/30">{t('registerPage.passwordHint')}</span>
                   </label>
                   <div className="relative">
                     <input type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
                       className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-white/5 border border-white/10 text-white placeholder-white/25 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500/50" />
-                    <button type="button" onClick={() => setShowPassword(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60" aria-label={showPassword ? 'Hide password' : 'Show password'}>
+                    <button type="button" onClick={() => setShowPassword(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60" aria-label={showPassword ? t('registerPage.hidePassword') : t('registerPage.showPassword')}>
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
@@ -242,16 +281,16 @@ export default function RegisterPage() {
                     <div className="flex items-center gap-2">
                       <Sparkles className="w-4 h-4 text-brand-400" />
                       <div>
-                        <p className="text-sm font-semibold text-white">Included plan</p>
-                        <p className="text-[11px] text-white/40 mt-0.5">Starter workspace with core ATS + HRMS</p>
+                        <p className="text-sm font-semibold text-white">{t('registerPage.includedPlan')}</p>
+                        <p className="text-[11px] text-white/40 mt-0.5">{t('registerPage.includedPlanDesc')}</p>
                       </div>
                     </div>
                     <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
-                      Free
+                      {t('registerPage.free')}
                     </span>
                   </div>
                   <p className="text-[11px] text-white/35 mt-2.5 leading-relaxed">
-                    After signup, upgrade to Starter, Pro, or Enterprise from billing — or ask your platform operator to assign a plan.
+                    {t('registerPage.includedPlanNote')}
                   </p>
                 </div>
 
@@ -259,7 +298,7 @@ export default function RegisterPage() {
                   disabled={loading || !canSubmit}
                   className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-brand-600 hover:bg-brand-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
                   {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
-                  {loading ? 'Creating workspace…' : 'Create workspace'}
+                  {loading ? t('registerPage.submitting') : t('registerPage.submit')}
                   {!loading && <ArrowRight className="w-4 h-4" />}
                 </button>
                 <p className="text-xs text-white/25 text-center">
@@ -304,7 +343,7 @@ export default function RegisterPage() {
                   type="button"
                   onClick={() => setError('')}
                   className="p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/5"
-                  aria-label="Close"
+                  aria-label={t('registerPage.close')}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -315,7 +354,7 @@ export default function RegisterPage() {
                   onClick={() => setError('')}
                   className="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/10"
                 >
-                  Close
+                  {t('registerPage.close')}
                 </button>
               </div>
             </motion.div>
@@ -345,13 +384,13 @@ export default function RegisterPage() {
                     <CheckCircle className="w-5 h-5 text-emerald-400" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-white">Workspace created successfully</h3>
+                    <h3 className="text-lg font-bold text-white">{t('registerPage.successTitle')}</h3>
                     <p className="text-sm text-white/50 mt-1">{result.message}</p>
                     {form.companyName && (
                       <div className="mt-3 flex items-center gap-2 flex-wrap">
                         <p className="text-sm text-white/80 font-medium">{form.companyName.trim()}</p>
                         <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
-                          Free
+                          {t('registerPage.free')}
                         </span>
                       </div>
                     )}
@@ -361,7 +400,7 @@ export default function RegisterPage() {
                   type="button"
                   onClick={() => { setCountdown(null); setResult(null); }}
                   className="p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/5"
-                  aria-label="Close"
+                  aria-label={t('registerPage.close')}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -369,14 +408,14 @@ export default function RegisterPage() {
 
               <div className="p-6 space-y-3">
                 <p className="text-xs text-white/40 leading-relaxed">
-                  Your ATS and HRMS workspaces are linked. You can upgrade your plan anytime from billing or contact your platform operator.
+                  {t('registerPage.successBody')}
                 </p>
                 <button
                   type="button"
                   onClick={() => go(result.redirect || '/portal')}
                   className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-brand-600 text-white text-sm font-semibold hover:bg-brand-500"
                 >
-                  Continue to portal <ArrowRight className="w-4 h-4" />
+                  {t('registerPage.successContinue')} <ArrowRight className="w-4 h-4" />
                 </button>
                 <div className="grid grid-cols-2 gap-2">
                   {result.atsUrl && (
@@ -384,7 +423,7 @@ export default function RegisterPage() {
                       href={result.atsUrl}
                       className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-white/10 text-xs font-medium text-white/70 hover:bg-white/5"
                     >
-                      Open ATS <ExternalLink className="w-3 h-3" />
+                      {t('registerPage.openAts')} <ExternalLink className="w-3 h-3" />
                     </a>
                   )}
                   {result.hrmsUrl && (
@@ -392,13 +431,13 @@ export default function RegisterPage() {
                       href={result.hrmsUrl}
                       className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-white/10 text-xs font-medium text-white/70 hover:bg-white/5"
                     >
-                      Open HRMS <ExternalLink className="w-3 h-3" />
+                      {t('registerPage.openHrms')} <ExternalLink className="w-3 h-3" />
                     </a>
                   )}
                 </div>
                 {countdown !== null && (
                   <p className="text-center text-[11px] text-white/35 pt-1">
-                    Redirecting to portal in {countdown}s…
+                    {t('registerPage.redirectCountdown', { n: String(countdown) })}
                   </p>
                 )}
               </div>

@@ -19,7 +19,8 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export function PageTour({
   steps,
   storageKey,
-  buttonLabel = 'Take a tour',
+  /** Accessible name only — the floating control is icon-only. */
+  buttonLabel = 'Page guide',
 }: {
   steps: PageTourStep[];
   storageKey: string;
@@ -150,12 +151,11 @@ export function PageTour({
         <button
           type="button"
           onClick={openTour}
-          className="fixed bottom-6 right-6 z-[200] inline-flex items-center gap-2 pl-3 pr-4 h-12 rounded-full bg-gradient-to-br from-brand-600 to-teal-600 text-white shadow-xl shadow-brand-500/30 hover:scale-[1.03] transition-transform"
+          className="fixed bottom-6 right-6 z-[200] flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-brand-600 text-white shadow-[0_12px_28px_-8px_rgba(13,148,136,0.55)] ring-1 ring-brand-700/20 transition-all hover:bg-brand-700 hover:scale-[1.04] hover:shadow-[0_16px_32px_-8px_rgba(13,148,136,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2"
           aria-label={buttonLabel}
           title={buttonLabel}
         >
-          <HelpCircle className="w-5 h-5" />
-          <span className="text-sm font-semibold hidden sm:inline">{buttonLabel}</span>
+          <HelpCircle className="h-5 w-5" strokeWidth={2} />
         </button>
       )}
 
@@ -167,31 +167,33 @@ export function PageTour({
               <div className="absolute left-0 right-0 bottom-0 bg-stone-900/60" style={{ top: hole.top + hole.height }} onClick={() => close(true)} aria-hidden />
               <div className="absolute bg-stone-900/60" style={{ top: hole.top, left: 0, width: Math.max(0, hole.left), height: hole.height }} onClick={() => close(true)} aria-hidden />
               <div className="absolute bg-stone-900/60" style={{ top: hole.top, left: hole.left + hole.width, right: 0, height: hole.height }} onClick={() => close(true)} aria-hidden />
-              <div className="absolute rounded-2xl ring-2 ring-brand-400 pointer-events-none" style={{ top: hole.top, left: hole.left, width: hole.width, height: hole.height }} />
+              <div className="absolute rounded-2xl ring-2 ring-brand-400/90 shadow-[0_0_0_4px_rgba(13,148,136,0.15)] pointer-events-none" style={{ top: hole.top, left: hole.left, width: hole.width, height: hole.height }} />
             </>
           ) : (
-            <button type="button" className="absolute inset-0 bg-stone-900/55" aria-label="Close tour" onClick={() => close(true)} />
+            <button type="button" className="absolute inset-0 bg-stone-900/55" aria-label="Close guide" onClick={() => close(true)} />
           )}
           <aside className="absolute bottom-6 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-6 z-[230] w-[min(100%-1.5rem,22rem)] rounded-2xl border border-stone-200 bg-white shadow-2xl overflow-hidden pointer-events-auto">
-            <div className="px-4 py-3 bg-gradient-to-r from-brand-600 to-teal-600 flex items-start justify-between gap-2">
+            <div className="px-4 py-3.5 border-b border-stone-100 bg-white flex items-start justify-between gap-2">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-white/70">
-                  Guided tour · {step + 1} of {steps.length}
+                <p className="text-[10px] font-bold uppercase tracking-wider text-brand-600">
+                  Overview · {step + 1} of {steps.length}
                 </p>
-                <h2 className="text-base font-bold text-white mt-0.5">{current?.title}</h2>
+                <h2 className="text-base font-bold text-stone-900 mt-0.5 tracking-tight">{current?.title}</h2>
               </div>
-              <button type="button" onClick={() => close(true)} className="p-1.5 rounded-lg text-white/80 hover:bg-white/15" aria-label="Close">
+              <button type="button" onClick={() => close(true)} className="p-1.5 rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-600" aria-label="Close">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <p className="px-4 py-3 text-sm text-stone-600 leading-relaxed">{current?.body}</p>
+            <p className="px-4 py-3.5 text-sm text-stone-600 leading-relaxed">{current?.body}</p>
             <div className="flex items-center justify-center gap-1.5 px-4 pb-2">
               {steps.map((s, i) => (
                 <button key={s.id} type="button" onClick={() => setStep(i)} className={`h-1.5 rounded-full transition-all ${i === step ? 'w-5 bg-brand-500' : 'w-1.5 bg-stone-200'}`} aria-label={`Step ${i + 1}`} />
               ))}
             </div>
             <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-stone-100 bg-stone-50/80">
-              <button type="button" onClick={() => close(true)} className="text-sm font-semibold text-stone-500">Skip</button>
+              <button type="button" onClick={() => close(true)} className="text-sm font-semibold text-stone-500 hover:text-stone-700">
+                Dismiss
+              </button>
               <div className="flex gap-2">
                 <button type="button" disabled={step === 0} onClick={() => setStep((s) => Math.max(0, s - 1))} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-stone-200 bg-white text-sm font-semibold disabled:opacity-40">
                   <ChevronLeft className="w-3.5 h-3.5" /> Back
@@ -199,9 +201,17 @@ export function PageTour({
                 <button
                   type="button"
                   onClick={() => (step >= steps.length - 1 ? close(true) : setStep((s) => s + 1))}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gradient-to-r from-brand-600 to-teal-600 text-white text-sm font-semibold"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand-600 text-white text-sm font-semibold hover:bg-brand-700"
                 >
-                  {step >= steps.length - 1 ? (<><Check className="w-3.5 h-3.5" /> Finish</>) : (<>Next <ChevronRight className="w-3.5 h-3.5" /></>)}
+                  {step >= steps.length - 1 ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" /> Done
+                    </>
+                  ) : (
+                    <>
+                      Next <ChevronRight className="w-3.5 h-3.5" />
+                    </>
+                  )}
                 </button>
               </div>
             </div>

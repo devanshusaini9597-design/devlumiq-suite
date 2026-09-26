@@ -3,18 +3,20 @@
  */
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Upload, FileText, Sparkles, User, Mail, Phone, Briefcase,
   GraduationCap, CheckCircle, X, Download, AlertTriangle, Plus,
   MapPin, Linkedin, Github, Globe, Award, Clock, Building2, Calendar,
-  ChevronDown, ChevronUp, Eye, Link2,
+  ChevronDown, ChevronUp, Eye, Link2, KeyRound,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/components/ui/Toast';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import PremiumSelect from '@/components/ui/PremiumSelect';
 import { PageTour, type PageTourStep } from '@/components/dashboard/PageTour';
+import PageShell from '@/components/ui/PageShell';
 
 const TOUR_STEPS: PageTourStep[] = [
   {
@@ -79,13 +81,23 @@ interface ParsedResume {
   languages: string[];
   summary: string;
   _confidence: number;
-  _meta?: { parseMethod: string; textLength: number; fileName: string; fileSize: number };
+  _meta?: {
+    parseMethod: string;
+    textLength: number;
+    fileName: string;
+    fileSize: number;
+    warning?: string;
+    aiUsed?: boolean;
+    aiReady?: boolean;
+    extractMethod?: string;
+  };
 }
 
 type JobOption = { id: string; title: string; department: string; status: string };
 type RecentSave = { id: string; name: string; title: string; at: string };
 
 const RECENT_KEY = 'ats-resume-recent-saves';
+const DRAFT_KEY = 'ats-resume-parser-draft-v1';
 
 function confidenceMeta(n: number) {
   if (n >= 70) return { label: `High confidence · ${n}%`, cls: 'bg-emerald-50 text-emerald-800 border-emerald-200', Icon: CheckCircle };
@@ -398,21 +410,52 @@ function EduSection({
 
 export default function ResumeParserPage() {
   const toast = useToast();
+  const replaceInputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [parsing, setParsing] = useState(false);
   const [result, setResult] = useState<ParsedResume | null>(null);
   const [newSkill, setNewSkill] = useState('');
   const [saving, setSaving] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
+  const [draftBanner, setDraftBanner] = useState(false);
+  const [confirm, setConfirm] = useState<
+    null | 'save' | 'draft' | 'replace' | 'reset' | 'update'
+  >(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [existingId, setExistingId] = useState<string | null>(null);
   const [jobs, setJobs] = useState<JobOption[]>([]);
   const [jobId, setJobId] = useState('');
   const [recent, setRecent] = useState<RecentSave[]>([]);
+  const [aiStatus, setAiStatus] = useState<{
+    enabled: boolean;
+    model: string | null;
+    sourceLabel: string | null;
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
     try {
       const raw = localStorage.getItem(RECENT_KEY);
       if (raw) setRecent(JSON.parse(raw) as RecentSave[]);
     } catch { /* ignore */ }
+    try {
+      if (localStorage.getItem(DRAFT_KEY)) setDraftBanner(true);
+    } catch { /* ignore */ }
+    void (async () => {
+      try {
+        const res = await fetch('/api/ai/status', { credentials: 'include' });
+        if (res.ok) {
+          const s = await res.json();
+          setAiStatus({
+            enabled: !!s.enabled,
+            model: s.model || null,
+            sourceLabel: s.sourceLabel || null,
+            message: String(s.message || ''),
+          });
+        }
+      } catch { /* ignore */ }
+    })();
     void (async () => {
       try {
         const res = await fetch('/api/jobs', { credentials: 'include' });
@@ -455,9 +498,18 @@ export default function ResumeParserPage() {
     [toast],
   );
 
+  const requestParse = (f: File) => {
+    if (result) {
+      setPendingFile(f);
+      setConfirm('replace');
+      return;
+    }
+    void parseFile(f);
+  };
+
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
-    if (f) void parseFile(f);
+    if (f) requestParse(f);
     e.target.value = '';
   };
 
@@ -465,10 +517,31 @@ export default function ResumeParserPage() {
     (e: React.DragEvent) => {
       e.preventDefault();
       const f = e.dataTransfer.files?.[0];
-      if (f) void parseFile(f);
+      if (f) requestParse(f);
     },
-    [parseFile],
+    [parseFile, result],
   );
+
+  const restoreDraft = () => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { result: ParsedResume; jobId?: string };
+      if (parsed?.result) {
+        setResult(normalizeParsed(parsed.result as unknown as Record<string, unknown>));
+        if (parsed.jobId) setJobId(parsed.jobId);
+        toast.success('Draft restored', 'Review fields, then save to the pipeline or keep editing.');
+      }
+    } catch {
+      toast.error('Could not restore draft');
+    }
+    setDraftBanner(false);
+  };
+
+  const discardDraft = () => {
+    try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+    setDraftBanner(false);
+  };
 
   const set = <K extends keyof ParsedResume>(key: K, value: ParsedResume[K]) => {
     if (result) setResult({ ...result, [key]: value });
@@ -491,7 +564,77 @@ export default function ResumeParserPage() {
     });
   };
 
-  const save = async () => {
+  const candidatePayload = (r: ParsedResume) => ({
+    name: r.name.trim(),
+    email: r.email.trim().toLowerCase(),
+    phone: r.phone || undefined,
+    location: r.location || undefined,
+    currentTitle: r.currentTitle || undefined,
+    currentCompany: r.workExperience.find((w) => w.company)?.company || undefined,
+    linkedInUrl: r.linkedin || undefined,
+    githubUrl: r.github || undefined,
+    portfolioUrl: r.portfolio || undefined,
+    skills: r.skills,
+    experience:
+      r.experienceYears == null || !Number.isFinite(Number(r.experienceYears))
+        ? undefined
+        : Math.round(Number(r.experienceYears)),
+    summary: r.summary || undefined,
+    resumeText: [
+      r.summary,
+      r.workExperience
+        .map((w) => `${w.title} @ ${w.company} (${w.startDate}–${w.endDate})\n${w.description}`)
+        .join('\n\n'),
+      r.education.map((e) => `${e.degree} — ${e.institution} ${e.year}`).join('\n'),
+    ]
+      .filter(Boolean)
+      .join('\n\n')
+      .slice(0, 20000),
+    resumeParsed: {
+      name: r.name,
+      email: r.email,
+      phone: r.phone,
+      location: r.location,
+      linkedin: r.linkedin,
+      github: r.github,
+      portfolio: r.portfolio,
+      currentTitle: r.currentTitle,
+      summary: r.summary,
+      skills: r.skills,
+      experienceYears: r.experienceYears,
+      workExperience: r.workExperience,
+      education: r.education,
+      certifications: r.certifications,
+      languages: r.languages,
+      _confidence: r._confidence,
+      _meta: r._meta,
+    },
+    source: 'Resume Parser',
+    tags: [
+      ...r.certifications.slice(0, 5),
+      ...(r._meta?.parseMethod ? [`parsed:${r._meta.parseMethod}`] : []),
+    ].slice(0, 8),
+    jobId: jobId || undefined,
+  });
+
+  const persistDraft = () => {
+    if (!result) return;
+    setSavingDraft(true);
+    try {
+      localStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({ result, jobId, savedAt: new Date().toISOString() }),
+      );
+      toast.success('Draft saved', 'This resume stays on this device until you save to the pipeline.');
+    } catch {
+      toast.error('Could not save draft', 'Browser storage is blocked or full.');
+    } finally {
+      setSavingDraft(false);
+      setConfirm(null);
+    }
+  };
+
+  const save = async (updateId?: string) => {
     if (!result) return;
     if (!result.name.trim() || !result.email.trim()) {
       toast.error('Name and email are required');
@@ -499,66 +642,24 @@ export default function ResumeParserPage() {
     }
     setSaving(true);
     try {
-      const res = await fetch('/api/candidates', {
-        method: 'POST',
+      const payload = candidatePayload(result);
+      const res = await fetch(updateId ? `/api/candidates/${updateId}` : '/api/candidates', {
+        method: updateId ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({
-          name: result.name.trim(),
-          email: result.email.trim(),
-          phone: result.phone || undefined,
-          location: result.location || undefined,
-          currentTitle: result.currentTitle || undefined,
-          currentCompany: result.workExperience.find((w) => w.company)?.company || undefined,
-          linkedInUrl: result.linkedin || undefined,
-          githubUrl: result.github || undefined,
-          portfolioUrl: result.portfolio || undefined,
-          skills: result.skills,
-          experience: result.experienceYears ?? undefined,
-          summary: result.summary || undefined,
-          resumeText: [
-            result.summary,
-            result.workExperience
-              .map((w) => `${w.title} @ ${w.company} (${w.startDate}–${w.endDate})\n${w.description}`)
-              .join('\n\n'),
-            result.education.map((e) => `${e.degree} — ${e.institution} ${e.year}`).join('\n'),
-          ]
-            .filter(Boolean)
-            .join('\n\n')
-            .slice(0, 20000),
-          resumeParsed: {
-            name: result.name,
-            email: result.email,
-            phone: result.phone,
-            location: result.location,
-            linkedin: result.linkedin,
-            github: result.github,
-            portfolio: result.portfolio,
-            currentTitle: result.currentTitle,
-            summary: result.summary,
-            skills: result.skills,
-            experienceYears: result.experienceYears,
-            workExperience: result.workExperience,
-            education: result.education,
-            certifications: result.certifications,
-            languages: result.languages,
-            _confidence: result._confidence,
-            _meta: result._meta,
-          },
-          source: 'Resume Parser',
-          tags: [
-            ...result.certifications.slice(0, 5),
-            ...(result._meta?.parseMethod ? [`parsed:${result._meta.parseMethod}`] : []),
-          ].slice(0, 8),
-          jobId: jobId || undefined,
-        }),
+        body: JSON.stringify(payload),
       });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || 'Save failed');
+      const errBody = await res.json().catch(() => ({}));
+      if (res.status === 409 && errBody?.existingId && !updateId) {
+        setExistingId(errBody.existingId);
+        setConfirm('update');
+        return;
       }
-      const created = await res.json().catch(() => ({}));
-      const id = created?.id || created?.candidate?.id;
+      if (!res.ok) {
+        throw new Error(errBody.error || 'Save failed');
+      }
+      const created = errBody;
+      const id = created?.id || created?.candidate?.id || updateId;
       if (id) {
         setSavedId(id);
         pushRecent({
@@ -568,11 +669,17 @@ export default function ResumeParserPage() {
           at: new Date().toISOString(),
         });
       }
-      toast.success('Candidate saved', `${result.name} added to your pipeline.`);
+      try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+      setDraftBanner(false);
+      toast.success(
+        updateId ? 'Candidate updated' : 'Candidate saved',
+        `${result.name} ${updateId ? 'was updated in' : 'added to'} your pipeline.`,
+      );
     } catch (err: unknown) {
       toast.error('Save failed', err instanceof Error ? err.message : undefined);
     } finally {
       setSaving(false);
+      setConfirm(null);
     }
   };
 
@@ -612,8 +719,9 @@ export default function ResumeParserPage() {
     .join('') || '?';
 
   return (
+    <PageShell>
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-4 w-full min-w-0">
-      <PageTour steps={TOUR_STEPS} storageKey="ats-resume-tour-seen-v3" />
+      <PageTour steps={TOUR_STEPS} storageKey="ats-resume-tour-seen-v4" />
 
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 min-w-0">
         <div className="p-3 rounded-2xl bg-gradient-to-br from-brand-500 to-teal-600 shadow-lg shadow-brand-500/20 flex-shrink-0">
@@ -656,11 +764,13 @@ export default function ResumeParserPage() {
           },
           {
             label: 'Parse mode',
-            value: result?._meta?.parseMethod?.includes('hybrid')
-              ? 'Hybrid'
-              : result?._meta?.parseMethod
+            value: result?._meta?.aiUsed
+              ? 'AI + rules'
+              : result?._meta?.parseMethod && result._meta.parseMethod !== 'none'
                 ? 'Rules'
-                : 'Ready',
+                : aiStatus?.enabled
+                  ? 'AI ready'
+                  : 'Rules',
             icon: FileText,
           },
         ].map((k) => (
@@ -671,6 +781,23 @@ export default function ResumeParserPage() {
           </div>
         ))}
       </div>
+
+      {draftBanner && !result && (
+        <div className="rounded-2xl border border-brand-200 bg-brand-50/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-stone-900">Unsaved resume draft found</p>
+            <p className="text-xs text-stone-600 mt-0.5">Restore the last parsed resume, or discard it and start over.</p>
+          </div>
+          <div className="flex gap-2 flex-shrink-0">
+            <button type="button" onClick={restoreDraft} className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-brand-600 text-white">
+              Restore draft
+            </button>
+            <button type="button" onClick={discardDraft} className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-stone-200 bg-white text-stone-700">
+              Discard
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="rounded-2xl bg-white border border-stone-200/80 shadow-sm p-3 sm:p-4">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
@@ -708,15 +835,47 @@ export default function ResumeParserPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start min-w-0">
+      <div
+        className={`rounded-2xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3 ${
+          aiStatus?.enabled
+            ? 'border-emerald-200 bg-emerald-50/70'
+            : 'border-amber-200 bg-amber-50/80'
+        }`}
+      >
+        <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
+          aiStatus?.enabled ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'
+        }`}>
+          {aiStatus?.enabled ? <Sparkles className="w-5 h-5" /> : <KeyRound className="w-5 h-5" />}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-stone-900">
+            {aiStatus?.enabled
+              ? `AI parser on · ${aiStatus.model || 'OpenAI'}`
+              : 'Rules-only parser'}
+          </p>
+          <p className="text-xs text-stone-600 mt-0.5">
+            {aiStatus?.enabled
+              ? `Using ${aiStatus.sourceLabel || 'BYOK'}. Designed PDFs are sent to the model when local text is thin.`
+              : 'Add an OpenAI key under Settings → API Keys (BYOK) for higher accuracy on designed and scanned resumes.'}
+          </p>
+        </div>
+        <Link
+          href="/dashboard/settings/api-keys"
+          className="inline-flex items-center justify-center px-3.5 py-2 rounded-xl text-xs font-semibold border border-stone-200 bg-white text-stone-700 hover:border-brand-300 flex-shrink-0"
+        >
+          {aiStatus?.enabled ? 'Manage key' : 'Add OpenAI key'}
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch min-w-0 lg:h-[min(80vh,840px)]">
         {/* Left: upload + editor */}
-        <div className="xl:col-span-5 space-y-4 min-w-0">
+        <div className="min-w-0 flex flex-col h-full min-h-[520px] lg:min-h-0">
           {!result && (
             <div
               data-tour="resume-upload"
               onDrop={handleDrop}
               onDragOver={(e) => e.preventDefault()}
-              className="p-8 rounded-2xl border-2 border-dashed border-stone-300 bg-white text-center hover:border-brand-400 hover:bg-brand-50/30 transition-colors shadow-sm"
+              className="p-8 rounded-2xl border-2 border-dashed border-stone-300 bg-white text-center hover:border-brand-400 hover:bg-brand-50/30 transition-colors shadow-sm flex-1 flex flex-col items-center justify-center min-h-0"
             >
               <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-brand-100 to-teal-100 flex items-center justify-center mx-auto mb-4">
                 {parsing ? (
@@ -755,9 +914,9 @@ export default function ResumeParserPage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 data-tour="resume-review"
-                className="p-5 rounded-2xl bg-white border border-stone-200/80 shadow-sm space-y-4"
+                className="rounded-2xl bg-white border border-stone-200/80 shadow-sm h-full flex flex-col min-h-0 overflow-hidden"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2 min-h-[60px] px-5 py-3 border-b border-stone-100 flex-shrink-0">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-100 to-teal-100 flex items-center justify-center flex-shrink-0">
                       <Sparkles className="w-5 h-5 text-brand-600" />
@@ -783,6 +942,7 @@ export default function ResumeParserPage() {
                   </button>
                 </div>
 
+                <div className="flex-1 overflow-y-auto p-5 space-y-4 min-h-0">
                 {conf && (
                   <div className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold ${conf.cls}`}>
                     <conf.Icon className="w-3.5 h-3.5" />
@@ -958,7 +1118,7 @@ export default function ResumeParserPage() {
                   <motion.button
                     whileHover={{ scale: 1.01 }}
                     whileTap={{ scale: 0.98 }}
-                    onClick={() => void save()}
+                    onClick={() => setConfirm('save')}
                     disabled={saving}
                     className="flex-1 min-w-[140px] py-3 bg-gradient-to-r from-brand-600 to-teal-600 text-white rounded-xl font-semibold hover:from-brand-700 hover:to-teal-700 flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg shadow-brand-500/20"
                   >
@@ -968,23 +1128,28 @@ export default function ResumeParserPage() {
                   <motion.button
                     whileHover={{ scale: 1.01 }}
                     whileTap={{ scale: 0.98 }}
+                    onClick={() => setConfirm('draft')}
+                    disabled={savingDraft}
+                    className="px-4 py-3 border border-stone-200 text-stone-700 rounded-xl font-semibold hover:bg-stone-50 flex items-center gap-2"
+                  >
+                    <FileText className="w-4 h-4" />
+                    {savingDraft ? 'Saving…' : 'Save draft'}
+                  </motion.button>
+                  <motion.button
+                    whileHover={{ scale: 1.01 }}
+                    whileTap={{ scale: 0.98 }}
                     onClick={exportJSON}
                     className="px-4 py-3 border border-stone-200 text-stone-700 rounded-xl font-semibold hover:bg-stone-50 flex items-center gap-2"
                   >
                     <Download className="w-4 h-4" /> JSON
                   </motion.button>
-                  <label className="px-4 py-3 border border-stone-200 text-stone-700 rounded-xl font-semibold hover:bg-stone-50 flex items-center gap-2 cursor-pointer">
+                  <button
+                    type="button"
+                    onClick={() => setConfirm('reset')}
+                    className="px-4 py-3 border border-stone-200 text-stone-700 rounded-xl font-semibold hover:bg-stone-50 flex items-center gap-2"
+                  >
                     <Upload className="w-4 h-4" /> New
-                    <input
-                      type="file"
-                      accept=".pdf,.docx,.doc,.txt"
-                      className="hidden"
-                      onChange={(e) => {
-                        setSavedId(null);
-                        handleFileInput(e);
-                      }}
-                    />
-                  </label>
+                  </button>
                   {savedId && (
                     <Link
                       href={`/dashboard/candidates/${savedId}`}
@@ -994,49 +1159,27 @@ export default function ResumeParserPage() {
                     </Link>
                   )}
                 </div>
+                </div>
               </motion.div>
             )}
           </AnimatePresence>
-
-          {recent.length > 0 && (
-            <div className="p-4 rounded-2xl bg-white border border-stone-200/80 shadow-sm">
-              <p className="text-[11px] font-semibold text-stone-500 uppercase tracking-wide mb-3">Recently saved</p>
-              <ul className="space-y-2">
-                {recent.map((r) => (
-                  <li key={r.id}>
-                    <Link
-                      href={`/dashboard/candidates/${r.id}`}
-                      className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 hover:bg-brand-50/60 transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-stone-900 truncate">{r.name}</p>
-                        <p className="text-xs text-stone-500 truncate">{r.title}</p>
-                      </div>
-                      <span className="text-[10px] text-stone-400 flex-shrink-0">
-                        {new Date(r.at).toLocaleDateString()}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
         </div>
 
         {/* Right: live preview */}
-        <div className="xl:col-span-7 min-w-0">
+        <div className="min-w-0 h-full min-h-[520px] lg:min-h-0">
           <div
             data-tour="resume-preview"
-            className="xl:sticky xl:top-4 p-5 sm:p-6 rounded-2xl bg-white border border-stone-200/80 shadow-sm space-y-5"
+            className="rounded-2xl bg-white border border-stone-200/80 shadow-sm h-full flex flex-col min-h-0 overflow-hidden"
           >
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="font-bold text-stone-900 flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2 min-h-[60px] px-5 py-3 border-b border-stone-100 flex-shrink-0">
+              <h3 className="font-bold text-stone-900 flex items-center gap-2 text-sm">
                 <Eye className="w-4 h-4 text-brand-600" />
                 Live candidate preview
               </h3>
               <span className="text-[11px] font-medium text-stone-400">Updates as you edit</span>
             </div>
 
+            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 min-h-0">
             {!result ? (
               <div className="rounded-2xl border border-dashed border-stone-200 bg-stone-50 p-10 text-center">
                 <div className="w-12 h-12 rounded-2xl bg-brand-50 flex items-center justify-center mx-auto mb-3">
@@ -1175,9 +1318,117 @@ export default function ResumeParserPage() {
                 )}
               </>
             )}
+            </div>
           </div>
         </div>
       </div>
+
+      {recent.length > 0 && (
+        <div className="p-4 rounded-2xl bg-white border border-stone-200/80 shadow-sm">
+          <p className="text-[11px] font-semibold text-stone-500 uppercase tracking-wide mb-3">Recently saved</p>
+          <ul className="space-y-2">
+            {recent.map((r) => (
+              <li key={r.id}>
+                <Link
+                  href={`/dashboard/candidates/${r.id}`}
+                  className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 hover:bg-brand-50/60 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-stone-900 truncate">{r.name}</p>
+                    <p className="text-xs text-stone-500 truncate">{r.title}</p>
+                  </div>
+                  <span className="text-[10px] text-stone-400 flex-shrink-0">
+                    {new Date(r.at).toLocaleDateString()}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <input
+        ref={replaceInputRef}
+        type="file"
+        accept=".pdf,.docx,.doc,.txt"
+        className="hidden"
+        onChange={handleFileInput}
+      />
+
+      <ConfirmModal
+        open={confirm === 'save'}
+        title="Save to pipeline?"
+        description="This creates a candidate in ATS from the extracted fields. You can still edit the profile after save."
+        confirmLabel="Save candidate"
+        cancelLabel="Cancel"
+        variant="primary"
+        loading={saving}
+        onConfirm={() => void save()}
+        onClose={() => setConfirm(null)}
+      />
+      <ConfirmModal
+        open={confirm === 'draft'}
+        title="Save draft on this device?"
+        description="The parsed resume stays in this browser only. It is not added to the pipeline until you save."
+        confirmLabel="Save draft"
+        cancelLabel="Cancel"
+        variant="neutral"
+        loading={savingDraft}
+        onConfirm={persistDraft}
+        onClose={() => setConfirm(null)}
+      />
+      <ConfirmModal
+        open={confirm === 'replace'}
+        title="Replace this resume?"
+        description="Uploading a new file clears the current extracted fields, edits, and preview. This cannot be undone."
+        confirmLabel="Replace resume"
+        cancelLabel="Keep current"
+        variant="danger"
+        onConfirm={() => {
+          const next = pendingFile;
+          setPendingFile(null);
+          setConfirm(null);
+          setSavedId(null);
+          if (next) void parseFile(next);
+        }}
+        onClose={() => {
+          setPendingFile(null);
+          setConfirm(null);
+        }}
+      />
+      <ConfirmModal
+        open={confirm === 'reset'}
+        title="Start a new resume?"
+        description="Current extracted data will be cleared. Save a draft first if you want to keep this parse."
+        confirmLabel="Clear & upload"
+        cancelLabel="Cancel"
+        variant="danger"
+        onConfirm={() => {
+          setResult(null);
+          setFile(null);
+          setSavedId(null);
+          setConfirm(null);
+          replaceInputRef.current?.click();
+        }}
+        onClose={() => setConfirm(null)}
+      />
+      <ConfirmModal
+        open={confirm === 'update'}
+        title="Candidate already exists"
+        description="This email is already in your pipeline. Update that profile with the parsed resume, or cancel to keep the existing record."
+        confirmLabel="Update existing"
+        cancelLabel="Cancel"
+        variant="primary"
+        loading={saving}
+        onConfirm={() => {
+          if (existingId) void save(existingId);
+        }}
+        onClose={() => {
+          setConfirm(null);
+          setExistingId(null);
+        }}
+      />
     </motion.div>
+    </PageShell>
   );
 }

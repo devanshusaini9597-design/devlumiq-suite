@@ -5,6 +5,8 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import APIGateway, { API_REGISTRY } from '@/lib/api-gateway';
+import { getPlatformSession } from '@/lib/platform-auth';
+import { jsonWithRequestId } from '@/lib/request-id';
 
 const gateway = new APIGateway();
 
@@ -12,7 +14,7 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const action = searchParams.get('action');
   const version = searchParams.get('version') as 'v1' | 'v2' | undefined;
-  const tenantId = searchParams.get('tenantId');
+  const tenantIdParam = searchParams.get('tenantId');
 
   switch (action) {
     case 'docs':
@@ -35,9 +37,28 @@ export async function GET(request: NextRequest) {
     }
 
     case 'stats': {
-      const hours = parseInt(searchParams.get('hours') || '24');
+      const user = await getPlatformSession();
+      if (!user) {
+        return jsonWithRequestId(request, { error: 'Unauthorized' }, { status: 401 });
+      }
+
+      let tenantId = tenantIdParam;
+      if (user.role !== 'SUPER_ADMIN') {
+        if (!user.platformTenantId) {
+          return jsonWithRequestId(request, { error: 'No workspace linked' }, { status: 403 });
+        }
+        tenantId = user.platformTenantId;
+      }
+
+      const hoursRaw = parseInt(searchParams.get('hours') || '24', 10);
+      const hours = Number.isFinite(hoursRaw) ? Math.min(Math.max(hoursRaw, 1), 168) : 24;
       const stats = gateway.getStats(tenantId || undefined, hours);
-      return NextResponse.json(stats);
+      return jsonWithRequestId(request, {
+        ...stats,
+        hours,
+        tenantId: tenantId || null,
+        generatedAt: new Date().toISOString(),
+      });
     }
 
     case 'health': {

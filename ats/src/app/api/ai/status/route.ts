@@ -1,24 +1,33 @@
 import { NextResponse } from 'next/server';
 import { withAuth } from '@/lib/with-permission';
-import { isAIEnabledForOrg } from '@/lib/ai';
+import { getAIEngineStatus } from '@/lib/ai';
 
-// GET /api/ai/status — Check if AI features are enabled (org BYOK or host env)
 export const GET = withAuth(async (_req, _ctx, session) => {
-  const enabled = await isAIEnabledForOrg(session.organizationId);
-  const model = process.env.OPENAI_MODEL || 'gpt-4o-mini';
+  const engine = await getAIEngineStatus(session.organizationId);
+  const sourceLabel =
+    engine.source === 'vault'
+      ? 'organisation BYOK vault'
+      : engine.source === 'integration_config'
+        ? 'organisation integration'
+        : engine.source === 'env'
+          ? 'platform environment'
+          : null;
 
   return NextResponse.json({
-    enabled,
-    model: enabled ? model : null,
+    enabled: engine.enabled,
+    model: engine.enabled ? engine.model : null,
+    source: engine.source,
+    sourceLabel,
+    settingsPath: '/dashboard/settings/api-keys',
     features: {
-      resumeParsing: { available: true, method: enabled ? 'ai' : 'rule-based' },
-      candidateRanking: { available: true, method: enabled ? 'ai' : 'rule-based' },
-      candidateScreening: { available: true, method: enabled ? 'ai' : 'rule-based' },
-      jobDescriptionGenerator: { available: true, method: enabled ? 'ai' : 'template' },
-      emailDrafting: { available: true, method: enabled ? 'ai' : 'template' },
+      resumeParsing: { available: true, method: engine.enabled ? 'ai' : 'rule-based' },
+      candidateRanking: { available: true, method: engine.enabled ? 'ai' : 'rule-based' },
+      candidateScreening: { available: true, method: engine.enabled ? 'ai' : 'rule-based' },
+      jobDescriptionGenerator: { available: true, method: engine.enabled ? 'ai' : 'template' },
+      emailDrafting: { available: true, method: engine.enabled ? 'ai' : 'template' },
     },
-    message: enabled
-      ? `AI features active using ${model}`
-      : 'AI features available with rule-based fallbacks. Add an OpenAI key under Settings → API Keys (BYOK) or set OPENAI_API_KEY.',
+    message: engine.enabled
+      ? `AI extraction active · ${engine.model} · ${sourceLabel}`
+      : 'Rules-only mode. Add an OpenAI key in Settings → API Keys (BYOK) to parse designed and scanned resumes with AI.',
   });
 });

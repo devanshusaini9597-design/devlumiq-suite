@@ -87,7 +87,8 @@ function configureEnvs(config, secrets) {
   const force = ['DATABASE_URL', 'JWT_SECRET', 'SESSION_SECRET', 'HRMS_SYNC_SECRET', 'SSO_SHARED_SECRET',
     'SUPER_ADMIN_BOOTSTRAP_SECRET', 'NEXT_PUBLIC_APP_URL', 'NEXT_PUBLIC_ATS_URL', 'NEXT_PUBLIC_HRMS_URL',
     'NEXT_PUBLIC_LANDING_URL', 'HRMS_INTERNAL_URL', 'ATS_URL', 'ATS_INTERNAL_URL', 'BLOG_ADMIN_PASSWORD',
-    'PLATFORM_SESSION_SECRET', 'PLATFORM_SERVICE_SECRET', 'SESSION_COOKIE_DOMAIN', 'PLATFORM_INSTALL_ID'];
+    'PLATFORM_SESSION_SECRET', 'PLATFORM_SERVICE_SECRET', 'SESSION_COOKIE_DOMAIN', 'PLATFORM_INSTALL_ID',
+    'NEXT_PUBLIC_PRODUCT_NAME', 'NEXT_PUBLIC_SHOW_SOURCE_LANDING', 'FROM_NAME', 'HRMS_DEFAULT_BILLING_MODE'];
 
   // Landing
   mergeEnvFile({
@@ -99,6 +100,8 @@ function configureEnvs(config, secrets) {
       NEXT_PUBLIC_ATS_URL: urls.ats,
       NEXT_PUBLIC_HRMS_URL: urls.hrms,
       NEXT_PUBLIC_LANDING_URL: urls.landing,
+      NEXT_PUBLIC_PRODUCT_NAME: suiteName,
+      NEXT_PUBLIC_SHOW_SOURCE_LANDING: 'false',
       ATS_INTERNAL_URL: urls.ats,
       HRMS_INTERNAL_URL: urls.hrms,
       HRMS_SYNC_SECRET: secrets.hrmsSyncSecret,
@@ -137,6 +140,7 @@ function configureEnvs(config, secrets) {
       NEXT_PUBLIC_LANDING_URL: urls.landing,
       LANDING_URL: urls.landing,
       SUPER_ADMIN_BOOTSTRAP_SECRET: secrets.superAdminBootstrapSecret,
+      SESSION_COOKIE_DOMAIN: config.cookieDomain || '',
       FROM_NAME: atsName,
     },
   });
@@ -160,6 +164,9 @@ function configureEnvs(config, secrets) {
       NEXT_PUBLIC_LANDING_URL: urls.landing,
       LANDING_URL: urls.landing,
       SUPER_ADMIN_BOOTSTRAP_SECRET: secrets.superAdminBootstrapSecret,
+      SESSION_COOKIE_DOMAIN: config.cookieDomain || '',
+      HRMS_DEFAULT_BILLING_MODE: 'SAAS',
+      FROM_NAME: hrmsName,
     },
   });
   console.log('✓ HRMS .env');

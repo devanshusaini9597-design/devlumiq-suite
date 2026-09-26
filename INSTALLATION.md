@@ -66,7 +66,11 @@ npm run dev -- --port 3002
 
 ## Customer signup
 
-Customers register once at **`{LANDING_URL}/register`**. This provisions linked ATS + HRMS tenants. Standalone ATS/HRMS signup is disabled by design.
+Customers register once at **`{LANDING_URL}/register`**, or a Super Admin creates them from **`/super-admin` → Create organization**. Self-serve signup always starts on **FREE**. Paid plans are activated via Portal → Billing, Stripe, or Super Admin plan override.
+
+Standalone ATS/HRMS signup is disabled by design.
+
+See **[WORKFLOW_MK_GO_LIVE.md](./WORKFLOW_MK_GO_LIVE.md)** for commercial SaaS / MySQL / Stripe go-live steps.
 
 ---
 

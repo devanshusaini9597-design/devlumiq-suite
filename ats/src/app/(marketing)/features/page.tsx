@@ -15,6 +15,7 @@ import {
 import Logo from '@/components/Logo';
 import CTASection from '@/components/sections/CTASection';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import { PRODUCT_NAME } from '@/lib/product';
 import { clientBundleRegisterUrl } from '@/lib/platform-urls';
 
 const REGISTER_URL = clientBundleRegisterUrl();
@@ -280,7 +281,7 @@ export default function FeaturesPage() {
               <Sparkles className="w-3.5 h-3.5" /> Deep dives
             </div>
             <h2 className="text-3xl sm:text-4xl font-black text-stone-900 tracking-tight">Built for how you actually hire</h2>
-            <p className="text-stone-500 text-base mt-3 max-w-xl mx-auto">Three areas where DevLumiq Suite goes further than the rest.</p>
+            <p className="text-stone-500 text-base mt-3 max-w-xl mx-auto">Three areas where {PRODUCT_NAME} goes further than the rest.</p>
           </motion.div>
 
           <div className="space-y-24 sm:space-y-32">

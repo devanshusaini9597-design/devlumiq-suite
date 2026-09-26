@@ -5,7 +5,7 @@ import CursorSpotlight from '@/app/components/CursorSpotlight';
 import AbstractBackground from '@/app/components/AbstractBackground';
 
 /** Authenticated / install surfaces — no marketing chrome */
-const APP_PREFIXES = ['/super-admin', '/setup', '/portal', '/accept-invite', '/login'];
+const APP_PREFIXES = ['/super-admin', '/setup', '/portal', '/accept-invite', '/login', '/admin', '/forgot-password', '/reset-password'];
 
 export default function ConditionalMarketingChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || '';

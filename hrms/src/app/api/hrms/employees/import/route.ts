@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/server-auth";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { sendEmail, generateEmployeeInvitationEmail } from "@/lib/email";
+import { PRODUCT_NAME } from "@/lib/product";
 
 // Minimal CSV parser supporting quoted fields and commas inside quotes.
 function parseCsv(text: string): string[][] {
@@ -318,7 +319,7 @@ export async function POST(request: Request) {
           const setPasswordUrl = `${appUrl}/set-password?token=${token}`;
           const emailPayload = generateEmployeeInvitationEmail(
             `${row.firstName} ${row.lastName}`.trim(),
-            company?.name || "DevLumiq Suite",
+            company?.name || PRODUCT_NAME,
             setPasswordUrl,
             tempPassword,
           );

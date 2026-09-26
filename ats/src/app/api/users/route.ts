@@ -100,7 +100,15 @@ export const POST = withOrgPermission('MANAGE_USERS', async (request: NextReques
         inviteToken,
         inviteTokenExpiry,
       },
-      select: { id: true, name: true, email: true, role: true, isActive: true, createdAt: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        isActive: true,
+        lastLoginAt: true,
+        createdAt: true,
+      },
     });
 
     const company = await prisma.company.findUnique({ where: { id: org.orgId }, select: { name: true } });

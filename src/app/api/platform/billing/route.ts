@@ -4,9 +4,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPlatformSession } from '@/lib/platform-auth';
 import { prisma } from '@/lib/blog-db';
-import { BUNDLE_PLANS, type BundlePlan } from '@/lib/unified-billing';
+import { getBundlePlansAsync, type BundlePlan } from '@/lib/unified-billing';
 import UnifiedBillingManager from '@/lib/unified-billing';
 import { callAppInternal } from '@/lib/platform-app-client';
+import { formatMkd, isBundleStripeConfiguredAsync } from '@/lib/saas-plans';
 
 const billingManager = new UnifiedBillingManager();
 
@@ -26,10 +27,22 @@ export async function GET(request: NextRequest) {
   const action = searchParams.get('action');
 
   if (action === 'plans') {
+    const plans = await getBundlePlansAsync();
+    const checkoutConfigured = await isBundleStripeConfiguredAsync();
     return NextResponse.json({
-      plans: Object.values(BUNDLE_PLANS).map((plan) => ({
-        ...plan,
-        stripePriceId: undefined,
+      checkoutConfigured,
+      currency: 'MKD',
+      plans: Object.values(plans).map((plan) => ({
+        plan: plan.plan,
+        name: plan.name,
+        description: plan.description,
+        monthlyPrice: plan.monthlyPrice,
+        yearlyPrice: plan.yearlyPrice,
+        currency: plan.currency,
+        features: plan.features,
+        limits: plan.limits,
+        checkoutReady: Boolean(plan.stripePriceId?.monthly),
+        priceLabel: formatMkd(plan.monthlyPrice),
       })),
     });
   }
@@ -55,21 +68,30 @@ export async function GET(request: NextRequest) {
       : Promise.resolve(null),
   ]);
 
+  const plans = await getBundlePlansAsync();
   const atsPlan = (ats?.ok && ats.data?.plan) || tenant.atsPlan || 'FREE';
   const hrmsPlan = (hrms?.ok && hrms.data?.plan) || tenant.hrmsPlan || 'FREE';
   const displayPlan =
     atsPlan === hrmsPlan ? atsPlan : ([atsPlan, hrmsPlan].includes('ENTERPRISE') ? 'ENTERPRISE' : atsPlan);
-  const planKey = (BUNDLE_PLANS[displayPlan as BundlePlan] ? displayPlan : 'FREE') as BundlePlan;
-  const limits = BUNDLE_PLANS[planKey].limits;
+  const planKey = (plans[displayPlan as BundlePlan] ? displayPlan : 'FREE') as BundlePlan;
+  const limits = plans[planKey].limits;
 
   const seatsUsed =
     (ats?.ok && ats.data?.usage?.activeUsers) ??
     (ats?.ok && ats.data?.usage?.users) ??
     null;
-  const seatLimit =
+  const rawSeatLimit =
     ats?.ok && ats.data?.subscription?.seats != null
       ? ats.data.subscription.seats
       : limits.maxUsers;
+  const seatLimit =
+    typeof rawSeatLimit === 'number' && (rawSeatLimit < 0 || rawSeatLimit >= 99999)
+      ? null
+      : typeof rawSeatLimit === 'number'
+        ? rawSeatLimit
+        : limits.maxUsers < 0
+          ? null
+          : limits.maxUsers;
 
   const hasPaid = planKey !== 'FREE';
   const status =
@@ -146,13 +168,19 @@ export async function POST(request: NextRequest) {
             checkoutUrl: session.url,
             sessionId: session.sessionId,
           });
-        } catch {
+        } catch (err) {
+          const contact =
+            process.env.BILLING_CONTACT_EMAIL ||
+            process.env.SMTP_FROM ||
+            'billing@yourdomain.com';
           return NextResponse.json({
             checkoutUrl: null,
             manualUpgrade: true,
-            contactEmail: 'billing@devlumiq.com',
+            contactEmail: contact,
             message:
-              'Self-serve checkout is not configured on this install. Contact your platform operator to upgrade.',
+              err instanceof Error && err.message.includes('No Stripe price')
+                ? 'Suite Stripe Price IDs are not configured yet. Ask your platform operator to set STRIPE_BUNDLE_PRICE_* env vars, or request a manual upgrade.'
+                : 'Self-serve checkout is not configured on this install. Contact your platform operator to upgrade.',
           });
         }
       }

@@ -42,7 +42,7 @@ function SetupAccountForm() {
 
   useEffect(() => {
     if (!token) {
-      setTokenError('No invitation token found. Please use the link from your invitation email.');
+      setTokenError(t('setupAccount.noToken'));
       setLoadingInvite(false);
       return;
     }
@@ -52,18 +52,18 @@ function SetupAccountForm() {
         const res = await fetch(`/api/auth/setup-account?token=${encodeURIComponent(token)}`);
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          setTokenError(data?.error ?? 'This invitation link is invalid or has expired.');
+          setTokenError(data?.error ?? t('setupAccount.invalidInvite'));
         } else {
           setInvite(data);
         }
       } catch {
-        setTokenError('Something went wrong. Please try again.');
+        setTokenError(t('setupAccount.network'));
       } finally {
         setLoadingInvite(false);
       }
     };
     load();
-  }, [token]);
+  }, [token, t]);
 
   const allRulesMet = PASSWORD_RULES(t).every((r) => r.test(password));
 
@@ -71,8 +71,8 @@ function SetupAccountForm() {
     e.preventDefault();
     setFormError('');
 
-    if (!allRulesMet) { setFormError('Password does not meet the requirements.'); return; }
-    if (password !== confirm) { setFormError('Passwords do not match.'); return; }
+    if (!allRulesMet) { setFormError(t('setupAccount.rulesFail')); return; }
+    if (password !== confirm) { setFormError(t('setupAccount.mismatch')); return; }
 
     setLoading(true);
     try {
@@ -84,17 +84,17 @@ function SetupAccountForm() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setFormError(data?.error ?? 'Setup failed. Please try again.');
+        setFormError(data?.error ?? t('setupAccount.failed'));
         return;
       }
       // Store session info for client-side state
       localStorage.setItem('isLoggedIn', 'true');
       localStorage.setItem('userEmail', data?.user?.email ?? '');
       localStorage.setItem('userName', data?.user?.name ?? '');
-      toast.success('Account ready!', 'Welcome to the team. Taking you to your dashboard…');
+      toast.success(t('setupAccount.toastTitle'), t('setupAccount.toastBody'));
       router.push('/dashboard');
     } catch {
-      setFormError('Something went wrong. Please try again.');
+      setFormError(t('setupAccount.network'));
     } finally {
       setLoading(false);
     }
@@ -118,7 +118,7 @@ function SetupAccountForm() {
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center shadow-lg shadow-brand-500/30">
               <Logo className="w-5 h-5 text-white" />
             </div>
-            <span className="font-extrabold text-xl text-white">DevLumiq Suite</span>
+            <span className="font-extrabold text-xl text-white">{t('login.brandName')}</span>
           </Link>
         </div>
 
@@ -127,18 +127,16 @@ function SetupAccountForm() {
             <UserCheck className="w-8 h-8 text-brand-400" />
           </div>
           <h1 className="text-4xl xl:text-5xl font-extrabold text-white leading-tight tracking-tight">
-            You've been<br />
-            <span className="text-gradient">invited!</span>
+            {t('setupAccount.heroTitle')}<br />
+            <span className="text-gradient">{t('setupAccount.heroAccent')}</span>
           </h1>
           <p className="text-stone-400 mt-4 text-lg leading-relaxed">
-            {invite
-              ? `You're joining ${invite.orgName ?? 'your organisation'} on DevLumiq Suite. Set your password to get started.`
-              : 'Set up your account to access the platform.'}
+            {t('setupAccount.heroDesc')}
           </p>
         </div>
 
         <div className="relative text-stone-600 text-sm">
-          © {new Date().getFullYear()} DevLumiq Suite
+          © {new Date().getFullYear()} {t('login.copyright')}
         </div>
       </motion.div>
 
@@ -156,7 +154,7 @@ function SetupAccountForm() {
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center">
                 <Logo className="w-5 h-5 text-white" />
               </div>
-              <span className="font-extrabold text-xl text-stone-900">DevLumiq Suite</span>
+              <span className="font-extrabold text-xl text-stone-900">{t('login.brandName')}</span>
             </Link>
           </div>
 
@@ -169,17 +167,17 @@ function SetupAccountForm() {
             {loadingInvite ? (
               <div className="text-center py-8">
                 <Loader2 className="w-10 h-10 text-brand-500 animate-spin mx-auto mb-4" />
-                <p className="text-stone-500 font-medium">Loading your invitation…</p>
+                <p className="text-stone-500 font-medium">{t('setupAccount.title')}</p>
               </div>
             ) : tokenError ? (
               <div className="text-center py-4">
                 <div className="w-16 h-16 rounded-full bg-red-50 border border-red-200 flex items-center justify-center mx-auto mb-6">
                   <XCircle className="w-8 h-8 text-red-500" />
                 </div>
-                <h2 className="text-xl font-extrabold text-stone-900 mb-2">Invitation expired</h2>
+                <h2 className="text-xl font-extrabold text-stone-900 mb-2">{t('setupAccount.invalidInvite')}</h2>
                 <p className="text-stone-500 text-sm mb-6">{tokenError}</p>
                 <p className="text-sm text-stone-500">
-                  Contact your administrator to send a new invitation.
+                  {t('forgotPassword.contactSupport')}
                 </p>
               </div>
             ) : (
@@ -188,18 +186,30 @@ function SetupAccountForm() {
                   <UserCheck className="w-7 h-7 text-brand-600" />
                 </div>
 
+                <p className="text-sm font-semibold text-brand-600 mb-1">
+                  {t('setupAccount.welcome', { name: invite?.name?.split(' ')[0] ?? '' })}
+                </p>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-stone-900 mb-1">
-                  Welcome, {invite?.name?.split(' ')[0]}!
+                  {t('setupAccount.title')}
                 </h2>
                 <p className="text-stone-500 mb-1 font-medium text-sm">
-                  Setting up account for <span className="text-stone-700 font-semibold">{invite?.email}</span>
+                  {invite?.orgName
+                    ? t('setupAccount.subtitle', { org: invite.orgName })
+                    : t('setupAccount.subtitleGeneric')}
                 </p>
+                {invite?.email && (
+                  <p className="text-stone-500 mb-1 font-medium text-sm">
+                    <span className="text-stone-700 font-semibold">{invite.email}</span>
+                  </p>
+                )}
                 {invite?.orgName && (
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-50 border border-brand-100 text-xs font-semibold text-brand-700 mb-6 mt-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-brand-500 inline-block" />
                     {invite.orgName}
                   </div>
                 )}
+                {!invite?.orgName && <div className="mb-6" />}
+
 
                 {formError && (
                   <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 border border-red-200 mb-5">
@@ -210,20 +220,21 @@ function SetupAccountForm() {
 
                 <form onSubmit={handleSubmit} className="space-y-5">
                   <div>
-                    <label className="block text-sm font-semibold text-stone-700 mb-2">Choose a password</label>
+                    <label className="block text-sm font-semibold text-stone-700 mb-2">{t('login.password')}</label>
                     <div className="relative">
                       <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                       <input
                         type={showPassword ? 'text' : 'password'}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Min. 8 characters"
+                        placeholder={t('signup.passwordPlaceholder')}
                         className="w-full pl-11 pr-12 py-3.5 rounded-xl border border-stone-200 bg-stone-50/50 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 outline-none font-medium text-stone-900 transition-all placeholder:text-stone-400"
                         required
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((p) => !p)}
+                        aria-label={showPassword ? t('login.hidePassword') : t('login.showPassword')}
                         className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-lg text-stone-400 hover:text-stone-600 hover:bg-stone-100 transition-colors"
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -249,14 +260,14 @@ function SetupAccountForm() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-stone-700 mb-2">Confirm password</label>
+                    <label className="block text-sm font-semibold text-stone-700 mb-2">{t('signup.confirmPassword')}</label>
                     <div className="relative">
                       <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                       <input
                         type={showPassword ? 'text' : 'password'}
                         value={confirm}
                         onChange={(e) => setConfirm(e.target.value)}
-                        placeholder="Repeat your password"
+                        placeholder={t('signup.confirmPlaceholder')}
                         className={`w-full pl-11 pr-4 py-3.5 rounded-xl border bg-stone-50/50 focus:bg-white focus:ring-2 outline-none font-medium text-stone-900 transition-all placeholder:text-stone-400 ${
                           confirm.length > 0 && confirm !== password
                             ? 'border-red-400 focus:border-red-500 focus:ring-red-500/15'
@@ -266,7 +277,7 @@ function SetupAccountForm() {
                       />
                     </div>
                     {confirm.length > 0 && confirm !== password && (
-                      <p className="text-xs text-red-600 mt-1.5 font-medium">Passwords do not match</p>
+                      <p className="text-xs text-red-600 mt-1.5 font-medium">{t('signup.err.match')}</p>
                     )}
                   </div>
 
@@ -277,9 +288,9 @@ function SetupAccountForm() {
                     className="group w-full py-4 rounded-xl font-bold text-base bg-gradient-to-r from-brand-500 to-teal-500 text-white shadow-lg shadow-brand-500/25 hover:from-brand-600 hover:to-teal-600 transition-all flex items-center justify-center gap-2 disabled:opacity-70 mt-2"
                   >
                     {loading ? (
-                      <><Loader2 className="w-5 h-5 animate-spin" />Setting up your account…</>
+                      <><Loader2 className="w-5 h-5 animate-spin" />{t('setupAccount.activating')}</>
                     ) : (
-                      <>Activate my account<ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" /></>
+                      <>{t('setupAccount.submit')}<ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" /></>
                     )}
                   </motion.button>
                 </form>

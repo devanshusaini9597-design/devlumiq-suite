@@ -2,10 +2,14 @@
 
 import { Layers } from "lucide-react";
 import { useLandingLocale } from "@/components/providers/LandingLocaleProvider";
+import { useLandingCms } from "@/components/providers/LandingCmsProvider";
+import { PRODUCT_NAME } from "@/lib/product";
 
 export default function Footer() {
   const { t } = useLandingLocale();
+  const { content } = useLandingCms();
   const year = new Date().getFullYear().toString();
+  const brand = content.brandName || PRODUCT_NAME;
 
   const links = [
     { label: t('nav.home'), href: "/" },
@@ -31,7 +35,7 @@ export default function Footer() {
               <Layers className="w-4 h-4 text-white" />
             </div>
             <span className="text-lg font-bold text-white tracking-tight">
-              DevLumiq<span className="gradient-text"> Suite</span>
+              {brand}
             </span>
           </div>
 
@@ -47,6 +51,11 @@ export default function Footer() {
           {/* Copyright */}
           <p className="text-xs text-white/50">
             {t('footer.copyright', { year })}
+            {(content.contactEmail || content.contactPhone || content.contactCity) && (
+              <span className="block mt-1 text-white/35">
+                {[content.contactCity, content.contactEmail, content.contactPhone].filter(Boolean).join(' · ')}
+              </span>
+            )}
           </p>
         </div>
       </div>

@@ -12,5 +12,19 @@
   },
   "cookieDomain": "",
   "installDependencies": true,
-  "linkDemoOrgs": true
+  "linkDemoOrgs": true,
+  "_productionExample": {
+    "productName": "Workflow",
+    "urls": {
+      "landing": "https://workflow.mk",
+      "ats": "https://ats.workflow.mk",
+      "hrms": "https://hr.workflow.mk"
+    },
+    "database": {
+      "landing": "mysql://user:pass@localhost:3306/workflow_landing",
+      "ats": "mysql://user:pass@localhost:3306/workflow_ats",
+      "hrms": "mysql://user:pass@localhost:3306/workflow_hrms"
+    },
+    "cookieDomain": ".workflow.mk"
+  }
 }

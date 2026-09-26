@@ -3,6 +3,7 @@
  */
 import { prisma } from '@/lib/prisma';
 import { revealSecret } from '@/lib/company-credentials';
+import { PRODUCT_MODULE_NAME } from '@/lib/product';
 
 export type NotifyResult = { sent: boolean; provider?: string; error?: string };
 
@@ -83,7 +84,7 @@ export async function notifyTeams(
         '@context': 'http://schema.org/extensions',
         summary: opts?.title || 'HRMS notification',
         themeColor: '0076D7',
-        title: opts?.title || 'DevLumiq HRMS',
+        title: opts?.title || PRODUCT_MODULE_NAME,
         text,
       }),
     });

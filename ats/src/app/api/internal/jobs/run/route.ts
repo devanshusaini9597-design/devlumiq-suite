@@ -79,16 +79,8 @@ function ensureHandlers(): void {
     const payload = data.payload || {};
     const body = JSON.stringify(payload);
     const secret = data.secret ? String(data.secret) : '';
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      'User-Agent': 'DevLumiq-ATS-Webhooks/1.0',
-    };
-    if (secret) {
-      headers['X-Webhook-Secret'] = secret;
-      const { createHmac } = await import('crypto');
-      const sig = createHmac('sha256', secret).update(body).digest('hex');
-      headers['X-DevLumiq-Signature'] = `sha256=${sig}`;
-    }
+    const { webhookDeliveryHeaders } = await import('@/lib/webhook-outbound');
+    const headers = webhookDeliveryHeaders(secret, body);
     const { fetchSafeOutbound } = await import('@/lib/safe-outbound-url');
     const res = await fetchSafeOutbound(safe.url.toString(), {
       method: 'POST',

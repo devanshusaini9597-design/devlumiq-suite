@@ -117,14 +117,23 @@ export async function provisionUnifiedTenant(opts: {
   lastName: string;
   atsPlan?: string;
   hrmsPlan?: string;
+  /** Public /register may attach the first workspace to the bootstrap operator email. */
+  allowOperatorEmail?: boolean;
+  mustChangePassword?: boolean;
 }): Promise<ProvisionResult> {
   const email = opts.email.toLowerCase().trim();
   const name = `${opts.firstName} ${opts.lastName}`.trim();
   const atsPlan = normalizePlan(opts.atsPlan);
   const hrmsPlan = normalizePlan(opts.hrmsPlan);
+  const allowOperatorEmail = opts.allowOperatorEmail !== false;
 
   const existing = await prisma.platformUser.findUnique({ where: { email } });
   if (existing) {
+    if (existing.role === 'SUPER_ADMIN' && !allowOperatorEmail) {
+      throw new Error(
+        'Use the customer\'s work email, not the Super Admin operator email.',
+      );
+    }
     // Same email used for /setup: allow attaching the first company workspace to it.
     if (existing.role === 'SUPER_ADMIN' && !existing.platformTenantId) {
       // continue below — provision ATS/HRMS and link tenant to this user
@@ -214,6 +223,7 @@ export async function provisionUnifiedTenant(opts: {
           platformTenantId: tenant.id,
           atsUserId: atsResult.userId,
           hrmsAuthUserId: hrmsResult.userId,
+          mustChangePassword: opts.mustChangePassword === true,
         },
       });
     }

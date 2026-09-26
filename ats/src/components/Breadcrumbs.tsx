@@ -31,6 +31,7 @@ const routeKeys: Record<string, string> = {
   jobboards: 'premium.jobBoards.title',
   // Tools & settings children
   skills: 'dashboard.skills',
+  fields: 'dashboard.candidateFields',
   'talent-pools': 'dashboard.talentPools',
   dei: 'dashboard.dei',
   integrations: 'dashboard.integrations',

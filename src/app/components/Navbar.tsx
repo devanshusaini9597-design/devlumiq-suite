@@ -5,13 +5,16 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Layers, ArrowRight, Menu, X as XIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useLandingLocale } from "@/components/providers/LandingLocaleProvider";
-import LandingLocaleSwitcher from "@/components/LandingLocaleSwitcher";
+import { useLandingCms } from "@/components/providers/LandingCmsProvider";
+import { PRODUCT_NAME } from "@/lib/product";
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
   const { t } = useLandingLocale();
+  const { content } = useLandingCms();
+  const brand = content.brandName || PRODUCT_NAME;
 
   useEffect(() => {
     const handler = () => setScrolled(window.scrollY > 50);
@@ -47,7 +50,7 @@ export default function Navbar() {
             <Layers className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
           </div>
           <span className="text-base sm:text-xl font-bold text-white tracking-tight truncate">
-            DevLumiq<span className="gradient-text hidden min-[380px]:inline"> Suite</span>
+            {brand}
           </span>
         </a>
 

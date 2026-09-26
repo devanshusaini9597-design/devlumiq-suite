@@ -1,3 +1,5 @@
+import { PRODUCT_NAME } from '@/lib/product';
+
 interface EmailOptions {
   to: string;
   subject: string;
@@ -236,7 +238,7 @@ export function generateInviteEmail(
   orgName: string,
   setupUrl: string
 ): { subject: string; html: string; text: string } {
-  const subject = `You've been invited to join ${orgName} on DevLumiq Suite`;
+  const subject = `You've been invited to join ${orgName} on ${PRODUCT_NAME}`;
 
   const html = `
     <!DOCTYPE html>
@@ -261,11 +263,11 @@ export function generateInviteEmail(
       <div class="container">
         <div class="header">
           <h1>You're invited!</h1>
-          <p>Join your team on DevLumiq Suite</p>
+          <p>Join your team on ${PRODUCT_NAME}</p>
         </div>
         <div class="content">
           <p>Hi <strong>${recipientName}</strong>,</p>
-          <p><strong>${inviterName}</strong> has invited you to join their organisation on DevLumiq Suite:</p>
+          <p><strong>${inviterName}</strong> has invited you to join their organisation on ${PRODUCT_NAME}:</p>
           <div class="org-badge">${orgName}</div>
           <p>Click the button below to set up your account and choose your password:</p>
           <div style="text-align: center;">
@@ -276,15 +278,15 @@ export function generateInviteEmail(
           </div>
         </div>
         <div class="footer">
-          <p>This is an automated message from DevLumiq Suite. Please do not reply.</p>
-          <p>&copy; ${new Date().getFullYear()} DevLumiq Suite. All rights reserved.</p>
+          <p>This is an automated message from ${PRODUCT_NAME}. Please do not reply.</p>
+          <p>&copy; ${new Date().getFullYear()} ${PRODUCT_NAME}. All rights reserved.</p>
         </div>
       </div>
     </body>
     </html>
   `;
 
-  const text = `Hi ${recipientName},\n\n${inviterName} has invited you to join ${orgName} on DevLumiq Suite.\n\nSet up your account: ${setupUrl}\n\nThis link expires in 7 days.`;
+  const text = `Hi ${recipientName},\n\n${inviterName} has invited you to join ${orgName} on ${PRODUCT_NAME}.\n\nSet up your account: ${setupUrl}\n\nThis link expires in 7 days.`;
 
   return { subject, html, text };
 }
@@ -294,7 +296,7 @@ export function generatePasswordResetEmail(
   recipientName: string,
   resetUrl: string
 ): { subject: string; html: string; text: string } {
-  const subject = 'Reset your DevLumiq Suite password';
+  const subject = `Reset your ${PRODUCT_NAME} password`;
 
   const html = `
     <!DOCTYPE html>
@@ -323,7 +325,7 @@ export function generatePasswordResetEmail(
         </div>
         <div class="content">
           <p>Hi <strong>${recipientName}</strong>,</p>
-          <p>Someone (hopefully you) requested a password reset for your DevLumiq Suite account. Click the button below to choose a new password:</p>
+          <p>Someone (hopefully you) requested a password reset for your ${PRODUCT_NAME} account. Click the button below to choose a new password:</p>
           <div style="text-align: center;">
             <a href="${resetUrl}" class="button">Reset My Password</a>
           </div>
@@ -335,15 +337,15 @@ export function generatePasswordResetEmail(
           </div>
         </div>
         <div class="footer">
-          <p>This is an automated message from DevLumiq Suite. Please do not reply.</p>
-          <p>&copy; ${new Date().getFullYear()} DevLumiq Suite. All rights reserved.</p>
+          <p>This is an automated message from ${PRODUCT_NAME}. Please do not reply.</p>
+          <p>&copy; ${new Date().getFullYear()} ${PRODUCT_NAME}. All rights reserved.</p>
         </div>
       </div>
     </body>
     </html>
   `;
 
-  const text = `Hi ${recipientName},\n\nReset your DevLumiq Suite password:\n${resetUrl}\n\nThis link expires in 1 hour.\n\nIf you did not request this, ignore this email.`;
+  const text = `Hi ${recipientName},\n\nReset your ${PRODUCT_NAME} password:\n${resetUrl}\n\nThis link expires in 1 hour.\n\nIf you did not request this, ignore this email.`;
 
   return { subject, html, text };
 }
@@ -353,7 +355,7 @@ export function generateEmailVerificationEmail(
   recipientName: string,
   verifyUrl: string
 ): { subject: string; html: string; text: string } {
-  const subject = 'Verify your DevLumiq Suite email address';
+  const subject = `Verify your ${PRODUCT_NAME} email address`;
 
   const html = `
     <!DOCTYPE html>
@@ -381,7 +383,7 @@ export function generateEmailVerificationEmail(
         </div>
         <div class="content">
           <p>Hi <strong>${recipientName}</strong>,</p>
-          <p>Thanks for signing up for DevLumiq Suite! Please verify your email address to activate your account:</p>
+          <p>Thanks for signing up for ${PRODUCT_NAME}! Please verify your email address to activate your account:</p>
           <div style="text-align: center;">
             <a href="${verifyUrl}" class="button">Verify Email Address</a>
           </div>
@@ -390,15 +392,15 @@ export function generateEmailVerificationEmail(
           </div>
         </div>
         <div class="footer">
-          <p>This is an automated message from DevLumiq Suite. Please do not reply.</p>
-          <p>&copy; ${new Date().getFullYear()} DevLumiq Suite. All rights reserved.</p>
+          <p>This is an automated message from ${PRODUCT_NAME}. Please do not reply.</p>
+          <p>&copy; ${new Date().getFullYear()} ${PRODUCT_NAME}. All rights reserved.</p>
         </div>
       </div>
     </body>
     </html>
   `;
 
-  const text = `Hi ${recipientName},\n\nVerify your DevLumiq Suite email address:\n${verifyUrl}\n\nThis link expires in 24 hours.`;
+  const text = `Hi ${recipientName},\n\nVerify your ${PRODUCT_NAME} email address:\n${verifyUrl}\n\nThis link expires in 24 hours.`;
 
   return { subject, html, text };
 }
@@ -450,7 +452,7 @@ export function generateAssessmentInviteEmail(opts: {
           <div style="text-align:center"><a href="${takeUrl}" class="button">Start Assessment</a></div>
           <p style="font-size:13px;color:#6b7280;word-break:break-all">${takeUrl}</p>
         </div>
-        <div class="footer"><p>&copy; ${new Date().getFullYear()} DevLumiq Suite</p></div>
+        <div class="footer"><p>&copy; ${new Date().getFullYear()} ${PRODUCT_NAME}</p></div>
       </div>
     </body>
     </html>
@@ -497,7 +499,7 @@ export function generateAssessmentReminderEmail(opts: {
           <p>Please finish and submit before then.</p>
           <div style="text-align:center"><a href="${takeUrl}" class="button">Continue Assessment</a></div>
         </div>
-        <div class="footer"><p>&copy; ${new Date().getFullYear()} DevLumiq Suite</p></div>
+        <div class="footer"><p>&copy; ${new Date().getFullYear()} ${PRODUCT_NAME}</p></div>
       </div>
     </body>
     </html>

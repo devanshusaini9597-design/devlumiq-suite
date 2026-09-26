@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { DatabaseZap, Layers, Globe, Workflow } from 'lucide-react';
 import { fadeUp, useCounter } from '@/lib/landing-animations';
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
+import { useLandingCms } from '@/components/providers/LandingCmsProvider';
 
 const STAT_VALUES = [80, 15, 2, 150];
 const STAT_ICONS = [DatabaseZap, Layers, Globe, Workflow];
@@ -35,11 +36,14 @@ function StatCounter({ stat, index }: { stat: { value: number; suffix: string; l
 
 export default function Stats() {
   const { t } = useLandingLocale();
-  const stats = STAT_VALUES.map((value, i) => ({
+  const { stats: cmsStats } = useLandingCms();
+  const stats = (cmsStats.length ? cmsStats : STAT_VALUES.map((value, i) => ({
     value,
     suffix: t(`stats.${i}.suffix`),
     label: t(`stats.${i}.label`),
-    icon: STAT_ICONS[i],
+  }))).map((row, i) => ({
+    ...row,
+    icon: STAT_ICONS[i % STAT_ICONS.length],
   }));
 
   return (

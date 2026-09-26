@@ -45,9 +45,19 @@ export function useAuth() {
     return checkAnyPermission(user.role, permissions);
   };
 
-  const isAdmin = user?.role === 'ADMIN';
-  const isRecruiter = user?.role === 'RECRUITER' || user?.role === 'ADMIN';
-  const isHiringManager = user?.role === 'HIRING_MANAGER' || user?.role === 'RECRUITER' || user?.role === 'ADMIN';
+  const isAdmin =
+    user?.role === 'ADMIN' || user?.role === 'OWNER' || user?.role === 'SUPER_ADMIN';
+  const isRecruiter =
+    user?.role === 'RECRUITER' ||
+    user?.role === 'ADMIN' ||
+    user?.role === 'OWNER' ||
+    user?.role === 'SUPER_ADMIN';
+  const isHiringManager =
+    user?.role === 'HIRING_MANAGER' ||
+    user?.role === 'RECRUITER' ||
+    user?.role === 'ADMIN' ||
+    user?.role === 'OWNER' ||
+    user?.role === 'SUPER_ADMIN';
 
   return {
     user,

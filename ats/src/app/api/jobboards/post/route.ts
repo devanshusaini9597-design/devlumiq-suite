@@ -200,6 +200,48 @@ export const POST = withOrgPermission('MANAGE_INTEGRATIONS', async (request: Nex
     let anyCredential = false;
 
     for (const board of boards as string[]) {
+      const boardKey = String(board).toUpperCase();
+
+      // Careers website — always "live": ensure Active + return public URL
+      if (boardKey === 'WEBSITE' || boardKey === 'CAREERS') {
+        try {
+          if (String(job.status).toLowerCase() !== 'active') {
+            await prisma.job.update({
+              where: { id: jobId },
+              data: { status: 'Active' },
+            });
+          }
+          const base =
+            process.env.NEXT_PUBLIC_APP_URL ||
+            process.env.NEXT_PUBLIC_ATS_URL ||
+            '';
+          const slug = job.company?.slug;
+          const postUrl = slug
+            ? `${base.replace(/\/$/, '')}/careers/${jobId}?company=${encodeURIComponent(slug)}`
+            : `${base.replace(/\/$/, '')}/careers/${jobId}`;
+          const posting = await upsertBoardPosting({
+            jobId,
+            board: 'WEBSITE',
+            status: 'published',
+            externalId: `careers-${jobId}`,
+            postUrl,
+            syncError: null,
+          });
+          results.push({
+            board: 'website',
+            status: posting.status,
+            externalId: posting.externalId,
+            postUrl: posting.postUrl || postUrl,
+            live: true,
+          });
+          anyCredential = true;
+        } catch (err) {
+          const message = err instanceof Error ? err.message : 'Careers publish failed';
+          errors.push({ board: 'website', error: message });
+        }
+        continue;
+      }
+
       const cred = await resolveBoardCredential(session.organizationId, board);
       if (cred) anyCredential = true;
 

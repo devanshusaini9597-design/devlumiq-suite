@@ -39,11 +39,11 @@ function GitHubIcon({ className }: { className?: string }) {
   );
 }
 
-const PASSWORD_RULES = [
-  { label: 'At least 8 characters', test: (p: string) => p.length >= 8 },
-  { label: 'Contains a number', test: (p: string) => /\d/.test(p) },
-  { label: 'Contains uppercase letter', test: (p: string) => /[A-Z]/.test(p) },
-];
+const PASSWORD_RULE_KEYS = [
+  { key: 'signup.rule.len', test: (p: string) => p.length >= 8 },
+  { key: 'signup.rule.number', test: (p: string) => /\d/.test(p) },
+  { key: 'signup.rule.upper', test: (p: string) => /[A-Z]/.test(p) },
+] as const;
 
 export default function SignupPage() {
   const router = useRouter();
@@ -65,13 +65,13 @@ export default function SignupPage() {
     setFieldErrors({});
 
     const errors: typeof fieldErrors = {};
-    if (!name.trim()) errors.name = 'Full name is required';
+    if (!name.trim()) errors.name = t('signup.err.name');
     const emailErr = validateEmail(email);
     if (emailErr) errors.email = emailErr;
-    if (!password.trim()) errors.password = 'Password is required';
-    else if (password.length < 8) errors.password = 'Password must be at least 8 characters';
-    if (password !== confirmPassword) errors.confirmPassword = 'Passwords do not match';
-    if (!agreeTerms) errors.terms = 'You must agree to the terms';
+    if (!password.trim()) errors.password = t('signup.err.password');
+    else if (password.length < 8) errors.password = t('signup.err.passwordLen');
+    if (password !== confirmPassword) errors.confirmPassword = t('signup.err.match');
+    if (!agreeTerms) errors.terms = t('signup.err.terms');
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
@@ -88,17 +88,17 @@ export default function SignupPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const msg = data?.error ?? 'Registration failed';
+        const msg = data?.error ?? t('signup.err.failed');
         if (res.status === 409) {
           setFieldErrors({ email: msg });
         } else {
           setError(msg);
         }
-        toast.error('Registration failed', msg);
+        toast.error(t('signup.err.failed'), msg);
         return;
       }
       if (data?.requiresVerification) {
-        toast.success('Almost there!', 'Check your email to verify your address and activate your account.');
+        toast.success(t('signup.toast.verifyTitle'), t('signup.toast.verifyBody'));
         router.push(`/verify-email-sent?email=${encodeURIComponent(data.email ?? email)}`);
         return;
       }
@@ -107,18 +107,21 @@ export default function SignupPage() {
       localStorage.setItem('userEmail', user.email ?? email);
       localStorage.setItem('userName', user.name ?? name);
       localStorage.setItem('isLoggedIn', 'true');
-      toast.success('Account created!', `Welcome ${user.name ?? name}! Your account is ready.`);
+      toast.success(
+        t('signup.toast.createdTitle'),
+        t('signup.toast.createdBody', { name: user.name ?? name }),
+      );
       router.push('/dashboard');
     } catch {
-      setError('Something went wrong. Please try again.');
-      toast.error('Registration failed', 'Something went wrong. Please try again.');
+      setError(t('signup.err.network'));
+      toast.error(t('signup.err.failed'), t('signup.err.network'));
     } finally {
       setLoading(false);
     }
   };
 
   const handleSocialLogin = (provider: string) => {
-    toast.info(`${provider} Sign-Up`, 'Social authentication can be configured in your environment settings.');
+    toast.info(t('signup.socialTitle', { provider }), t('signup.socialBody'));
   };
 
   return (
@@ -147,7 +150,7 @@ export default function SignupPage() {
             className="group inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 hover:border-white/20 transition-all duration-300 backdrop-blur-sm"
           >
             <ArrowLeft className="w-4 h-4 text-stone-300 group-hover:-translate-x-1 transition-transform duration-300" />
-            <span className="text-sm font-semibold text-stone-200 group-hover:text-white">Back to website</span>
+            <span className="text-sm font-semibold text-stone-200 group-hover:text-white">{t('login.backToWebsite')}</span>
           </Link>
         </div>
 
@@ -158,8 +161,8 @@ export default function SignupPage() {
             transition={{ delay: 0.2 }}
             className="text-4xl xl:text-5xl font-extrabold text-white leading-tight tracking-tight"
           >
-            Start hiring<br />
-            <span className="text-gradient">smarter today</span>
+            {t('signup.heroTitle')}<br />
+            <span className="text-gradient">{t('signup.heroTitleAccent')}</span>
           </motion.h1>
           <motion.p
             initial={{ opacity: 0, y: 20 }}
@@ -167,7 +170,7 @@ export default function SignupPage() {
             transition={{ delay: 0.35 }}
             className="text-stone-400 mt-4 text-lg leading-relaxed"
           >
-            Join thousands of recruiters who streamline their hiring pipeline with our modern ATS platform.
+            {t('signup.heroDesc')}
           </motion.p>
 
           <motion.div
@@ -177,10 +180,10 @@ export default function SignupPage() {
             className="mt-10 space-y-4"
           >
             {[
-              { icon: CheckCircle2, text: 'Self-hosted — full source code included' },
-              { icon: CheckCircle2, text: 'Kanban pipeline, analytics, and smart matching' },
-              { icon: CheckCircle2, text: 'Team collaboration with role-based access' },
-              { icon: CheckCircle2, text: 'Enterprise-grade security & encryption' },
+              { icon: CheckCircle2, textKey: 'signup.perk.selfHosted' as const },
+              { icon: CheckCircle2, textKey: 'signup.perk.kanban' as const },
+              { icon: CheckCircle2, textKey: 'signup.perk.team' as const },
+              { icon: CheckCircle2, textKey: 'signup.perk.security' as const },
             ].map((item, i) => (
               <motion.div
                 key={i}
@@ -190,7 +193,7 @@ export default function SignupPage() {
                 className="flex items-center gap-3"
               >
                 <item.icon className="w-5 h-5 text-brand-400 flex-shrink-0" />
-                <span className="text-stone-300 font-medium">{item.text}</span>
+                <span className="text-stone-300 font-medium">{t(item.textKey)}</span>
               </motion.div>
             ))}
           </motion.div>
@@ -221,7 +224,7 @@ export default function SignupPage() {
               className="group inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-stone-100 hover:bg-stone-200 border border-stone-200 hover:border-stone-300 transition-all duration-300"
             >
               <ArrowLeft className="w-4 h-4 text-stone-500 group-hover:-translate-x-1 transition-transform duration-300" />
-              <span className="text-sm font-semibold text-stone-600 group-hover:text-stone-800">Back</span>
+              <span className="text-sm font-semibold text-stone-600 group-hover:text-stone-800">{t('signup.back')}</span>
             </Link>
           </div>
 
@@ -231,8 +234,8 @@ export default function SignupPage() {
             transition={{ delay: 0.25 }}
             className="rounded-2xl p-8 sm:p-10 bg-white shadow-[var(--shadow-elevated)] border border-stone-200/80"
           >
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-stone-900 mb-1">Create your account</h2>
-            <p className="text-stone-500 mb-7 font-medium text-sm">Get started in under 60 seconds</p>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-stone-900 mb-1">{t('signup.title')}</h2>
+            <p className="text-stone-500 mb-7 font-medium text-sm">{t('signup.subtitle')}</p>
 
             {/* Social Signup Buttons */}
             <div className="grid grid-cols-3 gap-3 mb-6">
@@ -271,21 +274,21 @@ export default function SignupPage() {
                 <div className="w-full border-t border-stone-200" />
               </div>
               <div className="relative flex justify-center text-xs">
-                <span className="bg-white px-3 font-semibold text-stone-400 uppercase tracking-wider">or continue with email</span>
+                <span className="bg-white px-3 font-semibold text-stone-400 uppercase tracking-wider">{t('signup.orEmail')}</span>
               </div>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* Full Name */}
               <div>
-                <label className="block text-sm font-semibold text-stone-700 mb-2">Full Name</label>
+                <label className="block text-sm font-semibold text-stone-700 mb-2">{t('signup.fullName')}</label>
                 <div className="relative">
                   <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => { setName(e.target.value); setFieldErrors((p) => ({ ...p, name: undefined })); }}
-                    placeholder="John Doe"
+                    placeholder={t('signup.fullNamePlaceholder')}
                     className={`w-full pl-11 pr-4 py-3.5 rounded-xl border bg-stone-50/50 focus:bg-white focus:ring-2 focus:ring-brand-500/15 outline-none font-medium text-stone-900 transition-all placeholder:text-stone-400 ${fieldErrors.name ? 'border-red-400 focus:border-red-500' : 'border-stone-200 focus:border-brand-500'}`}
                     aria-invalid={!!fieldErrors.name}
                   />
@@ -319,7 +322,7 @@ export default function SignupPage() {
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => { setPassword(e.target.value); setFieldErrors((p) => ({ ...p, password: undefined })); }}
-                    placeholder="Create a strong password"
+                    placeholder={t('signup.passwordPlaceholder')}
                     className={`w-full pl-11 pr-12 py-3.5 rounded-xl border bg-stone-50/50 focus:bg-white focus:ring-2 focus:ring-brand-500/15 outline-none font-medium text-stone-900 transition-all placeholder:text-stone-400 ${fieldErrors.password ? 'border-red-400 focus:border-red-500' : 'border-stone-200 focus:border-brand-500'}`}
                     aria-invalid={!!fieldErrors.password}
                   />
@@ -327,7 +330,7 @@ export default function SignupPage() {
                     type="button"
                     onClick={() => setShowPassword((p) => !p)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-lg text-stone-400 hover:text-stone-600 hover:bg-stone-100 transition-colors"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? t('login.hidePassword') : t('login.showPassword')}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -336,10 +339,10 @@ export default function SignupPage() {
                 {/* Password strength indicators */}
                 {password.length > 0 && (
                   <div className="mt-2 space-y-1">
-                    {PASSWORD_RULES.map((rule, i) => (
+                    {PASSWORD_RULE_KEYS.map((rule, i) => (
                       <div key={i} className="flex items-center gap-2 text-xs">
                         <CheckCircle2 className={`w-3.5 h-3.5 ${rule.test(password) ? 'text-emerald-500' : 'text-stone-300'}`} />
-                        <span className={rule.test(password) ? 'text-emerald-600 font-medium' : 'text-stone-400'}>{rule.label}</span>
+                        <span className={rule.test(password) ? 'text-emerald-600 font-medium' : 'text-stone-400'}>{t(rule.key)}</span>
                       </div>
                     ))}
                   </div>
@@ -348,14 +351,14 @@ export default function SignupPage() {
 
               {/* Confirm Password */}
               <div>
-                <label className="block text-sm font-semibold text-stone-700 mb-2">Confirm Password</label>
+                <label className="block text-sm font-semibold text-stone-700 mb-2">{t('signup.confirmPassword')}</label>
                 <div className="relative">
                   <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     value={confirmPassword}
                     onChange={(e) => { setConfirmPassword(e.target.value); setFieldErrors((p) => ({ ...p, confirmPassword: undefined })); }}
-                    placeholder="Re-enter your password"
+                    placeholder={t('signup.confirmPlaceholder')}
                     className={`w-full pl-11 pr-4 py-3.5 rounded-xl border bg-stone-50/50 focus:bg-white focus:ring-2 focus:ring-brand-500/15 outline-none font-medium text-stone-900 transition-all placeholder:text-stone-400 ${fieldErrors.confirmPassword ? 'border-red-400 focus:border-red-500' : 'border-stone-200 focus:border-brand-500'}`}
                     aria-invalid={!!fieldErrors.confirmPassword}
                   />
@@ -373,10 +376,10 @@ export default function SignupPage() {
                   className="rounded border-stone-300 text-brand-600 focus:ring-brand-500 mt-0.5"
                 />
                 <label htmlFor="agree-terms" className="text-sm text-stone-600">
-                  I agree to the{' '}
-                  <Link href="/terms" className="font-semibold text-brand-600 hover:text-brand-700 underline">Terms of Service</Link>{' '}
-                  and{' '}
-                  <Link href="/privacy" className="font-semibold text-brand-600 hover:text-brand-700 underline">Privacy Policy</Link>
+                  {t('signup.agreePrefix')}{' '}
+                  <Link href="/terms" className="font-semibold text-brand-600 hover:text-brand-700 underline">{t('signup.terms')}</Link>{' '}
+                  {t('signup.and')}{' '}
+                  <Link href="/privacy" className="font-semibold text-brand-600 hover:text-brand-700 underline">{t('signup.privacy')}</Link>
                 </label>
               </div>
               {fieldErrors.terms && <p className="text-sm text-red-600 -mt-2">{fieldErrors.terms}</p>}
@@ -392,11 +395,11 @@ export default function SignupPage() {
                 {loading ? (
                   <>
                     <Loader2 className="w-5 h-5 animate-spin" />
-                    Creating account...
+                    {t('signup.creating')}
                   </>
                 ) : (
                   <>
-                    Create Account
+                    {t('signup.create')}
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
@@ -404,16 +407,16 @@ export default function SignupPage() {
             </form>
 
             <p className="text-center mt-6 text-sm text-stone-500">
-              Already have an account?{' '}
+              {t('signup.hasAccount')}{' '}
               <Link href="/login" className="font-bold text-brand-600 hover:text-brand-700">
-                Sign in
+                {t('signup.signIn')}
               </Link>
             </p>
           </motion.div>
 
           <p className="text-center text-xs text-stone-400 mt-6">
-            Protected by enterprise-grade encryption.{' '}
-            <Shield className="w-3 h-3 inline -mt-0.5" /> Secure by Default
+            {t('signup.secureFooter')}{' '}
+            <Shield className="w-3 h-3 inline -mt-0.5" /> {t('signup.secureByDefault')}
           </p>
         </div>
       </motion.div>

@@ -7,6 +7,7 @@ import {
   getHubIntegrations,
   recentIntegrationActivity,
 } from '@/lib/platform-integration-hub';
+import { normalizeSeatLimit, prettyPlan } from '@/lib/portal-format';
 
 export async function getWorkspaceDashboard(platformTenantId: string) {
   const tenant = await prisma.platformTenant.findUnique({
@@ -42,11 +43,19 @@ export async function getWorkspaceDashboard(platformTenantId: string) {
     (typeof atsUsage.activeUsers === 'number' ? atsUsage.activeUsers : 0) ||
     (typeof atsUsage.users === 'number' ? atsUsage.users : 0) ||
     tenant.users.length;
-  const seatLimit =
+  const rawSeatLimit =
     atsData?.subscription?.seats ??
     atsData?.limits?.maxUsers ??
     hrmsData?.limits?.maxUsers ??
     null;
+  const seatLimit = normalizeSeatLimit(
+    typeof rawSeatLimit === 'number' ? rawSeatLimit : null,
+  );
+
+  const atsPlanRaw = String(atsData?.plan || tenant.atsPlan || 'FREE');
+  const hrmsPlanRaw = String(hrmsData?.plan || tenant.hrmsPlan || 'FREE');
+  const displayRaw =
+    atsPlanRaw === hrmsPlanRaw ? atsPlanRaw : `${atsPlanRaw} / ${hrmsPlanRaw}`;
 
   const health = {
     platform: 'healthy' as const,
@@ -70,13 +79,14 @@ export async function getWorkspaceDashboard(platformTenantId: string) {
     },
     health,
     plan: {
-      ats: atsData?.plan || tenant.atsPlan,
-      hrms: hrmsData?.plan || tenant.hrmsPlan,
-      display: tenant.atsPlan === tenant.hrmsPlan ? tenant.atsPlan : `${tenant.atsPlan} / ${tenant.hrmsPlan}`,
+      ats: prettyPlan(atsPlanRaw),
+      hrms: prettyPlan(hrmsPlanRaw),
+      display: prettyPlan(displayRaw),
     },
     seats: {
       used: seatsUsed,
       limit: seatLimit,
+      unlimited: seatLimit == null,
     },
     metrics: {
       openJobs: typeof atsUsage.jobs === 'number' ? atsUsage.jobs : 0,
@@ -92,19 +102,18 @@ export async function getWorkspaceDashboard(platformTenantId: string) {
     apps: [
       {
         id: 'ats' as const,
-        name: 'Applicant Tracking (ATS)',
+        name: 'Applicant Tracking',
         status: health.ats,
-        plan: atsData?.plan || tenant.atsPlan,
-        // Open via portal launcher so unreachable apps show a branded error (not Chrome ERR_FAILED).
+        plan: prettyPlan(atsPlanRaw),
         href: '/portal/open/ats',
         linked: !!tenant.atsOrgId,
         error: ats && !ats.ok ? ats.error : null,
       },
       {
         id: 'hrms' as const,
-        name: 'Human Resources (HRMS)',
+        name: 'Human Resources',
         status: health.hrms,
-        plan: hrmsData?.plan || tenant.hrmsPlan,
+        plan: prettyPlan(hrmsPlanRaw),
         href: '/portal/open/hrms',
         linked: !!tenant.hrmsCompanyId,
         error: hrms && !hrms.ok ? hrms.error : null,

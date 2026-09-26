@@ -5,6 +5,7 @@ import { requireAuth } from "@/lib/server-auth";
 import bcrypt from "bcryptjs";
 import { generateEmployeeInvitationEmail } from "@/lib/email";
 import { enqueueEmail } from "@/lib/enqueue-email";
+import { PRODUCT_NAME } from "@/lib/product";
 import crypto from "crypto";
 import { assertApiQuotaAvailable, meterApiCall } from "@/lib/usage-meter";
 
@@ -538,7 +539,7 @@ export async function POST(request: Request) {
 
       const emailPayload = generateEmployeeInvitationEmail(
         `${body.firstName.trim()} ${body.lastName.trim()}`,
-        company?.name || "DevLumiq Suite",
+        company?.name || PRODUCT_NAME,
         setPasswordUrl,
         tempPassword,
       );

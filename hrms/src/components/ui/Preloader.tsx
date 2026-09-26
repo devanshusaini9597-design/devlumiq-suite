@@ -3,6 +3,7 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import { PRODUCT_NAME } from '@/lib/product';
 
 const DEFAULT_DURATION_MS = 1800;
 
@@ -118,7 +119,7 @@ export function Preloader({ minDuration = DEFAULT_DURATION_MS, onComplete }: Pre
               >
                 <img
                   src="/workflow-hrms-icon.png"
-                  alt="DevLumiq Suite"
+                  alt={PRODUCT_NAME}
                   className="w-full h-full object-contain"
                 />
               </motion.div>

@@ -800,6 +800,7 @@ export async function removeMember(opts: {
 export async function getInvitePreview(token: string) {
   const cleaned = token.trim();
   if (!cleaned) return { error: 'missing' as const };
+  if (cleaned.startsWith('rst_')) return { error: 'not_found' as const };
 
   const user = await prisma.platformUser.findFirst({
     where: { inviteToken: cleaned },
@@ -825,6 +826,9 @@ export async function acceptInvite(opts: { token: string; password: string; name
   if (opts.password.length < 8) throw new Error('Password must be at least 8 characters');
 
   const cleaned = opts.token.trim();
+  if (cleaned.startsWith('rst_')) {
+    throw new Error('This invitation is not valid. Ask your workspace owner to send a new invite.');
+  }
   const user = await prisma.platformUser.findFirst({
     where: { inviteToken: cleaned },
     include: { platformTenant: true },

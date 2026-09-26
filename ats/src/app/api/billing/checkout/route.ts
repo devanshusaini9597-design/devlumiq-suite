@@ -15,7 +15,9 @@ export async function POST(req: NextRequest) {
 
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (session.role !== 'ADMIN') return NextResponse.json({ error: 'Only admins can manage billing' }, { status: 403 });
+  if (!['ADMIN', 'OWNER', 'SUPER_ADMIN'].includes(session.role)) {
+    return NextResponse.json({ error: 'Only admins can manage billing' }, { status: 403 });
+  }
 
   const orgId = session.organizationId;
   if (!orgId) return NextResponse.json({ error: 'No organization' }, { status: 400 });

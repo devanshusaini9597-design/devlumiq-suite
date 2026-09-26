@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  KeyRound, Loader2, Plus, Copy, Check, ChevronDown, ChevronRight, Ban,
+  KeyRound, Loader2, Plus, Copy, Check, Ban,
   ShieldCheck, Radio, Building2, CircleOff,
 } from 'lucide-react';
 
@@ -35,6 +35,10 @@ interface LicenseSummary {
   revoked: number;
   installs: number;
   online24h: number;
+}
+
+function pretty(value: string) {
+  return value.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 export default function LicensesPanel({ onFlash }: { onFlash: (msg: string) => void }) {
@@ -133,13 +137,11 @@ export default function LicensesPanel({ onFlash }: { onFlash: (msg: string) => v
 
   if (!vendorMode) {
     return (
-      <div className="ops-card p-8 text-center max-w-lg mx-auto">
+      <div className="ops-card ops-card-static p-8 text-center max-w-lg mx-auto">
         <KeyRound className="w-10 h-10 mx-auto mb-4" style={{ color: 'var(--ops-fg-subtle)' }} />
-        <h3 className="text-sm font-semibold mb-2" style={{ color: 'var(--ops-fg)' }}>Vendor authority is not enabled</h3>
-        <p className="text-xs leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>
-          Set <code className="ops-badge">PLATFORM_VENDOR_MODE=true</code> on the sales hub to issue and administer client entitlements.
-          Client installations should present <code className="ops-badge">PLATFORM_LICENSE_KEY</code> and
-          <code className="ops-badge">PLATFORM_VENDOR_HUB_URL</code> instead.
+        <h3 className="text-sm font-semibold mb-2" style={{ color: 'var(--ops-fg)' }}>Vendor mode is off</h3>
+        <p className="text-sm leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>
+          Enable PLATFORM_VENDOR_MODE on the sales hub to issue keys. Client installs use PLATFORM_LICENSE_KEY and PLATFORM_VENDOR_HUB_URL.
         </p>
       </div>
     );
@@ -148,31 +150,31 @@ export default function LicensesPanel({ onFlash }: { onFlash: (msg: string) => v
   return (
     <div className="space-y-4">
       {summary && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="ops-metric-grid">
           {[
-            { label: 'Active entitlements', value: summary.active, icon: ShieldCheck },
-            { label: 'Revoked keys', value: summary.revoked, icon: CircleOff },
-            { label: 'Client installations', value: summary.installs, icon: Building2 },
-            { label: 'Online in 24 hours', value: summary.online24h, icon: Radio },
+            { label: 'Active keys', value: summary.active, icon: ShieldCheck },
+            { label: 'Revoked', value: summary.revoked, icon: CircleOff },
+            { label: 'Installs', value: summary.installs, icon: Building2 },
+            { label: 'Online (24h)', value: summary.online24h, icon: Radio },
           ].map((s) => (
-            <div key={s.label} className="ops-card p-4">
+            <div key={s.label} className="ops-card ops-card-static p-4">
               <div className="ops-icon-tile mb-3">
                 <s.icon className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
               </div>
-              <p className="text-2xl font-semibold tabular-nums tracking-tight" style={{ color: 'var(--ops-fg)' }}>{s.value}</p>
-              <p className="text-xs mt-1 font-medium" style={{ color: 'var(--ops-fg-subtle)' }}>{s.label}</p>
+              <p className="ops-kpi-value">{s.value}</p>
+              <p className="text-xs mt-1.5" style={{ color: 'var(--ops-fg-subtle)' }}>{s.label}</p>
             </div>
           ))}
         </div>
       )}
 
       {issuedKey && (
-        <div className="ops-card p-4 border" style={{ borderColor: 'var(--ops-accent)', background: 'var(--ops-accent-soft)' }}>
-          <p className="text-xs font-semibold mb-2" style={{ color: 'var(--ops-fg)' }}>
-            Copy this key now — it will not be shown again
+        <div className="ops-card ops-card-static p-4" style={{ borderColor: 'var(--ops-accent)' }}>
+          <p className="text-sm font-semibold mb-2" style={{ color: 'var(--ops-fg)' }}>
+            Copy this key now. It will not be shown again.
           </p>
           <div className="flex items-center gap-2 flex-wrap">
-            <code className="text-sm font-mono px-3 py-2 rounded-lg flex-1 min-w-0 break-all" style={{ background: 'var(--ops-bg-elevated)', color: 'var(--ops-fg)' }}>
+            <code className="text-sm font-mono px-3 py-2 rounded-lg flex-1 min-w-0 break-all" style={{ background: 'var(--ops-bg-muted)', color: 'var(--ops-fg)' }}>
               {issuedKey}
             </code>
             <button type="button" onClick={copyKey} className="ops-btn ops-btn-primary">
@@ -181,134 +183,168 @@ export default function LicensesPanel({ onFlash }: { onFlash: (msg: string) => v
             </button>
             <button type="button" onClick={() => setIssuedKey(null)} className="ops-btn">Dismiss</button>
           </div>
-          <p className="text-[11px] mt-2" style={{ color: 'var(--ops-fg-muted)' }}>
-            Give the client: PLATFORM_LICENSE_KEY + PLATFORM_VENDOR_HUB_URL=https://{typeof window !== 'undefined' ? window.location.host : 'your-hub'} + PLATFORM_INSTALL_ID from their setup.
-          </p>
         </div>
       )}
 
-      <form onSubmit={create} className="ops-card p-5 space-y-3">
-        <div className="flex items-center gap-2 mb-1">
-          <Plus className="w-4 h-4" style={{ color: 'var(--ops-accent)' }} />
-          <h3 className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>Issue entitlement key</h3>
+      <form onSubmit={create} className="ops-card ops-card-static p-5 space-y-3">
+        <div className="flex items-center gap-2">
+          <div className="ops-icon-tile">
+            <Plus className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
+          </div>
+          <h3 className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>Issue a key</h3>
         </div>
         <div className="grid sm:grid-cols-2 gap-3">
-          <div>
-            <label className="text-xs mb-1 block" style={{ color: 'var(--ops-fg-muted)' }}>Label *</label>
+          <label className="block">
+            <span className="text-xs mb-1 block" style={{ color: 'var(--ops-fg-subtle)' }}>Label</span>
             <input
               required
               value={form.label}
               onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}
-              placeholder="Workflow.mk — Gjore Stambol"
-              className="ops-input w-full !pl-3"
+              placeholder="Client or install name"
+              className="ops-field"
             />
-          </div>
-          <div>
-            <label className="text-xs mb-1 block" style={{ color: 'var(--ops-fg-muted)' }}>Maximum installations</label>
+          </label>
+          <label className="block">
+            <span className="text-xs mb-1 block" style={{ color: 'var(--ops-fg-subtle)' }}>Max installs</span>
             <input
               type="number"
               min={1}
               max={50}
               value={form.maxInstalls}
               onChange={(e) => setForm((f) => ({ ...f, maxInstalls: e.target.value }))}
-              className="ops-input w-full !pl-3"
+              className="ops-field"
             />
-          </div>
-          <div>
-            <label className="text-xs mb-1 block" style={{ color: 'var(--ops-fg-muted)' }}>Client name</label>
+          </label>
+          <label className="block">
+            <span className="text-xs mb-1 block" style={{ color: 'var(--ops-fg-subtle)' }}>Client name</span>
             <input
               value={form.clientName}
               onChange={(e) => setForm((f) => ({ ...f, clientName: e.target.value }))}
-              className="ops-input w-full !pl-3"
+              className="ops-field"
             />
-          </div>
-          <div>
-            <label className="text-xs mb-1 block" style={{ color: 'var(--ops-fg-muted)' }}>Client email</label>
+          </label>
+          <label className="block">
+            <span className="text-xs mb-1 block" style={{ color: 'var(--ops-fg-subtle)' }}>Client email</span>
             <input
               type="email"
               value={form.clientEmail}
               onChange={(e) => setForm((f) => ({ ...f, clientEmail: e.target.value }))}
-              className="ops-input w-full !pl-3"
+              className="ops-field"
             />
-          </div>
+          </label>
         </div>
-        <div>
-          <label className="text-xs mb-1 block" style={{ color: 'var(--ops-fg-muted)' }}>Notes</label>
+        <label className="block">
+          <span className="text-xs mb-1 block" style={{ color: 'var(--ops-fg-subtle)' }}>Notes</span>
           <input
             value={form.notes}
             onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-            className="ops-input w-full !pl-3"
+            className="ops-field"
           />
-        </div>
+        </label>
         <button type="submit" disabled={creating} className="ops-btn ops-btn-primary">
           {creating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
-          Issue license key
+          Issue key
         </button>
       </form>
 
-      <div className="ops-card overflow-hidden">
+      <div className="ops-card ops-card-static overflow-hidden">
         <div className="px-5 py-4 border-b" style={{ borderColor: 'var(--ops-border)' }}>
-          <h3 className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>Issued entitlements</h3>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>
-            Client installations report domain, heartbeat, and organization count only. End-customer records remain on their deployment.
-          </p>
+          <h3 className="ops-panel-title">Issued keys</h3>
+          <p className="ops-panel-sub">Domain, heartbeat, and organization count only.</p>
         </div>
         {licenses.length === 0 ? (
-          <p className="text-center py-12 text-sm" style={{ color: 'var(--ops-fg-subtle)' }}>No licenses issued yet.</p>
+          <p className="text-center py-12 text-sm" style={{ color: 'var(--ops-fg-subtle)' }}>No keys issued yet.</p>
         ) : (
-          <div className="divide-y" style={{ borderColor: 'var(--ops-border)' }}>
-            {licenses.map((l) => {
-              const open = expanded === l.id;
-              const lastSeen = l.installs[0]?.lastSeenAt
-                ? new Date(l.installs[0].lastSeenAt).toLocaleString()
-                : 'Never';
-              const tenants = l.installs.reduce((s, i) => s + i.tenantCount, 0);
-              return (
-                <div key={l.id} className="border-b" style={{ borderColor: 'var(--ops-border)' }}>
-                  <div className="px-5 py-3.5 flex items-center gap-3 flex-wrap">
-                    <button type="button" onClick={() => setExpanded(open ? null : l.id)} className="ops-icon-btn">
-                      {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                    </button>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <p className="font-medium text-sm" style={{ color: 'var(--ops-fg)' }}>{l.label}</p>
-                        <span className={`ops-badge ${l.status === 'ACTIVE' ? 'ops-badge-ok' : 'ops-badge-danger'}`}>{l.status}</span>
-                        <span className="ops-badge font-mono">{l.keyPrefix}…</span>
-                      </div>
-                      <p className="text-xs mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>
-                        {l.clientName || l.clientEmail || '—'} · {l.installs.length}/{l.maxInstalls} installs · {tenants} tenants · last {lastSeen}
-                      </p>
-                    </div>
-                    {l.status === 'ACTIVE' && (
-                      <button
-                        type="button"
-                        disabled={busyId === l.id}
-                        onClick={() => revoke(l.id, l.label)}
-                        className="ops-btn"
-                      >
-                        {busyId === l.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Ban className="w-3 h-3" />}
-                        Revoke
-                      </button>
-                    )}
-                  </div>
-                  {open && (
-                    <div className="px-5 pb-4 pl-14 space-y-2">
-                      {l.installs.length === 0 ? (
-                        <p className="text-xs" style={{ color: 'var(--ops-fg-subtle)' }}>No heartbeats yet — client must set license env and open Command Center.</p>
-                      ) : l.installs.map((i) => (
-                        <div key={i.id} className="rounded-lg border px-3 py-2 text-xs" style={{ borderColor: 'var(--ops-border)', background: 'var(--ops-bg-muted)' }}>
-                          <p className="font-medium" style={{ color: 'var(--ops-fg)' }}>{i.domain}</p>
-                          <p style={{ color: 'var(--ops-fg-subtle)' }}>
-                            {i.operatorEmail || '—'} · {i.tenantCount} tenants · v{i.appVersion || '?'} · {new Date(i.lastSeenAt).toLocaleString()}
-                          </p>
-                          <p className="font-mono opacity-60 mt-0.5">install {i.installId.slice(0, 16)}…</p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+          <div className="ops-h-rail is-plain">
+            <table className="ops-table">
+              <thead>
+                <tr>
+                  <th>Label</th>
+                  <th>Client</th>
+                  <th>Status</th>
+                  <th>Key</th>
+                  <th className="ops-num">Installs</th>
+                  <th className="ops-num">Orgs</th>
+                  <th>Last seen</th>
+                  <th className="ops-num">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {licenses.flatMap((l) => {
+                  const open = expanded === l.id;
+                  const lastSeen = l.installs[0]?.lastSeenAt
+                    ? new Date(l.installs[0].lastSeenAt).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })
+                    : 'Never';
+                  const tenants = l.installs.reduce((s, i) => s + i.tenantCount, 0);
+                  const rows = [
+                    <tr key={l.id} className="ops-table-row" onClick={() => setExpanded(open ? null : l.id)}>
+                      <td>
+                        <p className="ops-dir-name">{l.label}</p>
+                      </td>
+                      <td>
+                        <p className="ops-dir-name">{l.clientName || '—'}</p>
+                        {l.clientEmail && <p className="ops-dir-email">{l.clientEmail}</p>}
+                      </td>
+                      <td>{pretty(l.status)}</td>
+                      <td className="font-mono text-xs">{l.keyPrefix}…</td>
+                      <td className="ops-num">{l.installs.length}/{l.maxInstalls}</td>
+                      <td className="ops-num">{tenants}</td>
+                      <td>{lastSeen}</td>
+                      <td className="ops-num" onClick={(e) => e.stopPropagation()}>
+                        {l.status === 'ACTIVE' && (
+                          <button
+                            type="button"
+                            disabled={busyId === l.id}
+                            onClick={() => revoke(l.id, l.label)}
+                            className="ops-btn"
+                          >
+                            {busyId === l.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Ban className="w-3 h-3" />}
+                            Revoke
+                          </button>
+                        )}
+                      </td>
+                    </tr>,
+                  ];
+                  if (open) {
+                    rows.push(
+                      <tr key={`${l.id}-detail`}>
+                        <td colSpan={8} style={{ background: 'var(--ops-bg-muted)', padding: 0 }}>
+                          {l.installs.length === 0 ? (
+                            <p className="px-4 py-3 text-sm" style={{ color: 'var(--ops-fg-subtle)' }}>
+                              No heartbeats yet.
+                            </p>
+                          ) : (
+                            <table className="ops-table">
+                              <thead>
+                                <tr>
+                                  <th>Domain</th>
+                                  <th>Operator</th>
+                                  <th className="ops-num">Orgs</th>
+                                  <th>Version</th>
+                                  <th>Seen</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {l.installs.map((i) => (
+                                  <tr key={i.id}>
+                                    <td>{i.domain}</td>
+                                    <td>{i.operatorEmail || '—'}</td>
+                                    <td className="ops-num">{i.tenantCount}</td>
+                                    <td>{i.appVersion || '—'}</td>
+                                    <td>{new Date(i.lastSeenAt).toLocaleString()}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          )}
+                        </td>
+                      </tr>,
+                    );
+                  }
+                  return rows;
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </div>

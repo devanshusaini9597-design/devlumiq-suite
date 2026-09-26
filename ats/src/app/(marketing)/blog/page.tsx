@@ -8,12 +8,13 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { prisma } from '@/lib/prisma';
 import { BlogListHeader, BlogNoPostsMessage } from '@/components/blog/BlogPageHeader';
+import { PRODUCT_NAME } from '@/lib/product';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'Blog — DevLumiq Suite',
+  title: `Blog — ${PRODUCT_NAME}`,
   description: 'Hiring guides, product updates, and best practices for modern recruiting teams.',
 };
 

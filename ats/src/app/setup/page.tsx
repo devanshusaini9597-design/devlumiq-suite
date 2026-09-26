@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShieldCheck, Eye, EyeOff, CheckCircle, AlertCircle, Loader2, ArrowRight, Lock } from 'lucide-react';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import { PRODUCT_NAME } from '@/lib/product';
 
 export default function SuperAdminSetupPage() {
   const { t } = useLocale();
@@ -79,7 +80,7 @@ export default function SuperAdminSetupPage() {
             <ShieldCheck className="w-8 h-8 text-white" />
           </div>
           <h1 className="text-2xl font-bold text-stone-900">Super Admin Setup</h1>
-          <p className="text-stone-500 mt-1 text-sm">DevLumiq Suite — First-run configuration</p>
+          <p className="text-stone-500 mt-1 text-sm">{PRODUCT_NAME} — First-run configuration</p>
         </div>
 
         <div className="bg-white rounded-2xl shadow-xl border border-stone-200 overflow-hidden">
@@ -216,7 +217,7 @@ export default function SuperAdminSetupPage() {
         </div>
 
         <p className="text-center text-xs text-stone-400 mt-4">
-          DevLumiq Suite · Super Admin Bootstrap
+          {PRODUCT_NAME} · Super Admin Bootstrap
         </p>
       </motion.div>
     </div>

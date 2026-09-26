@@ -2,21 +2,33 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   Layers,
   LogOut,
-  ChevronLeft,
   LayoutDashboard,
   Puzzle,
   Shield,
   CreditCard,
   BarChart3,
   Menu,
+  PanelLeftClose,
+  RefreshCw,
   X,
 } from 'lucide-react';
-import { EntEnvBadge, EntSkeleton } from '@/components/enterprise/EntKit';
+import { EntConfirmModal, EntSkeleton } from '@/components/enterprise/EntKit';
+import { OpsThemeProvider, OpsThemeToggle } from '@/components/ops/OpsTheme';
+import PortalHelpTour from '@/components/portal/PortalHelpTour';
 import { usePortalT } from '@/lib/portal-i18n';
+import { PRODUCT_NAME } from '@/lib/product';
 
 export interface PortalSession {
   id: string;
@@ -28,11 +40,11 @@ export interface PortalSession {
 }
 
 const NAV = [
-  { href: '/portal', labelKey: 'nav.overview', icon: LayoutDashboard, kind: 'exact' as const },
-  { href: '/portal/integrations', labelKey: 'nav.integrations', icon: Puzzle, kind: 'prefix' as const },
-  { href: '/portal/settings/enterprise?tab=team', labelKey: 'nav.security', icon: Shield, kind: 'settings' as const },
-  { href: '/portal/settings/enterprise?tab=billing', labelKey: 'nav.billing', icon: CreditCard, kind: 'billing' as const },
-  { href: '/portal/analytics', labelKey: 'nav.analytics', icon: BarChart3, kind: 'prefix' as const },
+  { href: '/portal', label: 'Overview', hint: 'Apps, users, and status', icon: LayoutDashboard, kind: 'exact' as const, tour: 'portal-overview' },
+  { href: '/portal/integrations', label: 'Integrations', hint: 'Connected systems', icon: Puzzle, kind: 'prefix' as const, tour: 'portal-integrations' },
+  { href: '/portal/settings/enterprise?tab=team', label: 'Security', hint: 'Team, identity, sessions, audit', icon: Shield, kind: 'settings' as const, tour: 'portal-security' },
+  { href: '/portal/billing', label: 'Billing', hint: 'Plan and seats', icon: CreditCard, kind: 'billing' as const, tour: 'portal-billing' },
+  { href: '/portal/analytics', label: 'Analytics', hint: 'Usage and health', icon: BarChart3, kind: 'prefix' as const, tour: 'portal-analytics' },
 ];
 
 function initials(name: string) {
@@ -44,16 +56,61 @@ function initials(name: string) {
     .join('') || 'WS';
 }
 
+let sessionCache: PortalSession | null = null;
+
+type PortalMeta = {
+  title: string;
+  subtitle?: string;
+  actions?: ReactNode;
+  healthLabel?: string;
+  healthTone?: 'ok' | 'warn' | 'danger' | 'muted';
+  refreshing?: boolean;
+  onRefresh?: () => void;
+};
+
+type PortalCtxValue = {
+  session: PortalSession;
+  logout: () => Promise<void>;
+  navigating: boolean;
+  setMeta: (meta: PortalMeta) => void;
+};
+
+const PortalCtx = createContext<PortalCtxValue | null>(null);
+
+export function usePortal() {
+  const ctx = useContext(PortalCtx);
+  if (!ctx) throw new Error('usePortal must be used inside PortalFrame');
+  return ctx;
+}
+
+export function usePortalPage(title: string, subtitle?: string) {
+  const { setMeta } = usePortal();
+  useEffect(() => {
+    setMeta({
+      title,
+      subtitle,
+      healthLabel: undefined,
+      healthTone: undefined,
+      refreshing: false,
+      onRefresh: undefined,
+      actions: undefined,
+    });
+  }, [title, subtitle, setMeta]);
+}
+
 export function usePortalSession() {
   const router = useRouter();
-  const [session, setSession] = useState<PortalSession | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [session, setSession] = useState<PortalSession | null>(sessionCache);
+  const [loading, setLoading] = useState(!sessionCache);
 
   useEffect(() => {
-    fetch('/api/platform/session')
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => ctrl.abort(), 12000);
+    fetch('/api/platform/session', { cache: 'no-store', signal: ctrl.signal })
       .then((r) => r.json())
       .then((data) => {
         if (!data.authenticated) {
+          sessionCache = null;
           router.replace('/login?redirect=/portal');
           return;
         }
@@ -65,23 +122,35 @@ export function usePortalSession() {
           router.replace('/portal/change-password');
           return;
         }
-        setSession({
+        const next = {
           id: data.user.id,
           email: data.user.email,
           name: data.user.name,
           role: data.user.role,
           tenantId: data.user.tenantId ?? null,
           tenantName: data.user.tenantName ?? null,
-        });
+        };
+        sessionCache = next;
+        setSession(next);
       })
-      .catch(() => router.replace('/login?redirect=/portal'))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (!sessionCache) router.replace('/login?redirect=/portal');
+      })
+      .finally(() => {
+        window.clearTimeout(timer);
+        setLoading(false);
+      });
+    return () => {
+      window.clearTimeout(timer);
+      ctrl.abort();
+    };
   }, [router]);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
+    sessionCache = null;
     await fetch('/api/platform/logout', { method: 'POST' });
     router.replace('/login');
-  };
+  }, [router]);
 
   return { session, loading, logout };
 }
@@ -93,11 +162,10 @@ function navActive(pathname: string, search: string, item: (typeof NAV)[number])
     return pathname === base || pathname.startsWith(base + '/');
   }
   if (item.kind === 'billing') {
-    return pathname.startsWith('/portal/settings') && search.includes('tab=billing');
+    return pathname === '/portal/billing' || pathname.startsWith('/portal/billing/');
   }
   if (item.kind === 'settings') {
-    if (!pathname.startsWith('/portal/settings')) return false;
-    return !search.includes('tab=billing');
+    return pathname.startsWith('/portal/settings');
   }
   return false;
 }
@@ -109,6 +177,11 @@ export function PortalShell({
   session,
   onLogout,
   actions,
+  navigating = false,
+  healthLabel,
+  healthTone = 'ok',
+  refreshing = false,
+  onRefresh,
 }: {
   title: string;
   subtitle?: string;
@@ -116,135 +189,203 @@ export function PortalShell({
   session: PortalSession;
   onLogout: () => void;
   actions?: ReactNode;
+  navigating?: boolean;
+  healthLabel?: string;
+  healthTone?: 'ok' | 'warn' | 'danger' | 'muted';
+  refreshing?: boolean;
+  onRefresh?: () => void;
 }) {
   const pathname = usePathname() || '/portal';
+  const bare = pathname === '/portal';
   const [search, setSearch] = useState('');
   const [navOpen, setNavOpen] = useState(false);
-  const [host, setHost] = useState<string | null>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [logoutBusy, setLogoutBusy] = useState(false);
   const pt = usePortalT();
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
       setSearch(window.location.search || '');
-      setHost(window.location.hostname || null);
     }
   }, [pathname]);
 
+  const active = NAV.find((item) => navActive(pathname, search, item));
+
+  const requestLogout = () => setLogoutOpen(true);
+  const confirmLogout = async () => {
+    setLogoutBusy(true);
+    try {
+      await Promise.resolve(onLogout());
+    } finally {
+      setLogoutBusy(false);
+      setLogoutOpen(false);
+    }
+  };
+
   return (
-    <div className="ws-shell" data-ws-theme="dark">
+    <div className={`ops-layout ws-ops ${sidebarCollapsed ? 'is-collapsed' : ''}`}>
+      <EntConfirmModal
+        open={logoutOpen}
+        title="Sign out"
+        body="End your workspace session and return to the sign-in page?"
+        confirmLabel="Sign out"
+        cancelLabel="Stay signed in"
+        tone="default"
+        busy={logoutBusy}
+        variant="ops"
+        onCancel={() => !logoutBusy && setLogoutOpen(false)}
+        onConfirm={() => void confirmLogout()}
+      />
       {navOpen && (
         <button
           type="button"
-          className="ws-nav-backdrop lg:hidden"
-          aria-label="Close menu"
+          className="ops-sidebar-backdrop lg:hidden"
+          aria-label="Close navigation"
           onClick={() => setNavOpen(false)}
         />
       )}
 
-      <aside className={`ws-sidebar ${navOpen ? 'is-open' : ''}`} aria-label="Workspace navigation">
-        <div className="ws-sidebar-brand">
-          <Link href="/portal" className="ws-brand-mark shrink-0" aria-label={pt('shell.home')}>
-            <Layers className="w-4 h-4" style={{ color: 'var(--ws-accent)' }} />
+      <aside className={`ops-sidebar ${navOpen ? 'is-open' : ''}`} aria-label="Workspace navigation">
+        <div className="ops-sidebar-brand">
+          <Link href="/portal" className="ops-brand-mark shrink-0" aria-label={pt('shell.home')}>
+            <Layers className="w-4 h-4" style={{ color: 'var(--ops-accent)' }} />
           </Link>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold tracking-tight truncate" style={{ color: 'var(--ws-fg)' }}>
-              {pt('shell.workspace')}
-            </p>
-            <p className="text-[11px] truncate" style={{ color: 'var(--ws-fg-subtle)' }}>
-              {session.tenantName || 'DevLumiq Suite'}
-            </p>
-            <div className="mt-1.5">
-              <EntEnvBadge variant="ws" host={host} />
+          {!sidebarCollapsed && (
+            <div className="min-w-0">
+              <p className="text-sm font-semibold tracking-tight" style={{ color: 'var(--ops-fg)' }}>
+                {PRODUCT_NAME}
+              </p>
+              <p className="text-[11px] truncate" style={{ color: 'var(--ops-fg-subtle)' }}>
+                {session.tenantName || 'Workspace'}
+              </p>
             </div>
-          </div>
+          )}
+          <button
+            type="button"
+            className="ops-icon-btn hidden lg:inline-flex ml-auto"
+            onClick={() => setSidebarCollapsed((v) => !v)}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            <PanelLeftClose className={`w-3.5 h-3.5 transition-transform ${sidebarCollapsed ? 'rotate-180' : ''}`} />
+          </button>
         </div>
 
-        <nav className="ws-sidebar-nav">
+        <nav className="ops-sidebar-nav">
           {NAV.map((item) => {
             const Icon = item.icon;
-            const active = navActive(pathname, search, item);
+            const isActive = navActive(pathname, search, item);
             return (
               <Link
-                key={item.labelKey}
+                key={item.href}
                 href={item.href}
-                className={`ws-nav-item ${active ? 'is-active' : ''}`}
+                title={sidebarCollapsed ? item.label : undefined}
+                data-tour={item.tour}
+                className={`ops-nav-item ${isActive ? 'is-active' : ''}`}
                 onClick={() => setNavOpen(false)}
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="text-sm font-semibold">{pt(item.labelKey)}</span>
+                <span className="ops-icon-tile" style={{ width: '1.9rem', height: '1.9rem' }}>
+                  <Icon
+                    className="w-3.5 h-3.5"
+                    style={{ color: isActive ? 'var(--ops-accent-strong)' : 'var(--ops-fg-muted)' }}
+                  />
+                </span>
+                {!sidebarCollapsed && (
+                  <span className="ops-nav-copy">
+                    <strong>{item.label}</strong>
+                    <em>{item.hint}</em>
+                  </span>
+                )}
               </Link>
             );
           })}
         </nav>
 
-        <div className="ws-sidebar-footer">
-          <div className="ws-user-card">
-            <div className="ws-avatar">{initials(session.name || session.email)}</div>
-            <div className="min-w-0">
-              <p className="text-xs font-semibold truncate" style={{ color: 'var(--ws-fg)' }}>
-                {session.name || pt('shell.member')}
-              </p>
-              <p className="text-[10px] truncate" style={{ color: 'var(--ws-fg-subtle)' }}>
-                {session.email}
-              </p>
+        <div className="ops-sidebar-footer">
+          {!sidebarCollapsed && (
+            <div className="ops-operator-card">
+              <div className="ops-avatar">{initials(session.name || session.email)}</div>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold truncate" style={{ color: 'var(--ops-fg)' }}>
+                  {session.name || 'Member'}
+                </p>
+                <p className="text-[10px] truncate" style={{ color: 'var(--ops-fg-subtle)' }}>
+                  {session.email}
+                </p>
+              </div>
             </div>
+          )}
+          <div className={`flex items-center gap-1.5 ${sidebarCollapsed ? 'flex-col' : ''}`}>
+            <OpsThemeToggle />
+            {onRefresh && (
+              <button type="button" onClick={onRefresh} className="ops-icon-btn" aria-label="Refresh data">
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              </button>
+            )}
+            <button type="button" onClick={requestLogout} className="ops-icon-btn" aria-label="Sign out">
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
           </div>
-          <button type="button" onClick={onLogout} className="ws-btn w-full justify-center">
-            <LogOut className="w-3.5 h-3.5" /> {pt('shell.signOut')}
-          </button>
         </div>
       </aside>
 
-      <div className="ws-main">
-        <header className="ws-topbar">
+      <div className="ops-main">
+        <header className="ops-topbar">
+          <div className={`ws-ajax-bar ${navigating ? 'is-on' : ''}`} aria-hidden>
+            <span />
+          </div>
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
-              className="ws-icon-btn lg:hidden"
+              className="ops-icon-btn lg:hidden"
               onClick={() => setNavOpen(true)}
               aria-label="Open navigation"
             >
               <Menu className="w-4 h-4" />
             </button>
             <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-semibold tracking-tight" style={{ color: 'var(--ws-fg)' }}>
-                {title}
-              </h1>
-              <p className="text-xs truncate mt-0.5" style={{ color: 'var(--ws-fg-subtle)' }}>
-                {subtitle || `${session.tenantName || 'Workspace'} · ${session.email}`}
+              <div className="flex items-center gap-2">
+                <h1 className="text-sm sm:text-base font-semibold tracking-tight" style={{ color: 'var(--ops-fg)' }}>
+                  {title || active?.label || 'Workspace'}
+                </h1>
+                {healthLabel && (
+                  <span className={`ops-badge ${healthTone === 'ok' ? 'ops-badge-ok' : healthTone === 'warn' ? 'ops-badge-warn' : healthTone === 'danger' ? 'ops-badge-danger' : 'ops-badge-accent'} hidden sm:inline-flex`}>
+                    <span className={`ops-live-dot ${healthTone === 'warn' ? 'is-warn' : healthTone === 'danger' ? 'is-danger' : ''}`} />
+                    {healthLabel}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs mt-0.5 leading-snug break-words" style={{ color: 'var(--ops-fg-subtle)' }}>
+                {refreshing ? 'Refreshing…' : subtitle || `${session.tenantName || 'Workspace'} · ${session.email}`}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             {actions}
-            <Link href="/portal" className="ws-btn hidden sm:inline-flex">
-              <ChevronLeft className="w-3.5 h-3.5" /> {pt('nav.overview')}
-            </Link>
-            <button type="button" onClick={onLogout} className="ws-btn">
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Sign out</span>
+            {onRefresh && (
+              <button type="button" onClick={onRefresh} className="ops-icon-btn" aria-label="Refresh">
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              </button>
+            )}
+            <button type="button" onClick={requestLogout} className="ops-btn hidden sm:inline-flex">
+              <LogOut className="w-3.5 h-3.5" /> Sign out
             </button>
           </div>
         </header>
 
-        <main className="ws-content">
-          <div className="mb-6">
-            <Link
-              href="/portal"
-              className="inline-flex items-center gap-1 text-xs font-semibold mb-3 hover:opacity-90"
-              style={{ color: 'var(--ws-fg-subtle)' }}
-            >
-              <ChevronLeft className="w-3.5 h-3.5" /> Workspace overview
-            </Link>
-            <h2 className="text-xl sm:text-2xl font-semibold tracking-tight" style={{ color: 'var(--ws-fg)' }}>
-              {title}
-            </h2>
-            {subtitle && (
-              <p className="mt-1.5 text-sm max-w-2xl leading-relaxed" style={{ color: 'var(--ws-fg-muted)' }}>
-                {subtitle}
-              </p>
-            )}
-          </div>
+        <main className={`ops-content ${bare ? '' : ''}`}>
+          {!bare && (
+            <div className="mb-6">
+              <h2 className="text-xl sm:text-2xl font-semibold tracking-tight" style={{ color: 'var(--ops-fg)' }}>
+                {title}
+              </h2>
+              {subtitle && (
+                <p className="mt-1.5 text-sm max-w-2xl leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>
+                  {subtitle}
+                </p>
+              )}
+            </div>
+          )}
           {children}
         </main>
       </div>
@@ -253,16 +394,104 @@ export function PortalShell({
 }
 
 export function PortalLoading() {
-  const pt = usePortalT();
+  return <PortalChromeLoading />;
+}
+
+function PortalChromeLoading() {
   return (
-    <div className="ws-shell" data-ws-theme="dark">
-      <div className="ws-loading w-full max-w-md px-4">
-        <EntSkeleton rows={6} />
-        <p className="text-sm mt-3 text-center" style={{ color: 'var(--ws-fg-subtle)' }}>
-          {pt('shell.loading')}
-        </p>
+    <OpsThemeProvider>
+      <div className="ops-layout">
+        <aside className="ops-sidebar is-open" aria-hidden>
+          <div className="ops-sidebar-brand">
+            <div className="ops-brand-mark">
+              <Layers className="w-4 h-4" style={{ color: 'var(--ops-accent)' }} />
+            </div>
+            <div>
+              <p className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>{PRODUCT_NAME}</p>
+              <p className="text-[11px]" style={{ color: 'var(--ops-fg-subtle)' }}>Workspace</p>
+            </div>
+          </div>
+        </aside>
+        <div className="ops-main">
+          <header className="ops-topbar">
+            <div>
+              <h1 className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>Workspace</h1>
+              <p className="text-xs" style={{ color: 'var(--ops-fg-subtle)' }}>Loading…</p>
+            </div>
+          </header>
+          <main className="ops-content">
+            <div className="ops-card p-5">
+              <EntSkeleton rows={8} />
+            </div>
+          </main>
+        </div>
       </div>
-    </div>
+    </OpsThemeProvider>
+  );
+}
+
+export function PortalFrame({ children }: { children: ReactNode }) {
+  const { session, loading, logout } = usePortalSession();
+  const pathname = usePathname() || '/portal';
+  const [meta, setMeta] = useState<PortalMeta>({ title: 'Workspace' });
+  const [navigating, setNavigating] = useState(false);
+  const setMetaStable = useCallback((next: PortalMeta) => {
+    setMeta((prev) => ({ ...prev, ...next }));
+  }, []);
+
+  useEffect(() => {
+    setNavigating(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement | null)?.closest?.('a');
+      if (!a) return;
+      const href = a.getAttribute('href');
+      if (!href || href.startsWith('#') || a.getAttribute('target') === '_blank') return;
+      if (
+        href.startsWith('/portal') &&
+        !href.startsWith('/portal/open') &&
+        !href.startsWith('/portal/change-password')
+      ) {
+        setNavigating(true);
+      }
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, []);
+
+  const value = useMemo(
+    () =>
+      session
+        ? { session, logout, navigating, setMeta: setMetaStable }
+        : null,
+    [session, logout, navigating, setMetaStable],
+  );
+
+  if (loading && !session) return <PortalChromeLoading />;
+  if (!session || !value) return <PortalChromeLoading />;
+
+  return (
+    <OpsThemeProvider>
+      <PortalCtx.Provider value={value}>
+        <PortalShell
+          title={meta.title}
+          subtitle={meta.subtitle}
+          session={session}
+          onLogout={logout}
+          actions={meta.actions}
+          navigating={navigating}
+          healthLabel={meta.healthLabel}
+          healthTone={meta.healthTone}
+          refreshing={meta.refreshing}
+          onRefresh={meta.onRefresh}
+        >
+          {children}
+        </PortalShell>
+        <PortalHelpTour />
+      </PortalCtx.Provider>
+    </OpsThemeProvider>
   );
 }
 
@@ -284,30 +513,30 @@ export function PortalNoticeModal({
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
-      <div className="absolute inset-0" style={{ background: 'var(--ws-overlay)' }} onClick={onClose} />
-      <div className="ws-modal relative w-full max-w-md p-5">
+      <div className="absolute inset-0" style={{ background: 'var(--ops-overlay)' }} onClick={onClose} />
+      <div className="ops-card relative w-full max-w-md p-5" style={{ background: 'var(--ops-bg-solid)' }}>
         <div className="flex items-start justify-between gap-3 mb-2">
-          <h3 className="text-base font-semibold" style={{ color: 'var(--ws-fg)' }}>{title}</h3>
-          <button type="button" className="ws-icon-btn" onClick={onClose} aria-label="Close">
+          <h3 className="text-base font-semibold" style={{ color: 'var(--ops-fg)' }}>{title}</h3>
+          <button type="button" className="ops-icon-btn" onClick={onClose} aria-label="Close">
             <X className="w-4 h-4" />
           </button>
         </div>
-        <p className="text-sm leading-relaxed" style={{ color: 'var(--ws-fg-muted)' }}>{body}</p>
+        <p className="text-sm leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>{body}</p>
         {link && (
           <div
             className="mt-4 rounded-xl border p-3"
-            style={{ borderColor: 'var(--ws-border)', background: 'var(--ws-bg-muted)' }}
+            style={{ borderColor: 'var(--ops-border)', background: 'var(--ops-bg-muted)' }}
           >
             {linkHint && (
-              <p className="text-[11px] mb-2" style={{ color: 'var(--ws-fg-subtle)' }}>{linkHint}</p>
+              <p className="text-[11px] mb-2" style={{ color: 'var(--ops-fg-subtle)' }}>{linkHint}</p>
             )}
-            <p className="text-xs break-all font-mono leading-relaxed" style={{ color: 'var(--ws-accent)' }}>
+            <p className="text-xs break-all font-mono leading-relaxed" style={{ color: 'var(--ops-accent)' }}>
               {link}
             </p>
             <button
               type="button"
               className="mt-3 text-xs font-semibold underline"
-              style={{ color: 'var(--ws-fg)' }}
+              style={{ color: 'var(--ops-fg)' }}
               onClick={() => {
                 void navigator.clipboard?.writeText(link).catch(() => undefined);
               }}
@@ -317,7 +546,7 @@ export function PortalNoticeModal({
           </div>
         )}
         <div className="mt-5 flex justify-end">
-          <button type="button" onClick={onClose} className="ws-btn ws-btn-primary">
+          <button type="button" onClick={onClose} className="ops-btn ops-btn-primary">
             Continue
           </button>
         </div>
@@ -346,12 +575,12 @@ export function PortalApiKeyModal({
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
-      <div className="absolute inset-0" style={{ background: 'var(--ws-overlay)' }} onClick={onCancel} />
-      <div className="ws-modal relative w-full max-w-md p-5">
-        <h3 className="text-base font-semibold" style={{ color: 'var(--ws-fg)' }}>
+      <div className="absolute inset-0" style={{ background: 'var(--ops-overlay)' }} onClick={onCancel} />
+      <div className="ops-card relative w-full max-w-md p-5" style={{ background: 'var(--ops-bg-solid)' }}>
+        <h3 className="text-base font-semibold" style={{ color: 'var(--ops-fg)' }}>
           Connect {integrationName}
         </h3>
-        <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--ws-fg-muted)' }}>
+        <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>
           Paste the API key from your {integrationName} account. Keys are stored for this workspace only.
         </p>
         <input
@@ -360,17 +589,17 @@ export function PortalApiKeyModal({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="API key"
-          className="ws-input w-full mt-4"
+          className="ops-field w-full mt-4"
         />
         <div className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={onCancel} className="ws-btn">
+          <button type="button" onClick={onCancel} className="ops-btn">
             Cancel
           </button>
           <button
             type="button"
             disabled={busy || !value.trim()}
             onClick={onSubmit}
-            className="ws-btn ws-btn-primary"
+            className="ops-btn ops-btn-primary"
           >
             {busy ? 'Connecting…' : 'Connect'}
           </button>

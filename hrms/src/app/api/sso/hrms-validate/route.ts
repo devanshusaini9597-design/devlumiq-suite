@@ -29,5 +29,26 @@ export async function POST(request: NextRequest) {
                                return NextResponse.json({ error: 'Email mismatch' }, { status: 401 });
 
   await (prisma as any).ssoToken.update({ where: { id: ssoToken.id }, data: { usedAt: now } });
-  return NextResponse.json({ ok: true });
+
+  const user = await (prisma as any).authUser.findFirst({
+    where: { email: email.toLowerCase().trim(), isActive: true },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      companyId: true,
+      company: { select: { atsOrgId: true, name: true } },
+    },
+  });
+
+  return NextResponse.json({
+    ok: true,
+    email: ssoToken.email,
+    name: user?.name || ssoToken.email.split('@')[0],
+    role: user?.role || 'EMPLOYEE',
+    companyId: user?.companyId || null,
+    atsOrgId: user?.company?.atsOrgId || null,
+    hrmsAuthUserId: user?.id || null,
+  });
 }

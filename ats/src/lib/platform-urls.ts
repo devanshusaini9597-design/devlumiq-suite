@@ -1,8 +1,8 @@
 /** Production defaults — buyers replace via env vars on their domain */
 export const PRODUCTION_URLS = {
-  landing: 'https://devlumiq-suite.vercel.app',
-  ats: 'https://devlumiq-ats-suite.vercel.app',
-  hrms: 'https://devlumiq-hrms-suite.vercel.app',
+  landing: 'https://workflow.mk',
+  ats: 'https://ats.workflow.mk',
+  hrms: 'https://hr.workflow.mk',
 } as const;
 
 export function isLocalhostUrl(url: string): boolean {

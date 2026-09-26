@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { LandingLocale, landingLocales, defaultLandingLocale, getStoredLandingLocale, LANDING_STORAGE_KEY } from '@/lib/i18n';
 import { landingTranslations } from '@/lib/landing-translations';
+import { applyProductBrand } from '@/lib/product';
 
 type LandingLocaleContextValue = {
   locale: LandingLocale;
@@ -48,6 +49,7 @@ export function LandingLocaleProvider({ children }: { children: React.ReactNode 
   const t = useCallback(
     (key: string, vars?: Record<string, string>) => {
       let text = landingTranslations[locale]?.[key] ?? landingTranslations.en[key] ?? key;
+      text = applyProductBrand(text);
       if (vars) {
         Object.entries(vars).forEach(([k, v]) => {
           text = text.replace(new RegExp(`\\{${k}\\}`, 'g'), v);

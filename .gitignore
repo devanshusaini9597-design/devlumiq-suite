@@ -80,3 +80,14 @@ logs/
 # Cache
 .cache/
 .turbo/
+
+# Runtime plan catalog pushed from Super Admin Plan CMS
+.data/
+ats/.data/
+hrms/.data/
+
+# Local deploy artifacts / chat dumps (never ship to GitHub)
+deploy-out/
+*.zip
+CHAT_SESSION_workflow_mk_cpanel.txt
+

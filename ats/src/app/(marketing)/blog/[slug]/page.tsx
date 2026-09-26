@@ -7,6 +7,7 @@ import type { Metadata } from 'next';
 import DOMPurify from 'isomorphic-dompurify';
 import { prisma } from '@/lib/prisma';
 import { BlogBackLink, BlogAllPostsLink } from '@/components/blog/BlogPageHeader';
+import { PRODUCT_NAME } from '@/lib/product';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 60;
@@ -34,9 +35,9 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const post = await getPost(slug);
-  if (!post) return { title: 'Post not found — DevLumiq Suite' };
+  if (!post) return { title: `Post not found — ${PRODUCT_NAME}` };
   return {
-    title: `${post.title} — DevLumiq Suite Blog`,
+    title: `${post.title} — ${PRODUCT_NAME} Blog`,
     description: post.excerpt,
   };
 }

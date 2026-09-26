@@ -15,18 +15,20 @@ import {
 } from 'chart.js';
 import { Bar, Doughnut, Line } from 'react-chartjs-2';
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  ArcElement,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  Filler
-);
+if (typeof window !== 'undefined') {
+  ChartJS.register(
+    CategoryScale,
+    LinearScale,
+    BarElement,
+    ArcElement,
+    PointElement,
+    LineElement,
+    Title,
+    Tooltip,
+    Legend,
+    Filler,
+  );
+}
 
 const tooltipDefaults = {
   backgroundColor: 'rgba(28, 25, 23, 0.95)',
@@ -167,6 +169,7 @@ export function MonthlyTrendChart({
 }: {
   monthlyTrend?: { month: string; applicants: number; hires: number }[];
 }) {
+  const baseOptions = useChartOptions();
   const series = monthlyTrend?.length
     ? monthlyTrend
     : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'].map((m) => ({ month: m, applicants: 0, hires: 0 }));
@@ -206,7 +209,7 @@ export function MonthlyTrendChart({
       <Line
         data={data}
         options={{
-          ...useChartOptions(),
+          ...baseOptions,
           plugins: {
             legend: {
               display: true,
@@ -395,6 +398,7 @@ export function ConversionRateChart({
 }: {
   conversions?: { from: string; to: string; rate: number }[];
 }) {
+  const chartOptions = useChartOptions();
   const rows = conversions ?? [];
   if (rows.length === 0) {
     return (
@@ -424,7 +428,7 @@ export function ConversionRateChart({
       <Bar
         data={data}
         options={{
-          ...useChartOptions(),
+          ...chartOptions,
           scales: {
             x: {
               grid: { display: false },

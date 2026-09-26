@@ -3,6 +3,8 @@
  * Keep billing UI, webhooks, and API gates in sync via this module.
  */
 
+import { getCatalogPlan } from './plan-catalog-runtime';
+
 export type PlanKey = 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE';
 
 export type PlanFeature =
@@ -128,7 +130,11 @@ export function planHasFeature(plan: string | null | undefined, feature: PlanFea
 }
 
 export function planSeats(plan: string | null | undefined): number {
-  return PLANS[normalizePlan(plan)].seats;
+  const key = normalizePlan(plan);
+  const catalog = getCatalogPlan(key);
+  if (typeof catalog?.maxEmployees === 'number') return catalog.maxEmployees;
+  if (typeof catalog?.maxUsers === 'number') return catalog.maxUsers;
+  return PLANS[key].seats;
 }
 
 export function planMaxHrAdmins(plan: string | null | undefined): number {
@@ -136,7 +142,12 @@ export function planMaxHrAdmins(plan: string | null | undefined): number {
 }
 
 export function planMaxStorageMb(plan: string | null | undefined): number {
-  return PLANS[normalizePlan(plan)].maxStorageMb;
+  const key = normalizePlan(plan);
+  const catalog = getCatalogPlan(key);
+  if (typeof catalog?.storageGb === 'number') {
+    return catalog.storageGb < 0 ? 999999 : catalog.storageGb * 1024;
+  }
+  return PLANS[key].maxStorageMb;
 }
 
 export function planMaxApiCalls(plan: string | null | undefined): number {

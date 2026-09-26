@@ -3,6 +3,7 @@
 import { Play, ArrowRight } from 'lucide-react';
 import FadeIn from './FadeIn';
 import { clientBundleRegisterUrl, clientLandingUrl } from '@/lib/platform-urls';
+import { PRODUCT_NAME } from '@/lib/product';
 
 const REGISTER_URL = clientBundleRegisterUrl();
 const DEMO_URL = `${clientLandingUrl()}/demo`;
@@ -17,7 +18,7 @@ export default function DemoCTA() {
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-white text-xs font-semibold mb-4">
             <Play className="w-3 h-3 fill-white" /> Live demo available
           </span>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-white mb-4">See DevLumiq Suite in action</h2>
+          <h2 className="text-3xl sm:text-4xl font-extrabold text-white mb-4">See {PRODUCT_NAME} in action</h2>
           <p className="text-white/80 text-lg mb-8 max-w-2xl mx-auto">Log in as HR Admin, Manager, or Employee and explore every feature with realistic sample data — no credit card, no setup.</p>
           <div className="flex flex-wrap justify-center gap-3">
             <a href={DEMO_URL} className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white text-brand-700 font-bold text-sm hover:bg-brand-50 transition-colors shadow-xl">

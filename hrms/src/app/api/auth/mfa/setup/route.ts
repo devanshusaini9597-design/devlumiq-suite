@@ -9,6 +9,7 @@ import {
   verifyTotp,
   verifyBackupCode,
 } from '@/lib/totp';
+import { PRODUCT_MODULE_NAME } from '@/lib/product';
 
 /** POST — start MFA enrollment (returns secret + otpauth URI). Does not enable until confirm. */
 export async function POST(request: NextRequest) {
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest) {
     data: { mfaSecret: secret, mfaEnabled: false },
   });
 
-  const issuer = process.env.NEXT_PUBLIC_PRODUCT_NAME || 'DevLumiq HRMS';
+  const issuer = PRODUCT_MODULE_NAME;
   return NextResponse.json({
     secret,
     otpauthUrl: buildOtpAuthUri(secret, auth.authUser.email, issuer),

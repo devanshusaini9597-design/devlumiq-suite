@@ -4,11 +4,15 @@ import { motion } from 'framer-motion';
 import { Play, Briefcase, Building2, ArrowUpRight, CircleCheckBig, Sparkles } from 'lucide-react';
 import { scaleIn } from '@/lib/landing-animations';
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
+import { useLandingCms } from '@/components/providers/LandingCmsProvider';
 import { tList } from '@/lib/landing-i18n-helpers';
 
 export default function DemoCTA() {
   const { t } = useLandingLocale();
+  const { copy, content } = useLandingCms();
   const perks = tList(t, 'demoCTA.perks', 3);
+  const demoHref = content.secondaryCtaHref || '/demo';
+  if (!content.showDemo) return null;
 
   return (
     <section id="demo" className="py-16 sm:py-24 lg:py-28 relative overflow-x-clip">
@@ -34,30 +38,30 @@ export default function DemoCTA() {
               </motion.div>
 
               <h2 className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-white mb-4 sm:mb-5">
-                {t('demoCTA.title')}
+                {copy.demoTitle || t('demoCTA.title')}
               </h2>
               <p className="max-w-xl mx-auto text-sm sm:text-base md:text-lg text-white/60 mb-8 sm:mb-10 px-1">
-                {t('demoCTA.sub')}
+                {copy.demoSub || t('demoCTA.sub')}
               </p>
 
               <a
-                href="/demo"
+                href={demoHref}
                 className="inline-flex items-center justify-center gap-2 sm:gap-3 px-6 sm:px-10 py-3.5 sm:py-4 rounded-2xl text-base sm:text-lg font-bold text-white bg-gradient-to-r from-brand-500 via-brand-600 to-cyan-500 hover:from-brand-600 hover:via-brand-700 hover:to-cyan-600 shadow-[0_8px_32px_rgba(13,148,136,0.4)] hover:shadow-[0_12px_48px_rgba(13,148,136,0.5)] transition-all duration-300 hover:scale-105 active:scale-[0.98] mb-6 w-full sm:w-auto max-w-md mx-auto"
               >
                 <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
-                <span className="text-center">{t('demoCTA.mainButton')}</span>
+                <span className="text-center">{copy.ctaSecondary || t('demoCTA.mainButton')}</span>
                 <ArrowUpRight className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
               </a>
 
               <p className="text-xs sm:text-sm text-white/40 mb-6 sm:mb-8 px-2">{t('demoCTA.meta')}</p>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-4 w-full max-w-lg mx-auto sm:max-w-none">
-                <a href="/demo" className="btn-primary text-base group">
+                <a href={demoHref} className="btn-primary text-base group">
                   <Briefcase className="w-5 h-5 transition-transform duration-300 group-hover:scale-110" />
                   {t('demoCTA.atsButton')}
                   <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                 </a>
-                <a href="/demo" className="btn-secondary text-base group">
+                <a href={demoHref} className="btn-secondary text-base group">
                   <Building2 className="w-5 h-5 transition-transform duration-300 group-hover:scale-110" />
                   {t('demoCTA.hrmsButton')}
                   <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />

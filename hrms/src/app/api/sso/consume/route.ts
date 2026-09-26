@@ -2,17 +2,14 @@
  * POST /api/sso/consume
  *
  * Called by /sso/login page (HRMS) after receiving the token from ATS.
- * Validates token signature + expiry + single-use, finds or creates the
- * HRMS AuthUser for the incoming email, sets hrms_session cookie.
- *
- * Env vars required in HRMS .env:
- *   SSO_SHARED_SECRET - same value as in ATS .env
- *   ATS_URL           - e.g. https://ats.atsflo w.mk  (for HRMS→ATS direction)
+ * Validates token signature + expiry + single-use, finds or auto-provisions
+ * the HRMS AuthUser for the incoming email (when company is linked via atsOrgId),
+ * sets hrms_session cookie.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { createHmac } from 'crypto';
+import { createHmac, randomBytes } from 'crypto';
 
 const SESSION_SECRET = process.env.SESSION_SECRET ?? '';
 
@@ -23,6 +20,14 @@ function buildHrmsSessionCookie(userId: string, role: string): string {
     .digest('hex')
     .slice(0, 16);
   return encodeURIComponent(`${sessionData}|${signature}`);
+}
+
+function mapAtsRoleToHrms(role: string | null | undefined): string {
+  const r = (role || '').toUpperCase();
+  if (r === 'ADMIN' || r === 'OWNER') return 'OWNER';
+  if (r === 'RECRUITER' || r === 'HIRING_MANAGER') return 'HR_ADMIN';
+  if (r === 'INTERVIEWER') return 'MANAGER';
+  return 'EMPLOYEE';
 }
 
 export async function POST(request: NextRequest) {
@@ -40,7 +45,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'signedToken and email are required' }, { status: 400 });
     }
 
-    // ── 1. Verify signature ───────────────────────────────────────────────────
     const dotIdx = (signedToken as string).lastIndexOf('.');
     if (dotIdx === -1) {
       return NextResponse.json({ error: 'Malformed SSO token' }, { status: 400 });
@@ -53,8 +57,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid SSO token signature' }, { status: 401 });
     }
 
-    // ── 2. Look up token in ATS DB via HRMS_SYNC_SECRET proxy ────────────────
-    // Since ATS and HRMS run separate DBs, we validate via the ATS internal API.
     const atsUrl = process.env.ATS_URL;
     const syncSecret = process.env.HRMS_SYNC_SECRET;
 
@@ -83,28 +85,52 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // ── 3. Find or provision HRMS user for this email ─────────────────────────
-    // Find the company mapped to the ATS organization (via atsOrgId).
-    // Fall back to finding by email if mapping exists.
-    const existingUser = await (prisma as any).authUser.findFirst({
-      where: { email: email.toLowerCase().trim(), isActive: true },
+    const validated = (await validateRes.json().catch(() => ({}))) as {
+      email?: string;
+      name?: string;
+      role?: string;
+      organizationId?: string | null;
+    };
+
+    const normalizedEmail = String(email).toLowerCase().trim();
+    let existingUser = await (prisma as any).authUser.findFirst({
+      where: { email: normalizedEmail, isActive: true },
       include: { company: true },
     });
+
+    // Auto-provision when ATS org is linked to an HRMS company (unified suite tenants).
+    if (!existingUser && validated.organizationId) {
+      const company = await (prisma as any).company.findFirst({
+        where: { atsOrgId: validated.organizationId, isActive: true },
+      });
+      if (company) {
+        const passwordHash = randomBytes(32).toString('hex');
+        existingUser = await (prisma as any).authUser.create({
+          data: {
+            companyId: company.id,
+            email: normalizedEmail,
+            passwordHash,
+            name: validated.name || normalizedEmail.split('@')[0],
+            role: mapAtsRoleToHrms(validated.role),
+            isActive: true,
+          },
+          include: { company: true },
+        });
+      }
+    }
 
     if (!existingUser) {
       return NextResponse.json(
         {
           error:
             'No HRMS account found for this email. ' +
-            'An HR Admin must invite you to the HRMS first.',
+            'Register via the suite portal, or ask an HR Admin to invite you.',
         },
         { status: 404 },
       );
     }
 
-    // ── 4. Set hrms_session cookie ────────────────────────────────────────────
     const sessionCookie = buildHrmsSessionCookie(existingUser.id, existingUser.role);
-
     const response = NextResponse.json({
       ok: true,
       user: {
@@ -116,12 +142,14 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    const cookieDomain = process.env.SESSION_COOKIE_DOMAIN?.trim() || undefined;
     response.cookies.set('hrms_session', sessionCookie, {
       httpOnly: true,
       path: '/',
-      maxAge: 60 * 60 * 24 * 7, // 7 days
+      maxAge: 60 * 60 * 24 * 7,
       sameSite: 'lax',
       secure: process.env.NODE_ENV === 'production',
+      ...(cookieDomain ? { domain: cookieDomain } : {}),
     });
 
     return response;

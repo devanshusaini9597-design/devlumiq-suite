@@ -14,39 +14,40 @@ export type TourStep = {
 const DEFAULT_STEPS: TourStep[] = [
   {
     id: 'welcome',
-    title: 'Command Center',
-    body: 'This is the control plane for the installation: live posture, organization directory, licensing, and the operator audit trail.',
+    title: 'Operator control plane',
+    body: 'Govern every organization on this installation from one console — live posture, directory, entitlements, and a complete operator audit trail.',
   },
   {
     id: 'metrics',
     title: 'Live telemetry',
-    body: 'Organization and user counts come from the platform registry. Requisitions, candidates, and workforce figures stream from connected ATS and HRMS services.',
+    body: 'Registry counts refresh automatically. Requisitions, candidates, and workforce figures stream from linked ATS and HRMS services so posture stays current.',
     target: '[data-tour="metrics"]',
     tab: 'overview',
   },
   {
     id: 'tenants',
     title: 'Organization directory',
-    body: 'These are companies registered on this installation. Open a row to govern plans, modules, impersonation, and lifecycle status. Software buyers on separate installs are not listed here.',
+    body: 'Create a customer (ATS + HRMS + admin) from this tab, or open any company to manage plans, modules, suspension, and impersonation.',
     target: '[data-tour="tenants"]',
     tab: 'tenants',
   },
   {
     id: 'licenses',
     title: 'License administration',
-    body: 'On a vendor hub, issue entitlement keys to client installations. You will see domain, heartbeat, and organization count only — never their end-customer records.',
+    body: 'Issue and revoke entitlement keys for client installations. You see domain, heartbeat, and organization count — never their end-customer records.',
     target: '[data-tour="tab-licenses"]',
     tab: 'licenses',
   },
   {
-    id: 'sync',
-    title: 'Registry synchronization',
-    body: 'Import existing ATS and HRMS organizations into the platform registry so they can be administered from a single control plane.',
-    target: '[data-tour="sync"]',
+    id: 'audit',
+    title: 'Audit trail',
+    body: 'Every privileged operator action is recorded with time, application, organization, and actor — ready for compliance review and export.',
+    target: '[data-tour="audit"]',
+    tab: 'audit',
   },
 ];
 
-const STORAGE_SEEN = 'ops-help-tour-seen-v1';
+const STORAGE_SEEN = 'ops-help-tour-seen-v2';
 const PAD = 8;
 
 type Rect = { top: number; left: number; width: number; height: number };
@@ -104,7 +105,6 @@ export default function OpsHelpTour({
     if (id !== runId.current) return;
 
     const r = el.getBoundingClientRect();
-    // Keep highlight away from the fixed help panel (right ~24rem, bottom ~280px)
     setRect({
       top: Math.max(8, r.top - PAD),
       left: Math.max(8, r.left - PAD),
@@ -123,6 +123,24 @@ export default function OpsHelpTour({
       return () => window.clearTimeout(t);
     }
   }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!open) {
+      root.classList.remove('ops-tour-open');
+      return;
+    }
+    const prevHtml = root.style.overflow;
+    const prevBody = document.body.style.overflow;
+    root.classList.add('ops-tour-open');
+    root.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    return () => {
+      root.classList.remove('ops-tour-open');
+      root.style.overflow = prevHtml;
+      document.body.style.overflow = prevBody;
+    };
+  }, [open]);
 
   useEffect(() => {
     void focusStep();
@@ -172,15 +190,14 @@ export default function OpsHelpTour({
         type="button"
         className="ops-help-fab"
         onClick={() => { setStep(0); setOpen(true); }}
-        aria-label="Open help tour"
-        title="Help & guided tour"
+        aria-label="Open guided tour"
+        title="Guided tour"
       >
         <HelpCircle className="w-5 h-5" />
       </button>
 
       {open && (
         <div className="ops-tour-root" role="dialog" aria-modal="true" aria-labelledby="ops-tour-title">
-          {/* Dim only — never clips the panel. Panel is a sibling with higher z-index. */}
           <button type="button" className="ops-tour-scrim" aria-label="Close tour" onClick={() => close(true)} />
 
           {rect && (
@@ -197,7 +214,7 @@ export default function OpsHelpTour({
 
           <aside className="ops-tour-panel">
             <div className="ops-tour-panel-head">
-              <div>
+              <div className="min-w-0">
                 <p className="ops-tour-kicker">Guided tour · {step + 1} of {steps.length}</p>
                 <h2 id="ops-tour-title" className="ops-tour-title">{current.title}</h2>
               </div>
@@ -206,30 +223,31 @@ export default function OpsHelpTour({
               </button>
             </div>
             <p className="ops-tour-body">{current.body}</p>
-            <div className="ops-tour-dots">
+            <div className="ops-tour-dots" role="tablist" aria-label="Tour steps">
               {steps.map((s, i) => (
                 <button
                   key={s.id}
                   type="button"
                   className={`ops-tour-dot ${i === step ? 'is-active' : ''}`}
                   onClick={() => setStep(i)}
-                  aria-label={`Step ${i + 1}`}
+                  aria-label={`Step ${i + 1}: ${s.title}`}
+                  aria-current={i === step ? 'step' : undefined}
                 />
               ))}
             </div>
             <div className="ops-tour-actions">
               <button type="button" className="ops-btn" onClick={() => close(true)}>
-                Skip
+                Skip tour
               </button>
               <div className="flex gap-2">
                 <button type="button" className="ops-btn" disabled={step === 0} onClick={prev}>
                   <ChevronLeft className="w-3.5 h-3.5" /> Back
                 </button>
-                <button type="button" className="ops-btn ops-btn-primary" onClick={next}>
+                <button type="button" className="ops-btn ops-btn-primary ops-tour-next" onClick={next}>
                   {step >= steps.length - 1 ? (
                     <><Check className="w-3.5 h-3.5" /> Finish</>
                   ) : (
-                    <>Next <ChevronRight className="w-3.5 h-3.5" /></>
+                    <>Continue <ChevronRight className="w-3.5 h-3.5" /></>
                   )}
                 </button>
               </div>

@@ -101,24 +101,37 @@ Sync is best-effort: ATS hire succeeds even if HRMS is down.
 
 ## Phase 6 — Stripe (MKD)
 
-Create products in Stripe dashboard in **MKD**. List prices in code (align Stripe to these):
+Create products in Stripe dashboard in **MKD**.
 
-| Plan | MKD / month |
-|------|-------------|
+### A) Per-app prices (ATS / HRMS billing settings)
+
+| Plan | MKD / month (per app list) |
+|------|----------------------------|
 | Starter | 1,990 ден |
 | Pro | 4,990 ден |
 | Enterprise | 12,990 ден |
 
-**ATS env:** `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_*`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`
-
-**HRMS env:** `STRIPE_HRMS_PRICE_STARTER`, `STRIPE_HRMS_PRICE_PRO`, `STRIPE_HRMS_PRICE_ENTERPRISE`
+**ATS env:** `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_*`, `NEXT_PUBLIC_STRIPE_*`  
+**HRMS env:** `STRIPE_HRMS_PRICE_STARTER`, `STRIPE_HRMS_PRICE_PRO`, `STRIPE_HRMS_PRICE_ENTERPRISE`, `HRMS_DEFAULT_BILLING_MODE=SAAS`
 
 **Webhooks:**
-- `https://devlumiq-ats-suite.vercel.app/api/billing/webhook`
-- `https://devlumiq-hrms-suite.vercel.app/api/billing/webhook`
+- `https://ats.yourdomain/api/billing/webhook`
+- `https://hr.yourdomain/api/billing/webhook`
 
-- [ ] Sandbox checkout tested on both apps
-- [ ] Webhook updates plan after payment
+### B) Suite bundle (portal checkout for ATS+HRMS together)
+
+| Plan | MKD / month (suite) |
+|------|---------------------|
+| Starter | 2,990 ден |
+| Pro | 7,990 ден |
+| Enterprise | 19,990 ден |
+
+**Landing env:** `STRIPE_SECRET_KEY`, `STRIPE_BUNDLE_WEBHOOK_SECRET`, `STRIPE_BUNDLE_PRICE_STARTER|PRO|ENTERPRISE`
+
+**Webhook:** `https://your-landing/api/platform/billing/webhook`
+
+- [ ] Sandbox checkout tested (portal bundle and/or per-app)
+- [ ] Webhook updates plan after payment (`syncToApps` for bundle)
 
 ---
 
@@ -153,14 +166,16 @@ MySQL: use `node setup.js` / `prisma db push` — **do not** run PostgreSQL-only
 
 ## Phase 9 — Smoke test before marketing
 
-- [ ] Landing loads in Macedonian
-- [ ] Bundle registration works
+- [ ] Landing `/pricing` shows SaaS plans (MKD), not Codester licenses
+- [ ] Landing loads in Macedonian by default
+- [ ] Bundle registration works (`/register`)
+- [ ] `/register?plan=STARTER` lands on portal billing upgrade path
 - [ ] ATS: create job → candidate → hire
 - [ ] HRMS: employee from hire visible
-- [ ] SSO switch ATS → HRMS
-- [ ] Super-admin: list tenants, suspend test tenant
+- [ ] SSO / portal switch ATS → HRMS
+- [ ] Super-admin: list tenants, suspend test tenant, set plan
 - [ ] Email: password reset arrives
-- [ ] Stripe: upgrade plan (sandbox)
+- [ ] Stripe: upgrade plan (sandbox) — bundle and/or per-app
 
 ---
 
@@ -168,14 +183,15 @@ MySQL: use `node setup.js` / `prisma db push` — **do not** run PostgreSQL-only
 
 | Works | Limitation |
 |-------|------------|
-| Full ATS + HRMS on separate subdomains | Single login via devlumiq-suite.vercel.app |
-| One registration on devlumiq-suite.vercel.app | Platform user table + atomic provision |
-| Auto employee on Hired | Automatic — platform links ATS↔HRMS orgs |
-| MKD via Stripe | You configure prices in Stripe |
+| Full ATS + HRMS on separate subdomains | Login via landing portal + SSO handoff |
+| One registration on landing `/register` | Always starts FREE; paid via Stripe or Super Admin |
+| SaaS pricing page (MKD) | Configure Stripe Price IDs for live checkout |
+| Auto employee on Hired | Requires sync secrets + linked orgs |
+| MKD via Stripe | You create prices in Stripe dashboard |
 | Macedonian UI | Verify coverage on your flows |
-| Unified super-admin | devlumiq-suite.vercel.app/super-admin only |
-| Blog CMS on landing | Homepage/pricing still code-based |
-| Job board “posting” | Stub — DB record only, not live LinkedIn/Indeed |
+| Unified super-admin | Landing `/super-admin` only |
+| Blog CMS on landing | Homepage sections are code-based |
+| Job board “posting” | Stub unless job-board APIs configured |
 
 ---
 

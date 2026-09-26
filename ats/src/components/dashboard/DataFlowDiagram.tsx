@@ -6,6 +6,7 @@ import {
   Globe, Database, Layers, Share2, Calendar, MessageSquare,
 } from 'lucide-react';
 import type { IntegrationItem, DashboardStats } from '@/hooks/useIntegrationsDashboard';
+import { PRODUCT_MODULE_NAME } from '@/lib/product';
 
 /* ------------------------------------------------------------------ */
 /*  DataFlowDiagram — Visual data flow between systems                 */
@@ -98,7 +99,7 @@ export default function DataFlowDiagram({ integrations, stats }: DataFlowDiagram
             >
               <Database className="w-8 h-8 text-white" />
             </motion.div>
-            <p className="text-xs font-bold text-stone-800 mt-2">DevLumiq ATS</p>
+            <p className="text-xs font-bold text-stone-800 mt-2">{PRODUCT_MODULE_NAME}</p>
             <p className="text-[10px] text-stone-400 mt-0.5">Central Hub</p>
             <div className="flex items-center gap-3 mt-2 text-[10px]">
               <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-600 font-semibold">↓ {totalIn}</span>

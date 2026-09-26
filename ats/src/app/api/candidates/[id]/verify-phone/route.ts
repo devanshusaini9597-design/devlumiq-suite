@@ -4,6 +4,7 @@ import { withPermission } from '@/lib/with-permission';
 import { validateCsrf } from '@/lib/csrf';
 import { requireOrgId } from '@/lib/tenant-guards';
 import { normalizePhone, isValidE164, sendTwilioSms, twilioConfigured } from '@/lib/messaging';
+import { PRODUCT_NAME } from '@/lib/product';
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -54,7 +55,7 @@ export const POST = withPermission('EDIT_CANDIDATE', async (req: NextRequest, ct
       codes.set(id, { code, expires: Date.now() + 10 * 60 * 1000 });
       await sendTwilioSms(
         phone,
-        `Your DevLumiq verification code is ${code}. Reply STOP to opt out of SMS.`,
+        `Your ${PRODUCT_NAME} verification code is ${code}. Reply STOP to opt out of SMS.`,
       );
       return NextResponse.json({ ok: true, mode: 'sms' });
     }

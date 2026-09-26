@@ -79,18 +79,11 @@ export default function InterviewerDashboard() {
   const callbacks = data?.callbacks ?? [];
 
   const statCards = [
-    { label: 'Upcoming Interviews', value: interviews.length, icon: Calendar, accent: 'sky', sub: 'Next 7 days' },
-    { label: 'This Week', value: data?.interviewsThisWeek ?? interviews.length, icon: Video, accent: 'brand', sub: 'Scheduled interviews' },
-    { label: 'Pending Follow-ups', value: callbacks.length, icon: Clock, accent: 'amber', sub: 'Need action' },
-    { label: 'Assessments', value: data?.assessmentsPending ?? 0, icon: Star, accent: 'violet', sub: 'Awaiting review' },
+    { label: 'Upcoming Interviews', value: String(interviews.length), icon: Calendar, href: '/dashboard/calendar', sub: 'Next 7 days', gradient: 'bg-gradient-to-br from-blue-50 to-indigo-100', blob: 'bg-indigo-300', iconBg: 'bg-blue-100', iconColor: 'text-blue-600' },
+    { label: 'This Week', value: String(data?.interviewsThisWeek ?? interviews.length), icon: Video, href: '/dashboard/calendar', sub: 'Scheduled interviews', gradient: 'bg-gradient-to-br from-teal-50 to-emerald-100', blob: 'bg-teal-200', iconBg: 'bg-teal-100', iconColor: 'text-teal-600' },
+    { label: 'Pending Follow-ups', value: String(callbacks.length), icon: Clock, href: '/dashboard/candidates', sub: 'Need action', gradient: 'bg-gradient-to-br from-amber-50 to-orange-100', blob: 'bg-amber-200', iconBg: 'bg-amber-100', iconColor: 'text-amber-600' },
+    { label: 'Assessments', value: String(data?.assessmentsPending ?? 0), icon: Star, href: '/dashboard/assessments', sub: 'Awaiting review', gradient: 'bg-gradient-to-br from-violet-50 to-purple-100', blob: 'bg-violet-200', iconBg: 'bg-violet-100', iconColor: 'text-violet-600' },
   ];
-
-  const accentGrad: Record<string, string> = {
-    sky: 'from-sky-500 to-blue-600',
-    amber: 'from-amber-500 to-orange-600',
-    brand: 'from-brand-500 to-teal-600',
-    violet: 'from-violet-500 to-purple-600',
-  };
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-5 sm:space-y-7 w-full min-w-0 max-w-full overflow-x-hidden">
@@ -112,22 +105,28 @@ export default function InterviewerDashboard() {
         </div>
       </motion.div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 min-w-0">
-        {statCards.map((card) => {
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 min-w-0">
+        {statCards.map((card, i) => {
           const Icon = card.icon;
           return (
-            <motion.div key={card.label} variants={fadeUp}
-              className="group relative rounded-2xl bg-white border border-stone-200/80 p-5 hover:border-stone-300 transition-all duration-300 shadow-sm hover:shadow-md min-w-0">
-              <div className={`absolute -top-6 -right-6 w-24 h-24 rounded-full bg-gradient-to-br ${accentGrad[card.accent]} opacity-10 blur-2xl group-hover:opacity-20 transition-opacity pointer-events-none`} />
-              <div className="relative min-w-0">
-                <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${accentGrad[card.accent]} flex items-center justify-center shadow-md mb-4`}>
-                  <Icon className="w-5 h-5 text-white" />
+            <Link key={card.label} href={card.href} className="block min-w-0">
+              <motion.div
+                variants={fadeUp}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.06 }}
+                whileHover={{ y: -3, scale: 1.01 }}
+                className={`relative overflow-hidden rounded-2xl p-4 sm:p-5 ${card.gradient} cursor-pointer transition-all duration-300 min-w-0 h-full`}
+              >
+                <div className={`absolute -top-6 -right-6 w-28 h-28 rounded-full ${card.blob} opacity-35 blur-sm pointer-events-none`} />
+                <div className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl ${card.iconBg} flex items-center justify-center mb-2 sm:mb-3 shadow-sm`}>
+                  <Icon className={`w-4 h-4 sm:w-5 sm:h-5 ${card.iconColor}`} />
                 </div>
-                <p className="text-3xl font-bold text-stone-900 tracking-tight break-all">{card.value}</p>
-                <p className="text-sm font-medium text-stone-600 mt-0.5 break-words">{card.label}</p>
-                <p className="text-xs text-stone-400 mt-1 break-words">{card.sub}</p>
-              </div>
-            </motion.div>
+                <p className="text-xl sm:text-2xl font-extrabold text-stone-800 tabular-nums tracking-tight leading-none break-all">{card.value}</p>
+                <p className="text-[11px] sm:text-sm font-medium text-stone-500 mt-0.5 leading-tight break-words">{card.label}</p>
+                <p className="text-[10px] sm:text-xs text-stone-400 mt-1 break-words">{card.sub}</p>
+              </motion.div>
+            </Link>
           );
         })}
       </div>
@@ -167,6 +166,7 @@ export default function InterviewerDashboard() {
                 const TypeIcon = typeMeta.icon;
                 return (
                   <div key={inv.id} className="flex items-center gap-3 p-3 rounded-xl border border-stone-100 hover:bg-stone-50 transition-colors min-w-0">
+                    <Link href="/dashboard/calendar" className="flex items-center gap-3 min-w-0 flex-1">
                     <div className={`w-9 h-9 rounded-lg ${typeMeta.bg} flex items-center justify-center flex-shrink-0`}>
                       <TypeIcon className={`w-4 h-4 ${typeMeta.color}`} />
                     </div>
@@ -178,6 +178,7 @@ export default function InterviewerDashboard() {
                       <p className="text-sm font-bold text-stone-900">{inv.time}</p>
                       <p className="text-xs text-stone-500 break-words">{inv.interviewer}</p>
                     </div>
+                    </Link>
                   </div>
                 );
               })}
@@ -205,7 +206,7 @@ export default function InterviewerDashboard() {
               {callbacks.map((cb) => {
                 const meta = PRIORITY_META[cb.priority];
                 return (
-                  <div key={cb.id} className={`flex items-start gap-3 p-3 rounded-xl border transition-all hover:shadow-sm min-w-0 ${meta.bg} ${meta.badge.split(' ')[2]}`}>
+                  <Link key={cb.id} href="/dashboard/candidates" className={`flex items-start gap-3 p-3 rounded-xl border transition-all hover:shadow-sm min-w-0 ${meta.bg} ${meta.badge.split(' ')[2]}`}>
                     <div className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${meta.dot}`} />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-stone-900 break-words">{cb.candidateName}</p>
@@ -219,7 +220,7 @@ export default function InterviewerDashboard() {
                         </span>
                       </div>
                     </div>
-                  </div>
+                  </Link>
                 );
               })}
             </div>

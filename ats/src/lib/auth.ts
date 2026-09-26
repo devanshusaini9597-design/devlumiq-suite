@@ -54,12 +54,14 @@ export function verifySession(token: string): JwtPayload | null {
 
 /** Cookie options shared across all session cookie writes */
 export function sessionCookieOptions() {
+  const domain = process.env.SESSION_COOKIE_DOMAIN?.trim();
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax' as const,
     maxAge: SESSION_MAX_AGE,
     path: '/',
+    ...(domain ? { domain } : {}),
   };
 }
 

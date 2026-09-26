@@ -3,6 +3,7 @@
 import { Building2, ArrowRight, Play } from 'lucide-react';
 import FadeIn from './FadeIn';
 import { clientBundleRegisterUrl, clientLandingUrl } from '@/lib/platform-urls';
+import { PRODUCT_NAME } from '@/lib/product';
 
 const REGISTER_URL = clientBundleRegisterUrl();
 const DEMO_URL = `${clientLandingUrl()}/demo`;
@@ -21,7 +22,7 @@ export default function FinalCTA() {
             Ready to modernise your HR?
           </h2>
           <p className="text-white/60 text-lg mb-10 max-w-xl mx-auto leading-relaxed">
-            Explore the live demo or deploy DevLumiq Suite on your own infrastructure. Full source code included with your license.
+            Explore the live demo or deploy {PRODUCT_NAME} on your own infrastructure. Full source code included with your license.
           </p>
           <div className="flex flex-wrap justify-center gap-4">
             <a href={REGISTER_URL} className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-brand-500 hover:bg-brand-400 text-white font-bold text-base shadow-2xl shadow-brand-900/40 transition-all hover:-translate-y-0.5">

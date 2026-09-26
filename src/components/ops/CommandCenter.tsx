@@ -5,21 +5,23 @@ import { useRouter } from 'next/navigation';
 import {
   Building2, Users, Briefcase, UserCheck, TrendingUp, Ban, ShieldCheck,
   Search, RefreshCw, Loader2, LogOut, Layers,
-  X, LogIn, ScrollText, RotateCcw, CreditCard, ToggleLeft, ToggleRight,
-  Database, AlertTriangle, WifiOff, Link2, KeyRound, Trash2, Sparkles,
-  LayoutDashboard, Activity, ChevronRight, Menu, PanelLeftClose,
-  CheckCircle2, Download, Columns3, Rows3, Filter, CheckSquare,
-  Clock, Globe, Radio, Gauge, Network, Shield, CalendarClock,
+  X, LogIn, ScrollText, RotateCcw, ToggleLeft, ToggleRight,
+  Database, AlertTriangle, WifiOff, Link2, KeyRound, Trash2,
+  Activity, ChevronRight, Menu, PanelLeftClose,
+  CheckCircle2, Download, Columns3, Rows3, CheckSquare,
+  Clock, Radio, Gauge, Network, Shield, CalendarClock,
+  Command, History, FileKey2, HeartPulse, UserRound, Eye, Tags, UserPlus, Plus,
 } from 'lucide-react';
 import { OpsThemeProvider, OpsThemeToggle } from '@/components/ops/OpsTheme';
 import LicensesPanel from '@/components/ops/LicensesPanel';
+import PlanCatalogPanel from '@/components/ops/PlanCatalogPanel';
 import OpsHelpTour from '@/components/ops/OpsHelpTour';
+import OpsHRail from '@/components/ops/OpsHRail';
 import { maybeSendLicenseHeartbeat } from '@/lib/license-heartbeat';
 import {
   downloadCsv,
   EntConfirmModal,
   EntEmpty,
-  EntEnvBadge,
   EntSkeleton,
   EntToastStack,
   extractRequestId,
@@ -27,6 +29,7 @@ import {
   useEntToasts,
   writeImpersonationSession,
 } from '@/components/enterprise/EntKit';
+import { PRODUCT_NAME } from '@/lib/product';
 
 interface Connections {
   ats: { ok: boolean; error: string | null; url: string | null };
@@ -106,7 +109,7 @@ interface Operator {
   name: string;
 }
 
-type OpsTab = 'overview' | 'tenants' | 'audit' | 'licenses';
+type OpsTab = 'overview' | 'tenants' | 'audit' | 'licenses' | 'plans';
 type TableDensity = 'comfortable' | 'compact';
 type TenantFilter = 'all' | 'active' | 'suspended' | 'demo' | 'ats' | 'hrms';
 type ColumnKey = 'contact' | 'usage' | 'plans' | 'status' | 'created';
@@ -138,8 +141,8 @@ const FILTER_OPTIONS: Array<{ id: TenantFilter; label: string }> = [
   { id: 'active', label: 'Active' },
   { id: 'suspended', label: 'Suspended' },
   { id: 'demo', label: 'Demo' },
-  { id: 'ats', label: 'ATS linked' },
-  { id: 'hrms', label: 'HRMS linked' },
+  { id: 'ats', label: 'ATS' },
+  { id: 'hrms', label: 'HRMS' },
 ];
 
 function readDensity(): TableDensity {
@@ -207,14 +210,15 @@ const MODULE_META: Record<string, { label: string; desc: string }> = {
 const NAV_ITEMS: Array<{
   id: OpsTab;
   label: string;
-  icon: typeof LayoutDashboard;
+  icon: typeof Command;
   tour?: string;
   description: string;
 }> = [
-  { id: 'overview', label: 'Command Center', icon: LayoutDashboard, description: 'Live installation posture' },
-  { id: 'tenants', label: 'Organizations', icon: Building2, tour: 'tenants', description: 'Tenants, plans, and access' },
-  { id: 'licenses', label: 'Licensing', icon: KeyRound, tour: 'tab-licenses', description: 'Keys, entitlements, installs' },
-  { id: 'audit', label: 'Audit trail', icon: ScrollText, tour: 'audit', description: 'Operator change history' },
+  { id: 'overview', label: 'Command Center', icon: Command, description: 'Overview' },
+  { id: 'tenants', label: 'Organizations', icon: Building2, tour: 'tenants', description: 'Directory' },
+  { id: 'plans', label: 'Plans', icon: Tags, tour: 'tab-plans', description: 'Catalog' },
+  { id: 'licenses', label: 'Licensing', icon: FileKey2, tour: 'tab-licenses', description: 'Entitlements' },
+  { id: 'audit', label: 'Audit trail', icon: History, tour: 'audit', description: 'Activity' },
 ];
 
 function moduleMeta(key: string) {
@@ -226,7 +230,26 @@ function moduleMeta(key: string) {
 
 function fmt(v: number | null | undefined) {
   if (v === null || v === undefined) return '—';
+  if (v < 0 || v >= 99999) return 'Not capped';
   return v.toLocaleString();
+}
+
+function prettyLabel(value: string) {
+  return value
+    .replace(/_/g, ' ')
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function usageLabel(key: string) {
+  const map: Record<string, string> = {
+    users: 'Users',
+    activeUsers: 'Active users',
+    jobs: 'Jobs',
+    candidates: 'Candidates',
+    employees: 'People',
+  };
+  return map[key] || prettyLabel(key.replace(/([A-Z])/g, ' $1'));
 }
 
 function initials(name: string) {
@@ -288,6 +311,8 @@ function CommandCenterInner() {
 
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
+  const [auditQuery, setAuditQuery] = useState('');
+  const [auditApp, setAuditApp] = useState<'all' | string>('all');
 
   const [confirmAction, setConfirmAction] = useState<{
     title: string;
@@ -311,6 +336,20 @@ function CommandCenterInner() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [nowTick, setNowTick] = useState(() => new Date());
   const [silentRefreshing, setSilentRefreshing] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createBusy, setCreateBusy] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [createdSecret, setCreatedSecret] = useState<{ email: string; password?: string; name: string } | null>(null);
+  const [createForm, setCreateForm] = useState({
+    companyName: '',
+    firstName: '',
+    lastName: '',
+    email: '',
+    password: '',
+    generatePassword: true,
+    atsPlan: 'FREE',
+    hrmsPlan: 'FREE',
+  });
 
   useEffect(() => {
     setHost(window.location.host);
@@ -319,6 +358,24 @@ function CommandCenterInner() {
     setTenantFilter(readFilter());
     setPrefsReady(true);
   }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!openId) {
+      root.classList.remove('ops-drawer-open');
+      return;
+    }
+    const prevHtml = root.style.overflow;
+    const prevBody = document.body.style.overflow;
+    root.classList.add('ops-drawer-open');
+    root.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    return () => {
+      root.classList.remove('ops-drawer-open');
+      root.style.overflow = prevHtml;
+      document.body.style.overflow = prevBody;
+    };
+  }, [openId]);
 
   useEffect(() => {
     if (!prefsReady) return;
@@ -662,6 +719,58 @@ function CommandCenterInner() {
     }
   };
 
+  const openCreateTenant = () => {
+    setCreateError('');
+    setCreatedSecret(null);
+    setCreateForm({
+      companyName: '',
+      firstName: '',
+      lastName: '',
+      email: '',
+      password: '',
+      generatePassword: true,
+      atsPlan: 'FREE',
+      hrmsPlan: 'FREE',
+    });
+    setCreateOpen(true);
+  };
+
+  const submitCreateTenant = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreateError('');
+    setCreateBusy(true);
+    try {
+      const res = await fetch('/api/platform/super-admin/tenants/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companyName: createForm.companyName,
+          firstName: createForm.firstName,
+          lastName: createForm.lastName,
+          email: createForm.email,
+          password: createForm.generatePassword ? '' : createForm.password,
+          atsPlan: createForm.atsPlan,
+          hrmsPlan: createForm.hrmsPlan,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCreateError(data.error || 'Could not create organization.');
+        return;
+      }
+      setCreatedSecret({
+        email: data.adminEmail || createForm.email,
+        password: data.temporaryPassword,
+        name: createForm.companyName,
+      });
+      pushToast(`${createForm.companyName} is live in ATS and HRMS`, { tone: 'ok', title: 'Tenant created' });
+      await load();
+      if (data.tenantId) void openTenant(data.tenantId);
+    } finally {
+      setCreateBusy(false);
+    }
+  };
+
   const openTenant = async (id: string) => {
     setOpenId(id);
     setDetailLoading(true);
@@ -744,8 +853,16 @@ function CommandCenterInner() {
   };
 
   const logout = async () => {
-    await fetch('/api/platform/logout', { method: 'POST' });
-    router.replace('/login?redirect=/super-admin&role=operator');
+    setConfirmAction({
+      title: 'Sign out',
+      body: 'End your operator session and return to the sign-in page? Unsaved changes on this page will not be kept.',
+      confirmLabel: 'Sign out',
+      tone: 'default',
+      onConfirm: async () => {
+        await fetch('/api/platform/logout', { method: 'POST' });
+        router.replace('/login?redirect=/super-admin&role=operator');
+      },
+    });
   };
 
   const ov = stats?.overview;
@@ -763,22 +880,35 @@ function CommandCenterInner() {
   }, [conn]);
 
   const recentAuditPreview = audit.slice(0, 5);
+  const auditApps = useMemo(() => {
+    const set = new Set(audit.map((e) => e.app).filter(Boolean));
+    return Array.from(set).sort();
+  }, [audit]);
+  const filteredAudit = useMemo(() => {
+    const q = auditQuery.trim().toLowerCase();
+    return audit.filter((e) => {
+      if (auditApp !== 'all' && e.app !== auditApp) return false;
+      if (!q) return true;
+      return [e.action, e.app, e.targetTenantName, e.performedByEmail]
+        .some((v) => (v || '').toLowerCase().includes(q));
+    });
+  }, [audit, auditQuery, auditApp]);
 
   const renderKpiGrid = () => (
     <div className="ops-metric-grid" data-tour="metrics">
       {[
-        { label: 'Registered organizations', source: 'Platform registry', value: fmt(ov?.platformTenants), icon: Building2 },
-        { label: 'Workspace users', source: 'Identity directory', value: fmt(ov?.platformUsers), icon: Users },
-        { label: 'Open requisitions', source: 'Live ATS', value: fmt(ov?.atsJobs), icon: Briefcase, offline: !!(conn?.ats && !conn.ats.ok) },
-        { label: 'Active workforce', source: 'Live HRMS', value: fmt(ov?.hrmsEmployees), icon: UserCheck, offline: !!(conn?.hrms && !conn.hrms.ok) },
+        { label: 'Organizations', source: 'Registry', value: fmt(ov?.platformTenants), icon: Building2, bar: 'ops-kpi-bar-teal' },
+        { label: 'Workspace users', source: 'Identity', value: fmt(ov?.platformUsers), icon: UserRound, bar: 'ops-kpi-bar-sky' },
+        { label: 'Open roles', source: 'ATS', value: fmt(ov?.atsJobs), icon: Briefcase, offline: !!(conn?.ats && !conn.ats.ok), bar: 'ops-kpi-bar-indigo' },
+        { label: 'Workforce', source: 'HRMS', value: fmt(ov?.hrmsEmployees), icon: UserCheck, offline: !!(conn?.hrms && !conn.hrms.ok), bar: 'ops-kpi-bar-violet' },
       ].map((s) => (
-        <div key={s.label} className="ops-card ops-kpi ops-metric-card">
-          <div className="flex items-center justify-between mb-4">
+        <div key={s.label} className={`ops-card ops-kpi ops-metric-card ops-lift ${s.bar}`}>
+          <div className="flex items-center justify-between mb-4 gap-2">
             <div className="ops-icon-tile">
               <s.icon className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
             </div>
             <span className={`ops-badge ${s.offline ? 'ops-badge-warn' : 'ops-badge-accent'}`}>
-              {s.offline ? 'Unreachable' : s.source}
+              {s.offline ? 'Unavailable' : s.source}
             </span>
           </div>
           <p className="ops-kpi-value">{loading && !stats ? '…' : s.value}</p>
@@ -789,29 +919,29 @@ function CommandCenterInner() {
   );
 
   const renderSecondaryStats = () => (
-    <div className="ops-posture">
+    <OpsHRail label="Insight cards" className="mb-1">
       {[
-        { icon: TrendingUp, value: fmt(ov?.newTenantsLast30d), label: 'New organizations', hint: 'Last 30 days' },
-        { icon: Ban, value: fmt(ov?.suspendedTenants), label: 'Suspended tenants', hint: 'Access restricted' },
-        { icon: Layers, value: fmt(ov?.atsCandidates), label: 'Talent pipeline', hint: 'Candidates in ATS' },
-        { icon: Gauge, value: fmt(tenantTotal || ov?.platformTenants), label: 'Directory records', hint: 'Paginated registry' },
-        { icon: Shield, value: licenseStatus?.vendorMode ? fmt(licenseStatus.summary?.activeLicenses) : (licenseStatus?.status && licenseStatus.status !== 'NONE' ? licenseStatus.status : 'SaaS'), label: 'License posture', hint: licenseStatus?.vendorMode ? 'Vendor authority' : 'Installation mode' },
-        { icon: Activity, value: connectionSummary.label, label: 'Service health', hint: 'ATS + HRMS fabric' },
+        { icon: TrendingUp, value: fmt(ov?.newTenantsLast30d), label: 'New organizations', hint: 'Last 30 days', bar: 'ops-kpi-bar-emerald' },
+        { icon: Ban, value: fmt(ov?.suspendedTenants), label: 'Suspended', hint: 'Access restricted', bar: 'ops-kpi-bar-rose' },
+        { icon: Layers, value: fmt(ov?.atsCandidates), label: 'Talent pipeline', hint: 'Candidates in ATS', bar: 'ops-kpi-bar-sky' },
+        { icon: Gauge, value: fmt(tenantTotal || ov?.platformTenants), label: 'Directory', hint: 'Registry records', bar: 'ops-kpi-bar-indigo' },
+        { icon: Shield, value: licenseStatus?.vendorMode ? fmt(licenseStatus.summary?.activeLicenses) : (licenseStatus?.status && licenseStatus.status !== 'NONE' ? licenseStatus.status : 'SaaS'), label: 'Licensing', hint: licenseStatus?.vendorMode ? 'Vendor hub' : 'Install mode', bar: 'ops-kpi-bar-amber' },
+        { icon: HeartPulse, value: connectionSummary.tone === 'ok' ? 'Healthy' : connectionSummary.tone === 'warn' ? 'Partial' : connectionSummary.tone === 'danger' ? 'Down' : 'Checking', label: 'Service health', hint: 'ATS and HRMS', bar: 'ops-kpi-bar-teal' },
       ].map((s) => (
-        <div key={s.label} className="ops-card ops-posture-item">
-          <div className="ops-icon-tile ops-icon-tile-muted">
-            <s.icon className="w-4 h-4" style={{ color: 'var(--ops-fg-subtle)' }} />
+        <div key={s.label} className={`ops-card ops-posture-item ops-lift ${s.bar}`}>
+          <div className="ops-icon-tile">
+            <s.icon className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
           </div>
           <div className="min-w-0">
-            <p className="text-lg font-semibold tabular-nums tracking-tight truncate" style={{ color: 'var(--ops-fg)' }}>
+            <p className="text-lg font-semibold tabular-nums tracking-tight" style={{ color: 'var(--ops-fg)' }}>
               {loading && !stats ? '…' : s.value}
             </p>
-            <p className="text-[11px] font-medium mt-0.5" style={{ color: 'var(--ops-fg)' }}>{s.label}</p>
-            <p className="text-[10px] mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>{s.hint}</p>
+            <p className="text-[12px] font-medium mt-0.5" style={{ color: 'var(--ops-fg)' }}>{s.label}</p>
+            <p className="text-[11px] mt-0.5 leading-snug" style={{ color: 'var(--ops-fg-subtle)' }}>{s.hint}</p>
           </div>
         </div>
       ))}
-    </div>
+    </OpsHRail>
   );
 
   const renderRegistryCoverage = () => {
@@ -872,7 +1002,7 @@ function CommandCenterInner() {
         </div>
         <div className="grid md:grid-cols-3 gap-3">
           {rows.map((row) => (
-            <div key={row.product} className="ops-conn-card">
+            <div key={row.product} className="ops-conn-card ops-lift">
               <div className="flex items-start justify-between gap-2">
                 <div className="ops-icon-tile">
                   <row.icon className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
@@ -892,101 +1022,96 @@ function CommandCenterInner() {
   };
 
   const renderTenantsPanel = () => (
-    <div className="ops-card overflow-hidden" data-tour="tenants">
-      <div className="ops-panel-head">
-        <div className="min-w-0">
-          <h3 className="ops-panel-title">Organization directory</h3>
-          <p className="ops-panel-sub">Tenants provisioned on this installation</p>
+    <div className="ops-card ops-card-static overflow-hidden" data-tour="tenants">
+      <div className="ops-dir-toolbar">
+        <div className="ops-dir-search">
+          <Search className="w-4 h-4" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search name, slug, or email"
+            className="ops-search"
+            aria-label="Search organizations"
+          />
         </div>
-        <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--ops-fg-subtle)' }} />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search organizations…"
-              className="ops-input w-44 sm:w-56"
-              aria-label="Search organizations"
-            />
+        <div className="ops-dir-toolbar-row">
+          <div className="ops-seg" role="toolbar" aria-label="Filters">
+            {FILTER_OPTIONS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                className={tenantFilter === f.id ? 'is-on' : ''}
+                onClick={() => setTenantFilter(f.id)}
+                aria-pressed={tenantFilter === f.id}
+              >
+                {f.label}
+              </button>
+            ))}
           </div>
-          <div className="flex items-center rounded-md border overflow-hidden" style={{ borderColor: 'var(--ops-border)' }}>
-            <button
-              type="button"
-              className="ops-btn border-0 rounded-none"
-              style={tableDensity === 'comfortable' ? { background: 'var(--ops-accent-soft)' } : undefined}
-              onClick={() => setTableDensity('comfortable')}
-              aria-pressed={tableDensity === 'comfortable'}
-              title="Comfortable density"
-            >
-              <Rows3 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Comfortable</span>
+          <div className="flex items-center gap-2">
+            <button type="button" className="ops-btn ops-btn-primary" onClick={openCreateTenant}>
+              <Plus className="w-3.5 h-3.5" />
+              Create organization
             </button>
-            <button
-              type="button"
-              className="ops-btn border-0 rounded-none"
-              style={tableDensity === 'compact' ? { background: 'var(--ops-accent-soft)' } : undefined}
-              onClick={() => setTableDensity('compact')}
-              aria-pressed={tableDensity === 'compact'}
-              title="Compact density"
-            >
-              <Rows3 className="w-3 h-3" />
-              <span className="hidden sm:inline">Compact</span>
-            </button>
-          </div>
-          <div className="relative">
-            <button
-              type="button"
-              className="ops-btn"
-              onClick={() => setColumnsOpen((v) => !v)}
-              aria-expanded={columnsOpen}
-              aria-haspopup="true"
-            >
-              <Columns3 className="w-3.5 h-3.5" />
-              Columns
-            </button>
-            {columnsOpen && (
-              <>
-                <button type="button" className="fixed inset-0 z-10 cursor-default" aria-label="Close columns menu" onClick={() => setColumnsOpen(false)} />
-                <div
-                  className="absolute right-0 top-full mt-1 z-20 min-w-[11rem] rounded-lg border p-2 shadow-lg"
-                  style={{ background: 'var(--ops-bg-elevated)', borderColor: 'var(--ops-border)' }}
-                  role="menu"
-                >
-                  {(Object.keys(COLUMN_LABELS) as ColumnKey[]).map((key) => (
-                    <label
-                      key={key}
-                      className="flex items-center gap-2 px-2 py-1.5 text-xs rounded cursor-pointer"
-                      style={{ color: 'var(--ops-fg)' }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={columnPrefs[key]}
-                        onChange={() => toggleColumn(key)}
-                      />
-                      {COLUMN_LABELS[key]}
-                    </label>
-                  ))}
-                </div>
-              </>
-            )}
+            <div className="ops-seg">
+              <button
+                type="button"
+                className={tableDensity === 'comfortable' ? 'is-on' : ''}
+                onClick={() => setTableDensity('comfortable')}
+                aria-pressed={tableDensity === 'comfortable'}
+                title="Comfortable rows"
+              >
+                <Rows3 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                className={tableDensity === 'compact' ? 'is-on' : ''}
+                onClick={() => setTableDensity('compact')}
+                aria-pressed={tableDensity === 'compact'}
+                title="Compact rows"
+              >
+                <Rows3 className="w-3 h-3" />
+              </button>
+            </div>
+            <div className="relative">
+              <button
+                type="button"
+                className="ops-btn"
+                onClick={() => setColumnsOpen((v) => !v)}
+                aria-expanded={columnsOpen}
+                aria-haspopup="true"
+              >
+                <Columns3 className="w-3.5 h-3.5" />
+                Columns
+              </button>
+              {columnsOpen && (
+                <>
+                  <button type="button" className="fixed inset-0 z-10 cursor-default" aria-label="Close columns menu" onClick={() => setColumnsOpen(false)} />
+                  <div
+                    className="absolute right-0 top-full mt-1 z-20 min-w-[11rem] rounded-lg border p-2 shadow-lg"
+                    style={{ background: 'var(--ops-bg-elevated)', borderColor: 'var(--ops-border)' }}
+                    role="menu"
+                  >
+                    {(Object.keys(COLUMN_LABELS) as ColumnKey[]).map((key) => (
+                      <label
+                        key={key}
+                        className="flex items-center gap-2 px-2 py-1.5 text-xs rounded cursor-pointer"
+                        style={{ color: 'var(--ops-fg)' }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={columnPrefs[key]}
+                          onChange={() => toggleColumn(key)}
+                        />
+                        {COLUMN_LABELS[key]}
+                      </label>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
-      </div>
-
-      <div className="px-4 sm:px-5 pb-3 flex items-center gap-1.5 flex-wrap" role="toolbar" aria-label="Tenant filters">
-        <Filter className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--ops-fg-subtle)' }} />
-        {FILTER_OPTIONS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            className={`ops-badge ${tenantFilter === f.id ? 'ops-badge-accent' : ''}`}
-            style={{ cursor: 'pointer', border: tenantFilter === f.id ? undefined : '1px solid var(--ops-border)' }}
-            onClick={() => setTenantFilter(f.id)}
-            aria-pressed={tenantFilter === f.id}
-          >
-            {f.label}
-          </button>
-        ))}
       </div>
 
       {selectedIds.size > 0 && (
@@ -1023,10 +1148,14 @@ function CommandCenterInner() {
           </div>
           <h4 className="text-sm font-semibold mb-2" style={{ color: 'var(--ops-fg)' }}>No organizations registered yet</h4>
           <p className="text-xs mb-6 leading-relaxed" style={{ color: 'var(--ops-fg-muted)' }}>
-            Live ATS/HRMS activity may still appear from connected applications. Organizations appear after self-serve registration, or after you synchronize the registry.
+            Live ATS/HRMS activity may still appear from connected applications. Create a customer here, or they can self-register at /register.
           </p>
           <div className="flex items-center justify-center gap-2 flex-wrap">
-            <button type="button" onClick={syncRegistry} disabled={syncing} className="ops-btn ops-btn-primary">
+            <button type="button" onClick={openCreateTenant} className="ops-btn ops-btn-primary">
+              <UserPlus className="w-3.5 h-3.5" />
+              Create organization
+            </button>
+            <button type="button" onClick={syncRegistry} disabled={syncing} className="ops-btn">
               {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Database className="w-3.5 h-3.5" />}
               Sync registry
             </button>
@@ -1045,8 +1174,8 @@ function CommandCenterInner() {
           </button>
         </div>
       ) : (
-        <div className={`overflow-x-auto ${tableDensity === 'compact' ? 'ops-table-density-compact' : ''}`}>
-          <table className="ops-table w-full text-sm">
+        <OpsHRail plain className={tableDensity === 'compact' ? 'ops-table-density-compact' : ''}>
+          <table className="ops-table">
             <thead>
               <tr>
                 <th className="w-10" onClick={(e) => e.stopPropagation()}>
@@ -1061,21 +1190,19 @@ function CommandCenterInner() {
                   />
                 </th>
                 <th>Organization</th>
-                {columnPrefs.contact && <th>Primary contact</th>}
-                {columnPrefs.usage && <th>Usage</th>}
-                {columnPrefs.plans && <th>Plans</th>}
+                {columnPrefs.contact && <th>Contact</th>}
+                {columnPrefs.plans && <th>ATS plan</th>}
+                {columnPrefs.plans && <th>HRMS plan</th>}
+                {columnPrefs.usage && <th className="ops-num">Users</th>}
+                {columnPrefs.usage && <th className="ops-num">Jobs</th>}
+                {columnPrefs.usage && <th className="ops-num">People</th>}
                 {columnPrefs.status && <th>Status</th>}
                 {columnPrefs.created && <th>Created</th>}
-                <th>Actions</th>
+                <th className="ops-num">Action</th>
               </tr>
             </thead>
             <tbody>
               {filteredTenants.map((t) => {
-                const atsUsers = t.atsUsers ?? 0;
-                const hrmsUsers = t.hrmsUsers ?? 0;
-                const employees = t.hrmsEmployees;
-                const jobs = t.atsJobs;
-                const candidates = t.atsCandidates;
                 const selected = selectedIds.has(t.id);
                 return (
                   <tr
@@ -1092,72 +1219,34 @@ function CommandCenterInner() {
                       />
                     </td>
                     <td>
-                      <div className="flex items-start gap-3">
+                      <div className="flex items-center gap-2.5">
                         <div className="ops-avatar shrink-0">{initials(t.name)}</div>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <p className="font-semibold" style={{ color: 'var(--ops-fg)' }}>{t.name}</p>
-                            {t.isDemo && <span className="ops-badge ops-badge-warn">Demo</span>}
-                          </div>
-                          <p className="text-xs mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>{t.slug}</p>
-                          <div className="flex items-center gap-1 mt-1.5 flex-wrap">
-                            <span className={`ops-badge ${t.linked?.ats ? 'ops-badge-accent' : ''}`}>
-                              {t.linked?.ats ? 'ATS linked' : 'No ATS'}
-                            </span>
-                            <span className={`ops-badge ${t.linked?.hrms ? 'ops-badge-accent' : ''}`}>
-                              {t.linked?.hrms ? 'HRMS linked' : 'No HRMS'}
-                            </span>
-                          </div>
+                          <p className="ops-dir-name">
+                            {t.name}
+                            {t.isDemo ? ' · Demo' : ''}
+                          </p>
+                          <p className="ops-dir-slug" title={t.slug}>{t.slug}</p>
                         </div>
                       </div>
                     </td>
                     {columnPrefs.contact && (
                       <td>
                         {t.primaryContact ? (
-                          <div>
-                            <p className="text-sm font-medium" style={{ color: 'var(--ops-fg)' }}>
-                              {t.primaryContact.name || 'Admin'}
-                            </p>
-                            <p className="text-xs break-all" style={{ color: 'var(--ops-fg-muted)' }}>
-                              {t.primaryContact.email}
-                            </p>
-                            {t.primaryContact.source && t.primaryContact.source !== 'platform' && (
-                              <p className="text-[10px] mt-0.5 uppercase tracking-wide" style={{ color: 'var(--ops-fg-subtle)' }}>
-                                via {t.primaryContact.source}
-                              </p>
-                            )}
+                          <div className="min-w-0">
+                            <p className="ops-dir-name">{t.primaryContact.name || 'Admin'}</p>
+                            <p className="ops-dir-email" title={t.primaryContact.email}>{t.primaryContact.email}</p>
                           </div>
                         ) : (
-                          <span className="text-xs" style={{ color: 'var(--ops-fg-subtle)' }}>No admin on file</span>
+                          <span style={{ color: 'var(--ops-fg-subtle)' }}>—</span>
                         )}
                       </td>
                     )}
-                    {columnPrefs.usage && (
-                      <td className="text-xs" style={{ color: 'var(--ops-fg-muted)' }}>
-                        <div className="space-y-0.5">
-                          <p>
-                            <span className="font-semibold tabular-nums" style={{ color: 'var(--ops-fg)' }}>{atsUsers}</span> ATS users
-                            {jobs != null && <> · <span className="font-semibold tabular-nums" style={{ color: 'var(--ops-fg)' }}>{jobs}</span> jobs</>}
-                          </p>
-                          <p>
-                            <span className="font-semibold tabular-nums" style={{ color: 'var(--ops-fg)' }}>{hrmsUsers}</span> HRMS users
-                            {employees != null && <> · <span className="font-semibold tabular-nums" style={{ color: 'var(--ops-fg)' }}>{employees}</span> employees</>}
-                          </p>
-                          {candidates != null && (
-                            <p><span className="font-semibold tabular-nums" style={{ color: 'var(--ops-fg)' }}>{candidates}</span> candidates</p>
-                          )}
-                        </div>
-                      </td>
-                    )}
-                    {columnPrefs.plans && (
-                      <td>
-                        <div className="flex flex-col items-start gap-1">
-                          <span className="ops-badge">ATS {t.atsPlan}</span>
-                          <span className="ops-badge">HRMS {t.hrmsPlan}</span>
-                          {t.hrmsBillingMode && <span className="ops-badge">{t.hrmsBillingMode}</span>}
-                        </div>
-                      </td>
-                    )}
+                    {columnPrefs.plans && <td>{prettyLabel(t.atsPlan)}</td>}
+                    {columnPrefs.plans && <td>{prettyLabel(t.hrmsPlan)}</td>}
+                    {columnPrefs.usage && <td className="ops-num">{fmt(t.atsUsers)}</td>}
+                    {columnPrefs.usage && <td className="ops-num">{fmt(t.atsJobs)}</td>}
+                    {columnPrefs.usage && <td className="ops-num">{fmt(t.hrmsEmployees)}</td>}
                     {columnPrefs.status && (
                       <td>
                         {t.isSuspended
@@ -1166,23 +1255,23 @@ function CommandCenterInner() {
                       </td>
                     )}
                     {columnPrefs.created && (
-                      <td className="text-xs whitespace-nowrap" style={{ color: 'var(--ops-fg-subtle)' }}>
-                        {new Date(t.createdAt).toLocaleDateString()}
+                      <td style={{ color: 'var(--ops-fg-subtle)', whiteSpace: 'nowrap' }}>
+                        {new Date(t.createdAt).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })}
                       </td>
                     )}
-                    <td onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center gap-1.5">
-                        <button type="button" onClick={() => openTenant(t.id)} className="ops-btn" title="Manage">
-                          Manage
+                    <td className="ops-num" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-1">
+                        <button type="button" onClick={() => openTenant(t.id)} className="ops-icon-btn" title="Open details">
+                          <Eye className="w-3.5 h-3.5" />
                         </button>
-                        <button type="button" onClick={() => requestSuspend(t)} disabled={actionId === t.id} className="ops-btn">
-                          {actionId === t.id ? <Loader2 className="w-3 h-3 animate-spin" /> : t.isSuspended ? 'Reinstate' : 'Suspend'}
+                        <button type="button" onClick={() => requestSuspend(t)} disabled={actionId === t.id} className="ops-icon-btn" title={t.isSuspended ? 'Reinstate' : 'Suspend'}>
+                          {actionId === t.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : t.isSuspended ? <RotateCcw className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
                         </button>
                         <button
                           type="button"
                           onClick={() => requestDelete(t)}
                           disabled={actionId === t.id}
-                          className="ops-btn ops-btn-danger"
+                          className="ops-icon-btn"
                           title="Delete organization"
                           aria-label={`Delete ${t.name}`}
                         >
@@ -1195,7 +1284,7 @@ function CommandCenterInner() {
               })}
             </tbody>
           </table>
-        </div>
+        </OpsHRail>
       )}
       {tenants.length > 0 && (
         <div className="ops-panel-head" style={{ borderTop: '1px solid var(--ops-border)' }}>
@@ -1227,26 +1316,49 @@ function CommandCenterInner() {
   );
 
   const renderAuditPanel = () => (
-    <div className="ops-card overflow-hidden" data-tour="audit">
-      <div className="ops-panel-head">
-        <div>
-          <h3 className="ops-panel-title">Operator audit trail</h3>
-          <p className="ops-panel-sub">Plan changes, access events, and registry synchronization</p>
+    <div className="ops-card ops-card-static overflow-hidden" data-tour="audit">
+      <div className="ops-dir-toolbar">
+        <div className="ops-dir-search">
+          <Search className="w-4 h-4" />
+          <input
+            value={auditQuery}
+            onChange={(e) => setAuditQuery(e.target.value)}
+            placeholder="Search action, organization, or operator"
+            className="ops-search"
+            aria-label="Search audit trail"
+          />
         </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={exportAuditCsv}
-            className="ops-btn"
-            disabled={!audit.length}
-            aria-label="Export audit CSV"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Export CSV</span>
-          </button>
-          <button type="button" onClick={loadAudit} className="ops-icon-btn" aria-label="Refresh audit log">
-            <RefreshCw className={`w-3.5 h-3.5 ${auditLoading ? 'animate-spin' : ''}`} />
-          </button>
+        <div className="ops-dir-toolbar-row">
+          <div className="ops-seg" role="toolbar" aria-label="Application filter">
+            <button type="button" className={auditApp === 'all' ? 'is-on' : ''} onClick={() => setAuditApp('all')}>
+              All
+            </button>
+            {auditApps.map((app) => (
+              <button
+                key={app}
+                type="button"
+                className={auditApp === app ? 'is-on' : ''}
+                onClick={() => setAuditApp(app)}
+              >
+                {app}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={exportAuditCsv}
+              className="ops-btn"
+              disabled={!filteredAudit.length}
+              aria-label="Export audit CSV"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Export
+            </button>
+            <button type="button" onClick={() => void loadAudit()} className="ops-icon-btn" aria-label="Refresh audit log">
+              <RefreshCw className={`w-3.5 h-3.5 ${auditLoading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
         </div>
       </div>
       {auditLoading && audit.length === 0 ? (
@@ -1255,30 +1367,50 @@ function CommandCenterInner() {
         <EntEmpty
           icon={<ScrollText className="w-5 h-5" />}
           title="No audit entries yet"
-          body="Operator actions such as plan changes, suspensions, impersonation, and registry sync will appear here automatically."
+          body="Plan changes, suspensions, impersonation, and registry sync will appear here."
           action={
-            <button type="button" className="ops-btn" onClick={loadAudit}>
-              Refresh audit log
+            <button type="button" className="ops-btn" onClick={() => void loadAudit()}>
+              Refresh
             </button>
           }
         />
-      ) : (
-        <div className="divide-y" style={{ borderColor: 'var(--ops-border)' }}>
-          {audit.map((e) => (
-            <div key={e.id} className="ops-audit-row">
-              <span className="ops-badge ops-badge-accent font-mono">{e.app}</span>
-              <div className="min-w-0 flex-1">
-                <p className="font-medium text-sm" style={{ color: 'var(--ops-fg)' }}>{e.action}</p>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--ops-fg-muted)' }}>{e.targetTenantName ?? '—'}</p>
-              </div>
-              <span className="text-xs text-right whitespace-nowrap" style={{ color: 'var(--ops-fg-subtle)' }}>
-                {e.performedByEmail ?? 'system'}
-                <br />
-                {new Date(e.createdAt).toLocaleString()}
-              </span>
-            </div>
-          ))}
+      ) : filteredAudit.length === 0 ? (
+        <div className="px-6 py-12 text-center">
+          <p className="text-sm" style={{ color: 'var(--ops-fg-subtle)' }}>No entries match this search.</p>
         </div>
+      ) : (
+        <OpsHRail plain>
+          <table className="ops-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Action</th>
+                <th>Application</th>
+                <th>Organization</th>
+                <th>Operator</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredAudit.map((e) => (
+                <tr key={e.id}>
+                  <td style={{ whiteSpace: 'nowrap', color: 'var(--ops-fg-subtle)' }}>
+                    {new Date(e.createdAt).toLocaleString(undefined, {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </td>
+                  <td>{prettyLabel(e.action.replace(/[.:]/g, '_'))}</td>
+                  <td>{e.app}</td>
+                  <td>{e.targetTenantName || '—'}</td>
+                  <td>{e.performedByEmail || 'System'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </OpsHRail>
       )}
     </div>
   );
@@ -1294,8 +1426,7 @@ function CommandCenterInner() {
               {greetingFor(nowTick)}, {operator?.name?.split(' ')[0] || 'Operator'}
             </h2>
             <p className="ops-hero-sub">
-              Monitor service health, tenant entitlements, and licensing for this installation.
-              Metrics refresh automatically from the live ATS, HRMS, and platform registry.
+              Monitor health, tenants, and licensing. Metrics refresh automatically from ATS, HRMS, and the registry.
             </p>
             <div className="flex flex-wrap items-center gap-2 mt-5">
               <button type="button" onClick={syncRegistry} disabled={syncing} className="ops-btn ops-btn-primary" data-tour="sync">
@@ -1329,8 +1460,8 @@ function CommandCenterInner() {
               <strong>{silentRefreshing ? 'Refreshing…' : relativeTime(lastUpdated)}</strong>
             </div>
             <div className="ops-cc-meta-item">
-              <span><Globe className="w-3 h-3" /> Host</span>
-              <strong>{host || '—'}</strong>
+              <span><ShieldCheck className="w-3 h-3" /> Environment</span>
+              <strong>{envLabel}</strong>
             </div>
           </div>
         </section>
@@ -1603,15 +1734,12 @@ function CommandCenterInner() {
           </div>
           {!sidebarCollapsed && (
             <div className="min-w-0">
-              <p className="text-sm font-semibold tracking-tight truncate" style={{ color: 'var(--ops-fg)' }}>
-                Devlumiq
+              <p className="text-sm font-semibold tracking-tight" style={{ color: 'var(--ops-fg)' }}>
+                {PRODUCT_NAME}
               </p>
-              <p className="text-[11px] truncate" style={{ color: 'var(--ops-fg-subtle)' }}>
-                Platform operations
+              <p className="text-[11px]" style={{ color: 'var(--ops-fg-subtle)' }}>
+                Operations
               </p>
-              <div className="mt-1">
-                <EntEnvBadge host={host} variant="ops" />
-              </div>
             </div>
           )}
           <button
@@ -1639,11 +1767,13 @@ function CommandCenterInner() {
                 className={`ops-nav-item ${active ? 'is-active' : ''}`}
                 onClick={() => navigateTab(item.id)}
               >
-                <Icon className="w-4 h-4 shrink-0" />
+                <span className="ops-icon-tile" style={{ width: '1.9rem', height: '1.9rem' }}>
+                  <Icon className="w-3.5 h-3.5" style={{ color: active ? 'var(--ops-accent-strong)' : 'var(--ops-fg-muted)' }} />
+                </span>
                 {!sidebarCollapsed && (
-                  <span className="min-w-0 text-left">
-                    <span className="block text-sm font-semibold leading-tight">{item.label}</span>
-                    <span className="block text-[10px] font-medium opacity-70 truncate">{item.description}</span>
+                  <span className="ops-nav-copy">
+                    <strong>{item.label}</strong>
+                    <em>{item.description}</em>
                   </span>
                 )}
               </button>
@@ -1689,19 +1819,17 @@ function CommandCenterInner() {
               <Menu className="w-4 h-4" />
             </button>
             <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
                 <h1 className="text-sm sm:text-base font-semibold tracking-tight" style={{ color: 'var(--ops-fg)' }}>
                   {activeNav.label}
                 </h1>
-                <span className="ops-badge ops-badge-ok">{envLabel}</span>
-                {host && <span className="ops-badge hidden sm:inline-flex"><Globe className="w-3 h-3" />{host}</span>}
-                <span className="ops-badge hidden md:inline-flex">
+                <span className="ops-badge ops-badge-ok hidden sm:inline-flex">
                   <span className={`ops-live-dot ${connectionSummary.tone === 'warn' ? 'is-warn' : connectionSummary.tone === 'danger' ? 'is-danger' : ''}`} />
                   {connectionSummary.label}
                 </span>
               </div>
-              <p className="text-xs truncate mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>
-                {activeNav.description} · {silentRefreshing ? 'Refreshing telemetry…' : relativeTime(lastUpdated)}
+              <p className="text-xs mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>
+                {silentRefreshing ? 'Refreshing…' : relativeTime(lastUpdated)}
               </p>
             </div>
           </div>
@@ -1755,51 +1883,10 @@ function CommandCenterInner() {
 
         <main className="ops-content">
           {tab === 'overview' && renderOverview()}
-          {tab === 'tenants' && (
-            <div className="space-y-4">
-              <div className="flex items-end justify-between gap-3 flex-wrap">
-                <div>
-                  <h2 className="text-xl font-semibold tracking-tight" style={{ color: 'var(--ops-fg)' }}>
-                    Organization directory
-                  </h2>
-                  <p className="text-xs mt-1" style={{ color: 'var(--ops-fg-subtle)' }}>
-                    Govern tenant plans, module entitlements, impersonation, and lifecycle status.
-                  </p>
-                </div>
-                <button type="button" onClick={syncRegistry} disabled={syncing} className="ops-btn ops-btn-primary" data-tour="sync">
-                  {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Database className="w-3.5 h-3.5" />}
-                  Synchronize registry
-                </button>
-              </div>
-              {renderTenantsPanel()}
-            </div>
-          )}
-          {tab === 'licenses' && (
-            <div className="space-y-4">
-              <div>
-                <h2 className="text-xl font-semibold tracking-tight" style={{ color: 'var(--ops-fg)' }}>
-                  License administration
-                </h2>
-                <p className="text-xs mt-1" style={{ color: 'var(--ops-fg-subtle)' }}>
-                  Issue entitlements, monitor client installations, and revoke access when required.
-                </p>
-              </div>
-              <LicensesPanel onFlash={flash} />
-            </div>
-          )}
-          {tab === 'audit' && (
-            <div className="space-y-4">
-              <div>
-                <h2 className="text-xl font-semibold tracking-tight" style={{ color: 'var(--ops-fg)' }}>
-                  Audit trail
-                </h2>
-                <p className="text-xs mt-1" style={{ color: 'var(--ops-fg-subtle)' }}>
-                  Immutable operator history for plan changes, access, and registry events.
-                </p>
-              </div>
-              {renderAuditPanel()}
-            </div>
-          )}
+          {tab === 'tenants' && renderTenantsPanel()}
+          {tab === 'plans' && <PlanCatalogPanel onFlash={flash} />}
+          {tab === 'licenses' && <LicensesPanel onFlash={flash} />}
+          {tab === 'audit' && renderAuditPanel()}
 
           <p className="mt-8 text-[11px] text-center pb-2" style={{ color: 'var(--ops-fg-subtle)' }}>
             Installation scope: {host || 'this domain'}
@@ -1816,35 +1903,34 @@ function CommandCenterInner() {
       <OpsHelpTour onNavigateTab={navigateTab} />
 
       {openId && (
-        <div className="fixed inset-0 z-[60] flex justify-end">
-          <div
-            className="absolute inset-0"
-            style={{ background: 'var(--ops-overlay)' }}
+        <div className="ops-drawer-root" role="presentation">
+          <button
+            type="button"
+            className="ops-drawer-scrim"
+            aria-label="Close organization"
             onClick={() => { setOpenId(null); setDetail(null); }}
           />
-          <div className="ops-drawer relative w-full max-w-2xl h-full overflow-y-auto border-l" style={{ borderColor: 'var(--ops-border)' }}>
+          <aside className="ops-drawer" role="dialog" aria-modal="true" aria-labelledby="ops-org-title">
             <div className="ops-drawer-top">
               <div className="min-w-0 flex items-center gap-3">
                 <div className="ops-avatar">{detail ? initials(detail.tenant.name) : '…'}</div>
                 <div className="min-w-0">
-                  <h3 className="font-semibold truncate" style={{ color: 'var(--ops-fg)' }}>
+                  <h3 id="ops-org-title" className="font-semibold truncate" style={{ color: 'var(--ops-fg)' }}>
                     {detail?.tenant.name ?? 'Organization'}
                   </h3>
                   <p className="text-xs truncate" style={{ color: 'var(--ops-fg-subtle)' }}>
-                    {detail?.tenant.slug ?? 'Loading details…'}
+                    {detail?.tenant.slug ?? 'Loading…'}
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 {detail && (
                   <>
-                    <button type="button" onClick={() => requestSuspend(detail.tenant)} className="ops-btn">
-                      {detail.tenant.isSuspended
-                        ? <><RotateCcw className="w-3.5 h-3.5" /> Reinstate</>
-                        : <><Ban className="w-3.5 h-3.5" /> Suspend</>}
+                    <button type="button" onClick={() => requestSuspend(detail.tenant)} className="ops-icon-btn" title={detail.tenant.isSuspended ? 'Reinstate' : 'Suspend'}>
+                      {detail.tenant.isSuspended ? <RotateCcw className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
                     </button>
-                    <button type="button" onClick={() => requestDelete(detail.tenant)} className="ops-btn ops-btn-danger">
-                      <Trash2 className="w-3.5 h-3.5" /> Delete
+                    <button type="button" onClick={() => requestDelete(detail.tenant)} className="ops-icon-btn" title="Delete">
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </>
                 )}
@@ -1854,52 +1940,50 @@ function CommandCenterInner() {
                   className="ops-icon-btn"
                   aria-label="Close"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
+            <div className="ops-drawer-body">
             {detailLoading || !detail ? (
               <div className="p-6">
                 <EntSkeleton rows={10} />
               </div>
             ) : (
-              <div className="p-6 space-y-6">
+              <div className="p-5 space-y-5">
                 {detail.tenant.isSuspended && (
                   <div className="ops-alert ops-alert-danger">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
-                    <span className="flex-1">Suspended across ATS + HRMS.</span>
+                    <span className="flex-1">Access is suspended on ATS and HRMS.</span>
                     <button type="button" onClick={() => requestSuspend(detail.tenant)} className="ops-btn">
-                      <RotateCcw className="w-3 h-3" /> Reinstate
+                      Reinstate
                     </button>
                   </div>
                 )}
 
-                <div className="ops-card p-4">
-                  <div className="grid sm:grid-cols-2 gap-3 text-sm">
-                    <div>
-                      <p className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: 'var(--ops-fg-subtle)' }}>Primary contact</p>
-                      <p className="font-medium mt-1" style={{ color: 'var(--ops-fg)' }}>
-                        {detail.tenant.primaryContact?.name || '—'}
-                      </p>
-                      <p className="text-xs break-all" style={{ color: 'var(--ops-fg-muted)' }}>
-                        {detail.tenant.primaryContact?.email || 'No email on file'}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: 'var(--ops-fg-subtle)' }}>Status</p>
-                      <div className="mt-1 flex items-center gap-2 flex-wrap">
-                        {detail.tenant.isSuspended
-                          ? <span className="ops-badge ops-badge-danger">Suspended</span>
-                          : <span className="ops-badge ops-badge-ok">Active</span>}
-                        {detail.tenant.isDemo && <span className="ops-badge ops-badge-warn">Demo</span>}
-                      </div>
-                      <p className="text-xs mt-1" style={{ color: 'var(--ops-fg-subtle)' }}>
-                        Created {new Date(detail.tenant.createdAt).toLocaleString()}
-                      </p>
-                    </div>
-                  </div>
-                </div>
+                <table className="ops-kv">
+                  <tbody>
+                    <tr>
+                      <th>Contact</th>
+                      <td>
+                        {detail.tenant.primaryContact?.name || 'Not on file'}
+                        {detail.tenant.primaryContact?.email ? ` · ${detail.tenant.primaryContact.email}` : ''}
+                      </td>
+                    </tr>
+                    <tr>
+                      <th>Status</th>
+                      <td>
+                        {detail.tenant.isSuspended ? 'Suspended' : 'Active'}
+                        {detail.tenant.isDemo ? ' · Demo' : ''}
+                      </td>
+                    </tr>
+                    <tr>
+                      <th>Created</th>
+                      <td>{new Date(detail.tenant.createdAt).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })}</td>
+                    </tr>
+                  </tbody>
+                </table>
 
                 {(['ATS', 'HRMS'] as const).map((app) => {
                   const d = app === 'ATS' ? detail.ats : detail.hrms;
@@ -1908,16 +1992,18 @@ function CommandCenterInner() {
                   return (
                     <section key={app} className="ops-drawer-section">
                       <div className="ops-drawer-section-head">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
                           <div className="ops-icon-tile">
                             {app === 'ATS'
                               ? <Briefcase className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
                               : <Users className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />}
                           </div>
-                          <div>
-                            <h4 className="font-semibold text-sm" style={{ color: 'var(--ops-fg)' }}>{app}</h4>
+                          <div className="min-w-0">
+                            <h4 className="font-semibold text-sm" style={{ color: 'var(--ops-fg)' }}>
+                              {app === 'ATS' ? 'Applicant tracking' : 'Human resources'}
+                            </h4>
                             <p className="text-[11px]" style={{ color: 'var(--ops-fg-subtle)' }}>
-                              {app === 'ATS' ? 'Hiring & talent' : 'People operations'}
+                              {linked ? 'Linked workspace' : 'Not linked'}
                             </p>
                           </div>
                         </div>
@@ -1929,89 +2015,100 @@ function CommandCenterInner() {
                             className="ops-btn ops-btn-primary"
                           >
                             {busy === `imp-${app}` ? <Loader2 className="w-3 h-3 animate-spin" /> : <LogIn className="w-3 h-3" />}
-                            Impersonate
+                            Open as tenant
                           </button>
-                        ) : (
-                          <span className="text-xs" style={{ color: 'var(--ops-fg-subtle)' }}>Not linked</span>
-                        )}
+                        ) : null}
                       </div>
 
                       {!linked ? (
-                        <p className="px-5 py-4 text-sm" style={{ color: 'var(--ops-fg-muted)' }}>No {app} organization linked.</p>
+                        <p className="px-4 py-4 text-sm" style={{ color: 'var(--ops-fg-muted)' }}>
+                          No {app} workspace is linked to this organization.
+                        </p>
                       ) : err ? (
-                        <p className="px-5 py-4 text-sm" style={{ color: 'var(--ops-warn)' }}>{app} unreachable: {err}</p>
+                        <p className="px-4 py-4 text-sm" style={{ color: 'var(--ops-warn)' }}>{app} is unreachable: {err}</p>
                       ) : d ? (
-                        <div className="p-5 space-y-5">
-                          <div className="flex items-center gap-3 flex-wrap">
-                            <CreditCard className="w-4 h-4" style={{ color: 'var(--ops-fg-subtle)' }} />
-                            <span className="text-sm font-medium" style={{ color: 'var(--ops-fg-muted)' }}>Plan</span>
-                            <select
-                              value={d.plan}
-                              onChange={(e) => setPlan(app, e.target.value)}
-                              disabled={busy === `plan-${app}`}
-                              className="ops-select"
-                            >
-                              {PLANS.map((p) => <option key={p} value={p}>{p}</option>)}
-                            </select>
-                            {d.billingMode && <span className="ops-badge">{d.billingMode}</span>}
-                            {d.subscription?.status && <span className="ops-badge ops-badge-ok">{d.subscription.status}</span>}
-                          </div>
-
-                          {d.usage && (
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                              {Object.entries(d.usage).map(([k, v]) => (
-                                <div key={k} className="ops-usage-tile">
-                                  <p className="text-lg font-semibold tabular-nums tracking-tight" style={{ color: 'var(--ops-fg)' }}>{v}</p>
-                                  <p className="text-[11px] capitalize mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>
-                                    {k.replace(/([A-Z])/g, ' $1')}
-                                  </p>
-                                </div>
+                        <div>
+                          <table className="ops-kv">
+                            <tbody>
+                              <tr>
+                                <th>Plan</th>
+                                <td>
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <select
+                                      value={d.plan}
+                                      onChange={(e) => setPlan(app, e.target.value)}
+                                      disabled={busy === `plan-${app}`}
+                                      className="ops-field"
+                                      style={{ width: '11rem' }}
+                                    >
+                                      {PLANS.map((p) => <option key={p} value={p}>{prettyLabel(p)}</option>)}
+                                    </select>
+                                    {d.subscription?.status ? prettyLabel(d.subscription.status) : null}
+                                  </div>
+                                </td>
+                              </tr>
+                              {d.billingMode && (
+                                <tr>
+                                  <th>Billing</th>
+                                  <td>{prettyLabel(d.billingMode)}</td>
+                                </tr>
+                              )}
+                              {d.subscription?.seats != null && (
+                                <tr>
+                                  <th>Seats</th>
+                                  <td className="tabular-nums">{fmt(d.subscription.seats)}</td>
+                                </tr>
+                              )}
+                              {d.usage && Object.entries(d.usage).map(([k, v]) => (
+                                <tr key={k}>
+                                  <th>{usageLabel(k)}</th>
+                                  <td className="tabular-nums">{fmt(v)}</td>
+                                </tr>
                               ))}
-                            </div>
-                          )}
+                            </tbody>
+                          </table>
 
                           {d.modules && d.modules.length > 0 && (
-                            <div>
-                              <div className="flex items-center gap-2 mb-3">
-                                <Sparkles className="w-4 h-4" style={{ color: 'var(--ops-accent-strong)' }} />
-                                <div>
-                                  <p className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>Add-ons & modules</p>
-                                  <p className="text-[11px]" style={{ color: 'var(--ops-fg-subtle)' }}>
-                                    Toggle features for this organization. Disabled add-ons stay hidden; data is kept.
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="grid sm:grid-cols-2 gap-2">
+                            <table className="ops-mod-table">
+                              <thead>
+                                <tr>
+                                  <th>Module</th>
+                                  <th>Coverage</th>
+                                  <th>State</th>
+                                </tr>
+                              </thead>
+                              <tbody>
                                 {d.modules.map((m) => {
                                   const meta = moduleMeta(m.module);
                                   const on = m.enabled;
                                   return (
-                                    <button
-                                      key={m.module}
-                                      type="button"
-                                      onClick={() => toggleModule(app, m.module, !m.enabled)}
-                                      disabled={busy === `mod-${app}-${m.module}`}
-                                      className={`ops-module-card ${on ? 'is-on' : 'is-off'}`}
-                                    >
-                                      <div className="min-w-0">
-                                        <p className="text-sm font-semibold truncate" style={{ color: 'var(--ops-fg)' }}>
-                                          {meta.label}
-                                        </p>
-                                        <p className="text-[11px] mt-0.5 leading-snug" style={{ color: 'var(--ops-fg-subtle)' }}>
-                                          {meta.desc}
-                                          {m.inPlan === false ? ' · Not included in current plan' : ''}
-                                        </p>
-                                      </div>
-                                      {busy === `mod-${app}-${m.module}`
-                                        ? <Loader2 className="w-5 h-5 animate-spin shrink-0" style={{ color: 'var(--ops-fg-subtle)' }} />
-                                        : on
-                                          ? <ToggleRight className="w-7 h-7 shrink-0" style={{ color: 'var(--ops-ok)' }} />
-                                          : <ToggleLeft className="w-7 h-7 shrink-0" style={{ color: 'var(--ops-fg-subtle)' }} />}
-                                    </button>
+                                    <tr key={m.module}>
+                                      <td>
+                                        <p className="font-semibold" style={{ color: 'var(--ops-fg)' }}>{meta.label}</p>
+                                        <p className="text-[11px] mt-0.5" style={{ color: 'var(--ops-fg-subtle)' }}>{meta.desc}</p>
+                                      </td>
+                                      <td>{m.inPlan === false ? 'Add-on' : 'In plan'}</td>
+                                      <td>
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleModule(app, m.module, !m.enabled)}
+                                          disabled={busy === `mod-${app}-${m.module}`}
+                                          className="ops-btn"
+                                          title={on ? 'Disable module' : 'Enable module'}
+                                        >
+                                          {busy === `mod-${app}-${m.module}`
+                                            ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                            : on
+                                              ? <ToggleRight className="w-5 h-5" style={{ color: 'var(--ops-ok)' }} />
+                                              : <ToggleLeft className="w-5 h-5" />}
+                                          {on ? 'On' : 'Off'}
+                                        </button>
+                                      </td>
+                                    </tr>
                                   );
                                 })}
-                              </div>
-                            </div>
+                              </tbody>
+                            </table>
                           )}
                         </div>
                       ) : null}
@@ -2019,6 +2116,155 @@ function CommandCenterInner() {
                   );
                 })}
               </div>
+            )}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {createOpen && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/50"
+            aria-label="Close create organization"
+            onClick={() => !createBusy && setCreateOpen(false)}
+          />
+          <div
+            className="relative w-full max-w-lg rounded-2xl border shadow-2xl p-5 max-h-[90vh] overflow-y-auto"
+            style={{ background: 'var(--ops-bg-elevated)', borderColor: 'var(--ops-border)' }}
+            role="dialog"
+            aria-labelledby="create-tenant-title"
+          >
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div>
+                <h3 id="create-tenant-title" className="text-sm font-semibold" style={{ color: 'var(--ops-fg)' }}>
+                  Create organization
+                </h3>
+                <p className="text-xs mt-1" style={{ color: 'var(--ops-fg-muted)' }}>
+                  Provisions a linked ATS + HRMS workspace and a tenant administrator.
+                </p>
+              </div>
+              <button type="button" className="ops-btn" onClick={() => !createBusy && setCreateOpen(false)} aria-label="Close">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {createdSecret ? (
+              <div className="space-y-3">
+                <p className="text-sm" style={{ color: 'var(--ops-fg)' }}>
+                  <strong>{createdSecret.name}</strong> is ready. Send the customer:
+                </p>
+                <ul className="text-xs space-y-1.5 font-mono" style={{ color: 'var(--ops-fg-muted)' }}>
+                  <li>Portal: {typeof window !== 'undefined' ? `${window.location.origin}/login` : '/login'}</li>
+                  <li>Email: {createdSecret.email}</li>
+                  {createdSecret.password ? <li>Temporary password: {createdSecret.password}</li> : <li>Password: the one you set</li>}
+                </ul>
+                {createdSecret.password && (
+                  <p className="text-[11px]" style={{ color: 'var(--ops-fg-subtle)' }}>
+                    Copy the temporary password now. They will be asked to change it on first portal login.
+                  </p>
+                )}
+                <button type="button" className="ops-btn ops-btn-primary" onClick={() => setCreateOpen(false)}>
+                  Done
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={submitCreateTenant} className="space-y-3">
+                <label className="block text-[11px] font-semibold" style={{ color: 'var(--ops-fg-muted)' }}>
+                  Company name
+                  <input
+                    required
+                    minLength={2}
+                    value={createForm.companyName}
+                    onChange={(e) => setCreateForm((f) => ({ ...f, companyName: e.target.value }))}
+                    className="ops-search mt-1 w-full"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block text-[11px] font-semibold" style={{ color: 'var(--ops-fg-muted)' }}>
+                    Admin first name
+                    <input
+                      required
+                      value={createForm.firstName}
+                      onChange={(e) => setCreateForm((f) => ({ ...f, firstName: e.target.value }))}
+                      className="ops-search mt-1 w-full"
+                    />
+                  </label>
+                  <label className="block text-[11px] font-semibold" style={{ color: 'var(--ops-fg-muted)' }}>
+                    Admin last name
+                    <input
+                      required
+                      value={createForm.lastName}
+                      onChange={(e) => setCreateForm((f) => ({ ...f, lastName: e.target.value }))}
+                      className="ops-search mt-1 w-full"
+                    />
+                  </label>
+                </div>
+                <label className="block text-[11px] font-semibold" style={{ color: 'var(--ops-fg-muted)' }}>
+                  Admin work email
+                  <input
+                    type="email"
+                    required
+                    value={createForm.email}
+                    onChange={(e) => setCreateForm((f) => ({ ...f, email: e.target.value }))}
+                    className="ops-search mt-1 w-full"
+                  />
+                </label>
+                <label className="flex items-center gap-2 text-xs" style={{ color: 'var(--ops-fg)' }}>
+                  <input
+                    type="checkbox"
+                    checked={createForm.generatePassword}
+                    onChange={(e) => setCreateForm((f) => ({ ...f, generatePassword: e.target.checked }))}
+                  />
+                  Generate a temporary password
+                </label>
+                {!createForm.generatePassword && (
+                  <label className="block text-[11px] font-semibold" style={{ color: 'var(--ops-fg-muted)' }}>
+                    Admin password
+                    <input
+                      type="password"
+                      minLength={8}
+                      required
+                      value={createForm.password}
+                      onChange={(e) => setCreateForm((f) => ({ ...f, password: e.target.value }))}
+                      className="ops-search mt-1 w-full"
+                    />
+                  </label>
+                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block text-[11px] font-semibold" style={{ color: 'var(--ops-fg-muted)' }}>
+                    ATS plan
+                    <select
+                      value={createForm.atsPlan}
+                      onChange={(e) => setCreateForm((f) => ({ ...f, atsPlan: e.target.value }))}
+                      className="ops-search mt-1 w-full"
+                    >
+                      {PLANS.map((p) => <option key={p} value={p}>{p}</option>)}
+                    </select>
+                  </label>
+                  <label className="block text-[11px] font-semibold" style={{ color: 'var(--ops-fg-muted)' }}>
+                    HRMS plan
+                    <select
+                      value={createForm.hrmsPlan}
+                      onChange={(e) => setCreateForm((f) => ({ ...f, hrmsPlan: e.target.value }))}
+                      className="ops-search mt-1 w-full"
+                    >
+                      {PLANS.map((p) => <option key={p} value={p}>{p}</option>)}
+                    </select>
+                  </label>
+                </div>
+                {createError && <p className="text-xs" style={{ color: 'var(--ops-danger, #e11d48)' }}>{createError}</p>}
+                <div className="flex justify-end gap-2 pt-1">
+                  <button type="button" className="ops-btn" disabled={createBusy} onClick={() => setCreateOpen(false)}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="ops-btn ops-btn-primary" disabled={createBusy}>
+                    {createBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserPlus className="w-3.5 h-3.5" />}
+                    Provision tenant
+                  </button>
+                </div>
+              </form>
             )}
           </div>
         </div>

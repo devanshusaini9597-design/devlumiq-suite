@@ -88,6 +88,7 @@ function AuthNoticeModal({
   notice: AuthNotice;
   onClose: () => void;
 }) {
+  const { t } = useLocale();
   if (!notice) return null;
   const Icon = notice.tone === 'info' ? CheckCircle2 : AlertCircle;
   const iconClass =
@@ -132,7 +133,7 @@ function AuthNoticeModal({
               type="button"
               onClick={onClose}
               className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100"
-              aria-label="Close"
+              aria-label={t('login.gotIt')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -151,7 +152,7 @@ function AuthNoticeModal({
               onClick={onClose}
               className="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-stone-900 hover:bg-stone-800"
             >
-              {notice.primaryLabel || 'Got it'}
+              {notice.primaryLabel || t('login.gotIt')}
             </button>
           </div>
         </motion.div>
@@ -160,27 +161,28 @@ function AuthNoticeModal({
   );
 }
 
-function noticeForLoginCode(code: string, message: string, emailValue: string): AuthNotice {
+function noticeForLoginCode(
+  code: string,
+  message: string,
+  emailValue: string,
+  t: (key: string, vars?: Record<string, string>) => string,
+): AuthNotice {
   if (code === 'ACCOUNT_SETUP_REQUIRED' || code === 'PENDING_INVITE') {
     return {
       tone: 'info',
-      title: 'Account activation pending',
-      body:
-        message ||
-        'Your account has been invited but is not activated yet. Open the secure invitation link from your email to finish setup, then return here to sign in.',
-      primaryLabel: 'Got it',
+      title: t('login.activationTitle'),
+      body: message || t('login.activationBody'),
+      primaryLabel: t('login.gotIt'),
     };
   }
   if (code === 'EMAIL_UNVERIFIED') {
     return {
       tone: 'info',
-      title: 'Email verification required',
-      body:
-        message ||
-        'Please verify your email address before signing in. Check your inbox for the verification link.',
-      primaryLabel: 'Got it',
+      title: t('login.verifyTitle'),
+      body: message || t('login.verifyBody'),
+      primaryLabel: t('login.gotIt'),
       secondaryHref: `/verify-email-sent?email=${encodeURIComponent(emailValue)}`,
-      secondaryLabel: 'Resend verification',
+      secondaryLabel: t('login.resendVerification'),
     };
   }
   return null;
@@ -277,7 +279,7 @@ function LoginForm() {
       if (!res.ok) {
         const code = data?.code ?? '';
         const msg = data?.error ?? t('common.error');
-        const notice = noticeForLoginCode(code, msg, loginEmail.trim());
+        const notice = noticeForLoginCode(code, msg, loginEmail.trim(), t);
         if (notice) {
           setAuthNotice(notice);
           setError('');
@@ -286,7 +288,7 @@ function LoginForm() {
         }
         setError(msg);
         setErrorCode(code);
-        toast.error(t('login.signIn') + ' failed', msg);
+        toast.error(t('login.failed'), msg);
         return;
       }
       if (data?.mfaRequired) {
@@ -297,7 +299,7 @@ function LoginForm() {
       }
       if (data?.mfaEnrollmentRequired) {
         setMfaEnrollmentRequired(true);
-        toast.error('MFA required', data?.message || 'Complete MFA setup in Settings');
+        toast.error(t('login.mfaRequired'), data?.message || t('login.mfaRequiredBody'));
       }
       const user = data?.user ?? {};
       localStorage.setItem('token', data?.token ?? 'demo-' + Date.now());
@@ -321,7 +323,7 @@ function LoginForm() {
     } catch {
       const msg = t('common.error');
       setError(msg);
-      toast.error(t('login.signIn') + ' failed', msg);
+      toast.error(t('login.failed'), msg);
     } finally {
       setLoading(false);
       setDemoLoadingRole(null);
@@ -341,8 +343,8 @@ function LoginForm() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data?.error || 'Invalid MFA code');
-        toast.error('MFA failed', data?.error || 'Invalid code');
+        setError(data?.error || t('login.mfaInvalid'));
+        toast.error(t('login.mfaFailed'), data?.error || t('login.mfaInvalid'));
         return;
       }
       const user = data?.user ?? {};
@@ -368,7 +370,7 @@ function LoginForm() {
     const errors: { email?: string; password?: string } = {};
     const emailErr = validateEmail(email);
     if (emailErr) errors.email = emailErr;
-    if (!password.trim()) errors.password = 'Password is required';
+    if (!password.trim()) errors.password = t('login.passwordRequired');
     if (errors.email || errors.password) {
       setFieldErrors(errors);
       return;
@@ -403,7 +405,7 @@ function LoginForm() {
           data = {};
         }
         if (attempt < 5) {
-          setError('Waking up the demo environment, one moment…');
+          setError(t('login.demoWaking'));
           await new Promise((r) => setTimeout(r, 2000 + attempt * 1000));
         }
       }
@@ -413,13 +415,13 @@ function LoginForm() {
         const code = typeof data?.code === 'string' ? data.code : '';
         const msg =
           code === 'DEMO_NOT_SEEDED'
-            ? 'Demo could not connect to the database. Run npm run prod:setup on the server.'
+            ? t('login.demoDbError')
             : code === 'DB_WAKING' || res.status >= 500
-              ? 'The demo database is waking up. Please click again in a few seconds.'
+              ? t('login.demoWakingRetry')
               : (typeof data?.error === 'string' ? data.error : t('common.error'));
         setError(msg);
         setErrorCode(code || String(res.status));
-        toast.error('Demo login failed', msg);
+        toast.error(t('login.demoFailed'), msg);
         return;
       }
       const user = (data?.user ?? data ?? {}) as {
@@ -437,7 +439,7 @@ function LoginForm() {
     } catch {
       const msg = t('common.error');
       setError(msg);
-      toast.error('Demo login failed', msg);
+      toast.error(t('login.demoFailed'), msg);
     } finally {
       setDemoLoadingRole(null);
     }
@@ -460,13 +462,13 @@ function LoginForm() {
   }, [demoParam, emailParam, demoRoles]);
 
   const handleSsoLogin = () => {
-    const org = window.prompt('Enter your organization slug or ID for SSO:');
+    const org = window.prompt(t('login.ssoOrgPrompt'));
     if (!org?.trim()) return;
     window.location.href = `/api/auth/sso/start?org=${encodeURIComponent(org.trim())}`;
   };
 
   const handleSocialLogin = (provider: string) => {
-    toast.info(`${provider} Sign-In`, 'Social authentication can be configured in your environment settings.');
+    toast.info(t('login.socialTitle', { provider }), t('login.socialBody'));
   };
 
   const isSubmitting = loading || !!demoLoadingRole;
@@ -498,13 +500,13 @@ function LoginForm() {
               className="group inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-500/20 hover:bg-brand-500/30 border border-brand-400/30 hover:border-brand-400/50 transition-all duration-300 backdrop-blur-sm"
             >
               <ArrowLeft className="w-4 h-4 text-brand-200 group-hover:-translate-x-1 transition-transform duration-300" />
-              <span className="text-sm font-semibold text-brand-100 group-hover:text-white">Back to portal</span>
+              <span className="text-sm font-semibold text-brand-100 group-hover:text-white">{t('login.backToPortal')}</span>
             </a>
             <a
               href={LANDING_URL}
               className="group inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 hover:border-white/20 transition-all duration-300 backdrop-blur-sm"
             >
-              <span className="text-xs font-semibold text-stone-300 group-hover:text-white">Website</span>
+              <span className="text-xs font-semibold text-stone-300 group-hover:text-white">{t('login.website')}</span>
             </a>
           </div>
         </div>
@@ -532,9 +534,9 @@ function LoginForm() {
             className="mt-10 grid grid-cols-3 gap-4"
           >
             {[
-              { icon: Users, label: 'Smart', desc: 'Candidate tracking' },
-              { icon: BarChart3, label: 'Fast', desc: 'Real-time analytics' },
-              { icon: Shield, label: 'Secure', desc: 'Enterprise-grade' },
+              { icon: Users, label: t('login.statSmart'), desc: t('login.statSmartDesc') },
+              { icon: BarChart3, label: t('login.statFast'), desc: t('login.statFastDesc') },
+              { icon: Shield, label: t('login.secure'), desc: t('login.statSecureDesc') },
             ].map((stat, i) => (
               <div key={i} className="bg-white/5 backdrop-blur-sm rounded-xl p-4 border border-white/10">
                 <stat.icon className="w-5 h-5 text-brand-400 mb-2" />
@@ -569,7 +571,7 @@ function LoginForm() {
               className="group inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-brand-50 hover:bg-brand-100 border border-brand-200 hover:border-brand-300 transition-all duration-300"
             >
               <ArrowLeft className="w-4 h-4 text-brand-600 group-hover:-translate-x-1 transition-transform duration-300" />
-              <span className="text-sm font-semibold text-brand-700">Back to portal</span>
+              <span className="text-sm font-semibold text-brand-700">{t('login.backToPortal')}</span>
             </a>
           </div>
 
@@ -582,7 +584,7 @@ function LoginForm() {
             {justVerified && (
               <div className="flex items-start gap-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 mb-6">
                 <svg className="w-5 h-5 text-emerald-500 flex-shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>
-                <p className="text-sm font-semibold text-emerald-800">Email verified! You can now sign in.</p>
+                <p className="text-sm font-semibold text-emerald-800">{t('login.emailVerified')}</p>
               </div>
             )}
             <div className="mb-8">
@@ -594,8 +596,8 @@ function LoginForm() {
             <div className="grid grid-cols-4 gap-2 sm:gap-2.5 mb-7">
               <button
                 type="button"
-                title="Continue with Google"
-                aria-label="Continue with Google"
+                title={t('login.continueGoogle')}
+                aria-label={t('login.continueGoogle')}
                 onClick={() => handleSocialLogin('Google')}
                 disabled={isSubmitting}
                 className="group flex flex-col items-center justify-center gap-1.5 min-w-0 h-[4.5rem] px-1 rounded-2xl border border-stone-200/90 bg-stone-50/60 hover:bg-white hover:border-stone-300 hover:shadow-[0_8px_20px_-8px_rgba(0,0,0,0.12)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
@@ -609,8 +611,8 @@ function LoginForm() {
               </button>
               <button
                 type="button"
-                title="Continue with LinkedIn"
-                aria-label="Continue with LinkedIn"
+                title={t('login.continueLinkedIn')}
+                aria-label={t('login.continueLinkedIn')}
                 onClick={() => handleSocialLogin('LinkedIn')}
                 disabled={isSubmitting}
                 className="group flex flex-col items-center justify-center gap-1.5 min-w-0 h-[4.5rem] px-1 rounded-2xl border border-stone-200/90 bg-stone-50/60 hover:bg-white hover:border-[#0A66C2]/30 hover:shadow-[0_8px_20px_-8px_rgba(10,102,194,0.25)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
@@ -624,8 +626,8 @@ function LoginForm() {
               </button>
               <button
                 type="button"
-                title="Continue with GitHub"
-                aria-label="Continue with GitHub"
+                title={t('login.continueGitHub')}
+                aria-label={t('login.continueGitHub')}
                 onClick={() => handleSocialLogin('GitHub')}
                 disabled={isSubmitting}
                 className="group flex flex-col items-center justify-center gap-1.5 min-w-0 h-[4.5rem] px-1 rounded-2xl border border-stone-200/90 bg-stone-50/60 hover:bg-white hover:border-stone-400 hover:shadow-[0_8px_20px_-8px_rgba(0,0,0,0.18)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
@@ -639,8 +641,8 @@ function LoginForm() {
               </button>
               <button
                 type="button"
-                title="Continue with SSO"
-                aria-label="Continue with SSO"
+                title={t('login.continueSso')}
+                aria-label={t('login.continueSso')}
                 onClick={handleSsoLogin}
                 disabled={isSubmitting}
                 className="group flex flex-col items-center justify-center gap-1.5 min-w-0 h-[4.5rem] px-1 rounded-2xl border border-stone-200/90 bg-stone-50/60 hover:bg-white hover:border-teal-300 hover:shadow-[0_8px_20px_-8px_rgba(13,148,136,0.28)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
@@ -660,7 +662,7 @@ function LoginForm() {
                 <div className="w-full border-t border-stone-200" />
               </div>
               <div className="relative flex justify-center">
-                <span className="bg-white px-3 text-[10px] sm:text-[11px] font-bold text-stone-400 uppercase tracking-[0.14em]">or continue with email</span>
+                <span className="bg-white px-3 text-[10px] sm:text-[11px] font-bold text-stone-400 uppercase tracking-[0.14em]">{t('login.orEmail')}</span>
               </div>
             </div>
 
@@ -668,13 +670,13 @@ function LoginForm() {
             <form onSubmit={verifyMfa} className="space-y-4">
               <div className="rounded-xl border border-brand-100 bg-brand-50/40 p-4 text-sm text-stone-700">
                 <p className="font-semibold text-stone-900 mb-1 flex items-center gap-2">
-                  <Shield className="w-4 h-4 text-brand-600" /> Authenticator code
+                  <Shield className="w-4 h-4 text-brand-600" /> {t('login.mfaAuthTitle')}
                 </p>
-                <p>Enter the 6-digit code from your authenticator app{useBackupCode ? ' or a backup code' : ''}.</p>
+                <p>{useBackupCode ? t('login.mfaAuthBodyBackup') : t('login.mfaAuthBody')}</p>
               </div>
               <div>
                 <label className="block text-sm font-semibold text-stone-700 mb-2">
-                  {useBackupCode ? 'Backup code' : 'MFA code'}
+                  {useBackupCode ? t('login.backupCode') : t('login.mfaCode')}
                 </label>
                 <input
                   type="text"
@@ -692,7 +694,7 @@ function LoginForm() {
                 onClick={() => { setUseBackupCode((v) => !v); setMfaCode(''); setError(''); }}
                 className="text-xs font-semibold text-brand-600 hover:text-brand-700"
               >
-                {useBackupCode ? 'Use authenticator code' : 'Use a backup code instead'}
+                {useBackupCode ? t('login.useAuthenticator') : t('login.useBackup')}
               </button>
               <button
                 type="submit"
@@ -700,14 +702,14 @@ function LoginForm() {
                 className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold disabled:opacity-50"
               >
                 {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Shield className="w-4 h-4" />}
-                Verify and continue
+                {t('login.verifyContinue')}
               </button>
               <button
                 type="button"
                 onClick={() => { setMfaStep(false); setMfaCode(''); setError(''); }}
                 className="w-full text-sm font-semibold text-stone-500 hover:text-stone-700"
               >
-                Back to sign in
+                {t('login.backToLogin')}
               </button>
             </form>
             ) : (
@@ -750,7 +752,7 @@ function LoginForm() {
                     type="button"
                     onClick={() => setShowPassword((p) => !p)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-lg text-stone-400 hover:text-stone-600 hover:bg-stone-100 transition-colors"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? t('login.hidePassword') : t('login.showPassword')}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>

@@ -39,7 +39,7 @@ export const landingLocaleLabels: Record<LandingLocale, string> = {
   ru: 'Русский',
 };
 
-export const defaultLandingLocale: LandingLocale = 'en';
+export const defaultLandingLocale: LandingLocale = 'mk';
 
 export const LANDING_STORAGE_KEY = 'devlumiq-landing-locale';
 

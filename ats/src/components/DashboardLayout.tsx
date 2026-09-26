@@ -19,7 +19,7 @@ import {
   LayoutGrid, Mail, MessageCircle, Calendar, ChevronRight,
   Sparkles, Crown, Star, Zap, FileCheck, MessageSquare, Upload, Share2, Briefcase, Shield,
   Building, Building2, Puzzle, Info, CheckCircle2, AlertTriangle, Inbox, Clock, Lock, BarChart2,
-  Loader2, Tags, Layers
+  Loader2, Tags, Layers, ListChecks
 } from 'lucide-react';
 import { ROLE_PERMISSIONS, Role } from '@/lib/roles';
 import LocaleSwitcher from './LocaleSwitcher';
@@ -28,6 +28,7 @@ import { useToast } from '@/components/ui/Toast';
 import Breadcrumbs from './Breadcrumbs';
 import FloatingChat from './FloatingChat';
 import Logo from './Logo';
+import { PRODUCT_NAME } from '@/lib/product';
 import { clientPortalUrl } from '@/lib/platform-urls';
 
 const SUITE_PORTAL_URL = clientPortalUrl('/portal');
@@ -50,7 +51,7 @@ export default function DashboardLayout({
   const getInitialOpenGroups = () => {
     const set = new Set<string>();
     const path = pathname;
-    if (['/dashboard/candidates', '/dashboard/kanban', '/dashboard/jobs'].includes(path)) set.add('recruitment');
+    if (path.startsWith('/dashboard/candidates') || path.startsWith('/dashboard/skills') || ['/dashboard/kanban', '/dashboard/jobs'].includes(path)) set.add('recruitment');
     else if (['/dashboard/analytics', '/dashboard/reports'].includes(path)) set.add('analytics');
     else if (['/dashboard/inbox', '/dashboard/messages'].includes(path)) set.add('communication');
     else if (path.startsWith('/dashboard/premium') || path === '/dashboard/company' || path === '/dashboard/integrations') set.add('premium');
@@ -197,6 +198,7 @@ export default function DashboardLayout({
     ]},
     { key: 'recruitment', labelKey: 'dashboard.navRecruitment', icon: Users, roles: _ALL, items: [
       { labelKey: 'dashboard.candidates', icon: Users, path: '/dashboard/candidates', requiredPermission: 'VIEW_CANDIDATES' },
+      { labelKey: 'dashboard.skills', icon: Tags, path: '/dashboard/skills', requiredPermission: 'VIEW_CANDIDATES' },
       { labelKey: 'dashboard.kanban', icon: LayoutGrid, path: '/dashboard/kanban', requiredPermission: 'VIEW_APPLICATIONS' },
       { labelKey: 'dashboard.jobs', icon: FolderOpen, path: '/dashboard/jobs', requiredPermission: 'VIEW_JOBS' },
     ]},
@@ -209,6 +211,7 @@ export default function DashboardLayout({
       { labelKey: 'premium.teamComments.title', icon: MessageSquare, path: '/dashboard/premium/comments', requiredPermission: 'USE_TEAM_COMMENTS' },
       { labelKey: 'premium.resumeParser.title', icon: Upload, path: '/dashboard/premium/resume', requiredPermission: 'USE_RESUME_PARSER' },
       { labelKey: 'premium.jobPosting.title', icon: Briefcase, path: '/dashboard/premium/jobposting', requiredPermission: 'CREATE_JOB' },
+      { labelKey: 'premium.allJobs.title', icon: ListChecks, path: '/dashboard/premium/jobposting/jobs', requiredPermission: 'VIEW_JOBS' },
       { labelKey: 'premium.jobBoards.title', icon: Share2, path: '/dashboard/premium/jobboards', requiredPermission: 'MANAGE_INTEGRATIONS' },
       { labelKey: 'dashboard.integrations', icon: Puzzle, path: '/dashboard/integrations', requiredPermission: 'MANAGE_INTEGRATIONS' },
       { labelKey: 'dashboard.company', icon: Building, path: '/dashboard/company', requiredPermission: 'MANAGE_COMPANY' },
@@ -310,7 +313,7 @@ export default function DashboardLayout({
       '/dashboard/analytics': 'analytics', '/dashboard/reports': 'analytics',
       '/dashboard/inbox': 'communication', '/dashboard/messages': 'communication',
       '/dashboard/company': 'premium', '/dashboard/integrations': 'premium',
-      '/dashboard/assessments': 'tools', '/dashboard/skills': 'tools', '/dashboard/talent-pools': 'tools', '/dashboard/dei': 'tools', '/dashboard/referrals': 'tools', '/dashboard/esignature': 'tools', '/dashboard/background-checks': 'tools',
+      '/dashboard/assessments': 'tools', '/dashboard/skills': 'recruitment', '/dashboard/talent-pools': 'tools', '/dashboard/dei': 'tools', '/dashboard/referrals': 'tools', '/dashboard/esignature': 'tools', '/dashboard/background-checks': 'tools',
     };
     let key = groupForPath[pathname];
     if (!key) {
@@ -429,7 +432,7 @@ export default function DashboardLayout({
             {!sidebarCollapsed && (
               <div className="min-w-0">
                 <p className="font-bold text-stone-100 text-sm leading-tight truncate">{t('dashboard.title')}</p>
-                <p className="text-[10px] text-stone-500 font-medium leading-tight">DevLumiq Suite</p>
+                <p className="text-[10px] text-stone-500 font-medium leading-tight">{PRODUCT_NAME}</p>
               </div>
             )}
           </Link>
@@ -613,6 +616,7 @@ export default function DashboardLayout({
               '/dashboard/settings',
               '/dashboard/settings/users',
               '/dashboard/settings/audit-log',
+              '/dashboard/settings/integrations',
               '/dashboard/settings/webhooks',
               '/dashboard/settings/email-deliverability',
               '/dashboard/settings/recycle-bin',
@@ -620,11 +624,12 @@ export default function DashboardLayout({
             const isSettingsActive = settingsPaths.some(p => pathname.startsWith(p));
             const isSettingsOpen = openNavGroups.has('settings');
             const settingsSubItems = [
-              { label: 'User Management', icon: Users, path: '/dashboard/settings/users', requiredPermission: 'MANAGE_USERS' },
-              { label: 'Audit Logs', icon: Shield, path: '/dashboard/settings/audit-log', requiredPermission: 'VIEW_AUDIT_LOGS' },
-              { label: 'Webhooks', icon: Puzzle, path: '/dashboard/settings/webhooks', requiredPermission: 'MANAGE_INTEGRATIONS' },
-              { label: 'Email deliverability', icon: Mail, path: '/dashboard/settings/email-deliverability', requiredPermission: 'MANAGE_INTEGRATIONS' },
-              { label: 'Recycle bin', icon: FolderOpen, path: '/dashboard/settings/recycle-bin', requiredPermission: 'MANAGE_USERS' },
+              { label: t('dashboard.users') || 'User Management', icon: Users, path: '/dashboard/settings/users', requiredPermission: 'MANAGE_USERS' },
+              { label: t('dashboard.auditLog') || 'Audit Logs', icon: Shield, path: '/dashboard/settings/audit-log', requiredPermission: 'VIEW_AUDIT_LOGS' },
+              { label: t('dashboard.integrations') || 'Integrations', icon: Puzzle, path: '/dashboard/settings/integrations', requiredPermission: 'MANAGE_INTEGRATIONS' },
+              { label: t('dashboard.webhooks') || 'Webhooks', icon: Puzzle, path: '/dashboard/settings/webhooks', requiredPermission: 'MANAGE_INTEGRATIONS' },
+              { label: t('dashboard.emailDeliverability') || 'Email deliverability', icon: Mail, path: '/dashboard/settings/email-deliverability', requiredPermission: 'MANAGE_INTEGRATIONS' },
+              { label: t('dashboard.recycleBin') || 'Recycle bin', icon: FolderOpen, path: '/dashboard/settings/recycle-bin', requiredPermission: 'MANAGE_USERS' },
             ];
             const adminItems = settingsSubItems;
             return (
@@ -677,7 +682,7 @@ export default function DashboardLayout({
                               <div className={`flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all ${
                                 pathname === '/dashboard/settings' ? 'bg-white/5 text-stone-200' : 'text-stone-500 hover:bg-stone-800/40 hover:text-stone-200'
                               }`}>
-                                <Settings className="w-3.5 h-3.5" /><span>General</span>
+                                <Settings className="w-3.5 h-3.5" /><span>{t('dashboard.general') || 'General'}</span>
                               </div>
                             </Link>
                             {adminItems.filter(item => canAccessItem(item.requiredPermission)).map(item => (

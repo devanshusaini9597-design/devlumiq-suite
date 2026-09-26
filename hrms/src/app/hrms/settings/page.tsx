@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { HrmsRole } from '@/lib/hrms-db';
 import { hasHrmsPermission } from '@/lib/hrms-permissions';
+import { PRODUCT_NAME } from '@/lib/product';
 import { PageHeader, SectionCard, StatCard, Pill, Button, Skeleton, cx } from '@/components/hrms/ui';
 import { api, getActiveRole, toastError } from '@/lib/hrms-api';
 import { useLocale } from '@/components/providers/LocaleProvider';
@@ -328,7 +329,7 @@ export default function SettingsPage() {
 
         <SectionCard title="System Information">
           <div className="space-y-4">
-            <InfoRow label="Version" value="DevLumiq Suite v2.0.0" icon={Zap} />
+            <InfoRow label="Version" value={`${PRODUCT_NAME} v2.0.0`} icon={Zap} />
             <InfoRow label="Environment" value="Production" icon={Server} />
             <InfoRow label="Database" value="PostgreSQL (tenant-isolated)" icon={Database} />
             <InfoRow label="Last Updated" value={new Date().toLocaleDateString('en-GB')} icon={Clock} />

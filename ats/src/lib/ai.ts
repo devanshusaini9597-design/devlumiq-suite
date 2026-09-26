@@ -8,7 +8,7 @@
 // Cost: ~$0.15 per 1M input tokens with gpt-4o-mini
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { resolveOpenAIKey } from '@/lib/org-credentials';
+import { resolveOpenAIKey, resolveOrgCredential } from '@/lib/org-credentials';
 
 const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
 const DEFAULT_MODEL = 'gpt-4o-mini';
@@ -22,6 +22,19 @@ export function isAIEnabled(): boolean {
 export async function isAIEnabledForOrg(organizationId?: string | null): Promise<boolean> {
   const key = await resolveOpenAIKey(organizationId);
   return !!key;
+}
+
+export async function getAIEngineStatus(organizationId?: string | null): Promise<{
+  enabled: boolean;
+  source: 'vault' | 'integration_config' | 'env' | null;
+  model: string;
+}> {
+  const cred = await resolveOrgCredential(organizationId, 'openai');
+  return {
+    enabled: !!cred?.secret,
+    source: cred?.source ?? null,
+    model: process.env.OPENAI_MODEL || DEFAULT_MODEL,
+  };
 }
 
 /** Get configured model or default */
@@ -145,9 +158,26 @@ Return JSON with these exact fields:
 }
 For experienceYears, calculate from non-overlapping work history dates when possible; otherwise null.`
 
+function isPlaceholderName(name: string) {
+  return /^(john doe|jane doe|candidate name|your name|unnamed)$/i.test(name.trim());
+}
+
 /** Drop AI fields that are clearly not grounded in the source resume text. */
 export function sanitizeAIResumeResult(parsed: AIResumeResult, sourceText: string): AIResumeResult {
   const text = sourceText || '';
+  // Document-only AI (no local text) — keep fields, strip obvious placeholders
+  if (text.trim().length < 80) {
+    const email = (parsed.email || '').trim().toLowerCase();
+    return {
+      ...parsed,
+      name: parsed.name && !isPlaceholderName(parsed.name) ? parsed.name.trim() : '',
+      email: email && scoreEmailLocal(email) >= 35 && !/example\.com$/.test(email) ? email : '',
+      phone: (parsed.phone || '').replace(/\D/g, '').length >= 10 ? parsed.phone.trim() : '',
+      skills: (parsed.skills || []).map(String).filter((s) => s.length >= 2).slice(0, 30),
+      workExperience: (parsed.workExperience || []).slice(0, 8),
+      education: (parsed.education || []).slice(0, 5),
+    };
+  }
   const lower = text.toLowerCase();
   const compact = lower.replace(/\s+/g, '');
 
@@ -279,23 +309,9 @@ function scoreEmailLocal(email: string): number {
   return score;
 }
 
-export async function parseResumeWithAI(
-  text: string,
-  organizationId?: string | null,
-): Promise<AIResumeResult | null> {
-  const result = await callAI({
-    systemPrompt: RESUME_SYSTEM_PROMPT,
-    userPrompt: `Parse this resume into the required JSON. Be exhaustive on workExperience and skills, but never invent.\n\nResume text:\n\n${text.slice(0, 14000)}`,
-    jsonMode: true,
-    temperature: 0,
-    maxTokens: 3500,
-    organizationId,
-  });
-
-  if (!result?.content) return null;
-
+function resumeFromModelJson(content: string, sourceText: string): AIResumeResult | null {
   try {
-    const parsed = JSON.parse(result.content);
+    const parsed = JSON.parse(content);
     const raw: AIResumeResult = {
       name: parsed.name || '',
       email: parsed.email || '',
@@ -313,9 +329,102 @@ export async function parseResumeWithAI(
       certifications: Array.isArray(parsed.certifications) ? parsed.certifications : [],
       languages: Array.isArray(parsed.languages) ? parsed.languages : [],
     };
-    return sanitizeAIResumeResult(raw, text);
+    return sanitizeAIResumeResult(raw, sourceText);
   } catch {
     console.error('[AI] Failed to parse resume JSON response');
+    return null;
+  }
+}
+
+export async function parseResumeWithAI(
+  text: string,
+  organizationId?: string | null,
+): Promise<AIResumeResult | null> {
+  const result = await callAI({
+    systemPrompt: RESUME_SYSTEM_PROMPT,
+    userPrompt: `Parse this resume into the required JSON. Be exhaustive on workExperience and skills, but never invent.\n\nResume text:\n\n${text.slice(0, 20000)}`,
+    jsonMode: true,
+    temperature: 0,
+    maxTokens: 3500,
+    organizationId,
+  });
+
+  if (!result?.content) return null;
+  return resumeFromModelJson(result.content, text);
+}
+
+/**
+ * Send the original PDF/DOCX to OpenAI when local text extraction is thin.
+ * Uses the Responses API file input (BYOK key).
+ */
+export async function parseResumeWithAIDocument(
+  fileName: string,
+  mimeType: string,
+  buffer: Buffer,
+  organizationId?: string | null,
+  extractedHint = '',
+): Promise<AIResumeResult | null> {
+  const apiKey = await resolveOpenAIKey(organizationId);
+  if (!apiKey) return null;
+  if (buffer.length > 8 * 1024 * 1024) return null;
+
+  const mime = mimeType || (fileName.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream');
+  const dataUrl = `data:${mime};base64,${buffer.toString('base64')}`;
+
+  try {
+    const response = await fetch('https://api.openai.com/v1/responses', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: getModel(),
+        temperature: 0,
+        max_output_tokens: 3500,
+        input: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'input_text',
+                text: `${RESUME_SYSTEM_PROMPT}\n\nParse the attached resume file. Return JSON only.${
+                  extractedHint ? `\n\nPartial extracted text (may be incomplete):\n${extractedHint.slice(0, 4000)}` : ''
+                }`,
+              },
+              {
+                type: 'input_file',
+                filename: fileName,
+                file_data: dataUrl,
+              },
+            ],
+          },
+        ],
+      }),
+    });
+
+    if (!response.ok) {
+      const err = await response.text().catch(() => '');
+      console.warn('[AI] Document parse failed:', response.status, err.slice(0, 240));
+      return null;
+    }
+
+    const data = (await response.json()) as {
+      output_text?: string;
+      output?: Array<{ content?: Array<{ text?: string; type?: string }> }>;
+    };
+    const text =
+      data.output_text ||
+      data.output
+        ?.flatMap((o) => o.content || [])
+        .map((c) => c.text || '')
+        .join('\n') ||
+      '';
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return null;
+    return resumeFromModelJson(jsonMatch[0], extractedHint || text);
+  } catch (error) {
+    console.warn('[AI] Document parse error:', error instanceof Error ? error.message : error);
     return null;
   }
 }

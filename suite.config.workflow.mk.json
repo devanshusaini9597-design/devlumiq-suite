@@ -1,0 +1,17 @@
+{
+  "productName": "Workflow",
+  "urls": {
+    "landing": "https://workflow.mk",
+    "ats": "https://ats.workflow.mk",
+    "hrms": "https://hr.workflow.mk"
+  },
+  "database": {
+    "landing": "mysql://USER:PASSWORD@localhost:3306/workflow_landing",
+    "ats": "mysql://USER:PASSWORD@localhost:3306/workflow_ats",
+    "hrms": "mysql://USER:PASSWORD@localhost:3306/workflow_hrms"
+  },
+  "cookieDomain": ".workflow.mk",
+  "installDependencies": true,
+  "linkDemoOrgs": false,
+  "_notes": "Copy to suite.config.json on the server and replace USER/PASSWORD + real MySQL DB names. Then: npm run setup"
+}

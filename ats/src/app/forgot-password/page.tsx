@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 import { useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Mail, Shield, KeyRound, CheckCircle2, Loader2, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Mail, Shield, KeyRound, CheckCircle2, Loader2, Clock, Sparkles } from 'lucide-react';
 import Logo from '@/components/Logo';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import { useToast } from '@/components/ui/Toast';
@@ -38,13 +38,16 @@ export default function ForgotPasswordPage() {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        setFieldError(data?.error ?? 'Request failed. Please try again.');
+        setFieldError(data?.error ?? t('forgotPassword.requestFailed'));
         return;
       }
       setSubmitted(true);
-      toast.success('Reset link sent!', `Check ${email} for password reset instructions.`);
+      toast.success(
+        t('forgotPassword.toastTitle'),
+        t('forgotPassword.toastBody', { email }),
+      );
     } catch {
-      setFieldError('Something went wrong. Please try again.');
+      setFieldError(t('signup.err.network'));
     } finally {
       setLoading(false);
     }
@@ -71,14 +74,14 @@ export default function ForgotPasswordPage() {
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center shadow-lg shadow-brand-500/30">
               <Logo className="w-5 h-5 text-white" />
             </div>
-            <span className="font-extrabold text-xl text-white">{t('login.dashboardLink')}</span>
+            <span className="font-extrabold text-xl text-white">{t('login.brandName')}</span>
           </Link>
           <Link
             href="/"
             className="group inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 hover:border-white/20 transition-all duration-300 backdrop-blur-sm"
           >
             <ArrowLeft className="w-4 h-4 text-stone-300 group-hover:-translate-x-1 transition-transform duration-300" />
-            <span className="text-sm font-semibold text-stone-200 group-hover:text-white">Back to website</span>
+            <span className="text-sm font-semibold text-stone-200 group-hover:text-white">{t('login.backToWebsite')}</span>
           </Link>
         </div>
 
@@ -101,8 +104,8 @@ export default function ForgotPasswordPage() {
             transition={{ delay: 0.25 }}
             className="text-4xl xl:text-5xl font-extrabold text-white leading-tight tracking-tight"
           >
-            Reset your<br />
-            <span className="text-gradient">password</span>
+            {t('forgotPassword.heroTitle')}<br />
+            <span className="text-gradient">{t('forgotPassword.heroAccent')}</span>
           </motion.h1>
 
           <motion.p
@@ -111,7 +114,7 @@ export default function ForgotPasswordPage() {
             transition={{ delay: 0.4 }}
             className="text-stone-400 mt-4 text-lg leading-relaxed"
           >
-            Don't worry, we've got you covered. Enter your email and we'll send you a secure link to reset your password.
+            {t('forgotPassword.heroDesc')}
           </motion.p>
 
           {/* Security badges */}
@@ -123,11 +126,15 @@ export default function ForgotPasswordPage() {
           >
             <div className="flex items-center gap-2 px-4 py-2 bg-white/5 backdrop-blur-sm rounded-xl border border-white/10">
               <Shield className="w-4 h-4 text-brand-400" />
-              <span className="text-sm font-medium text-stone-300">Secure SSL</span>
+              <span className="text-sm font-medium text-stone-300">{t('forgotPassword.secure')}</span>
+            </div>
+            <div className="flex items-center gap-2 px-4 py-2 bg-white/5 backdrop-blur-sm rounded-xl border border-white/10">
+              <Clock className="w-4 h-4 text-brand-400" />
+              <span className="text-sm font-medium text-stone-300">{t('forgotPassword.expires')}</span>
             </div>
             <div className="flex items-center gap-2 px-4 py-2 bg-white/5 backdrop-blur-sm rounded-xl border border-white/10">
               <Sparkles className="w-4 h-4 text-brand-400" />
-              <span className="text-sm font-medium text-stone-300">Instant Delivery</span>
+              <span className="text-sm font-medium text-stone-300">{t('forgotPassword.oneTime')}</span>
             </div>
           </motion.div>
         </div>
@@ -159,7 +166,7 @@ export default function ForgotPasswordPage() {
               className="group inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-stone-100 hover:bg-stone-200 border border-stone-200 hover:border-stone-300 transition-all duration-300"
             >
               <ArrowLeft className="w-4 h-4 text-stone-500 group-hover:-translate-x-1 transition-transform duration-300" />
-              <span className="text-sm font-semibold text-stone-600 group-hover:text-stone-800">Back</span>
+              <span className="text-sm font-semibold text-stone-600 group-hover:text-stone-800">{t('signup.back')}</span>
             </Link>
           </div>
 
@@ -177,7 +184,7 @@ export default function ForgotPasswordPage() {
                   className="inline-flex items-center gap-1.5 text-sm font-semibold text-stone-500 hover:text-stone-900 transition-colors mb-6"
                 >
                   <ArrowLeft className="w-4 h-4" />
-                  Back to login
+                  {t('login.backToLogin')}
                 </Link>
 
                 {/* Icon */}
@@ -186,16 +193,16 @@ export default function ForgotPasswordPage() {
                 </div>
 
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-stone-900 mb-2">
-                  Forgot password?
+                  {t('forgotPassword.formTitle')}
                 </h2>
                 <p className="text-stone-500 mb-8 font-medium text-sm">
-                  Enter your email address and we'll send you a link to reset your password.
+                  {t('forgotPassword.formDesc')}
                 </p>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <div>
                     <label className="block text-sm font-semibold text-stone-700 mb-2">
-                      Email address
+                      {t('login.email')}
                     </label>
                     <div className="relative">
                       <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
@@ -206,7 +213,7 @@ export default function ForgotPasswordPage() {
                           setEmail(e.target.value);
                           setFieldError('');
                         }}
-                        placeholder="you@company.com"
+                        placeholder={t('login.emailPlaceholder')}
                         className={`w-full pl-11 pr-4 py-3.5 rounded-xl border bg-stone-50/50 focus:bg-white focus:ring-2 focus:ring-brand-500/15 outline-none font-medium text-stone-900 transition-all placeholder:text-stone-400 ${
                           fieldError
                             ? 'border-red-400 focus:border-red-500'
@@ -230,11 +237,11 @@ export default function ForgotPasswordPage() {
                     {loading ? (
                       <>
                         <Loader2 className="w-5 h-5 animate-spin" />
-                        Sending link...
+                        {t('forgotPassword.sending')}
                       </>
                     ) : (
                       <>
-                        Send reset link
+                        {t('forgotPassword.submit')}
                         <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform duration-300" />
                       </>
                     )}
@@ -244,10 +251,7 @@ export default function ForgotPasswordPage() {
                 {/* Help section */}
                 <div className="mt-6 pt-6 border-t border-stone-100">
                   <p className="text-sm text-stone-600">
-                    Need help?{' '}
-                    <Link href="/contact" className="font-semibold text-brand-600 hover:text-brand-700 transition-colors">
-                      Contact support
-                    </Link>
+                    {t('forgotPassword.contactSupport')}
                   </p>
                 </div>
               </>
@@ -264,10 +268,10 @@ export default function ForgotPasswordPage() {
                 </motion.div>
 
                 <h2 className="text-2xl font-extrabold text-stone-900 mb-2">
-                  Check your email
+                  {t('forgotPassword.successTitle')}
                 </h2>
                 <p className="text-stone-500 mb-6">
-                  We've sent a password reset link to <span className="font-semibold text-stone-900">{email}</span>
+                  {t('forgotPassword.successBody', { email })}
                 </p>
 
                 <div className="space-y-3">
@@ -279,7 +283,7 @@ export default function ForgotPasswordPage() {
                     whileTap={{ scale: 0.98 }}
                     className="w-full py-3.5 rounded-xl font-bold text-sm bg-stone-100 text-stone-700 hover:bg-stone-200 transition-all"
                   >
-                    Didn't receive it? Try again
+                    {t('verifyEmail.resend')}
                   </motion.button>
 
                   <Link
@@ -287,7 +291,7 @@ export default function ForgotPasswordPage() {
                     className="inline-flex items-center justify-center gap-2 w-full py-3.5 rounded-xl font-bold text-sm border border-stone-200 text-stone-600 hover:bg-stone-50 hover:border-stone-300 transition-all"
                   >
                     <ArrowLeft className="w-4 h-4" />
-                    Back to login
+                    {t('login.backToLogin')}
                   </Link>
                 </div>
               </div>
@@ -296,10 +300,10 @@ export default function ForgotPasswordPage() {
 
           {/* Footer text */}
           <p className="text-center text-xs text-stone-400 mt-6">
-            By continuing, you agree to our{' '}
-            <Link href="/terms" className="underline hover:text-stone-600">Terms of Service</Link>{' '}
-            and{' '}
-            <Link href="/privacy" className="underline hover:text-stone-600">Privacy Policy</Link>
+            {t('signup.agreePrefix')}{' '}
+            <Link href="/terms" className="underline hover:text-stone-600">{t('signup.terms')}</Link>{' '}
+            {t('signup.and')}{' '}
+            <Link href="/privacy" className="underline hover:text-stone-600">{t('signup.privacy')}</Link>
           </p>
         </div>
       </motion.div>

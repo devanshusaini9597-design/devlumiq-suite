@@ -5,6 +5,7 @@
  */
 import { prisma } from '@/lib/prisma';
 import { revealSecret } from '@/lib/org-credentials';
+import { PRODUCT_MODULE_NAME } from '@/lib/product';
 
 export type NotifyResult = { sent: boolean; provider?: string; error?: string };
 
@@ -84,7 +85,7 @@ export async function notifyTeams(
       '@context': 'http://schema.org/extensions',
       summary: opts?.title || 'ATS notification',
       themeColor: '0076D7',
-      title: opts?.title || 'DevLumiq ATS',
+      title: opts?.title || PRODUCT_MODULE_NAME,
       text,
     };
 

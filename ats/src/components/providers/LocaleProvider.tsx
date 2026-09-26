@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { Locale, locales, isRtl, defaultLocale } from '@/lib/i18n';
 import { translations } from '@/lib/translations';
+import { applyProductBrand, PRODUCT_NAME } from '@/lib/product';
 
 const STORAGE_KEY = 'workflow-locale';
 
@@ -21,6 +22,7 @@ function getStoredLocale(): Locale {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored && locales.includes(stored as Locale)) return stored as Locale;
   } catch (_) {}
+  // Always fall back to English — never infer from browser language.
   return defaultLocale;
 }
 
@@ -55,6 +57,11 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
   const t = useCallback(
     (key: string, vars?: Record<string, string>) => {
       let text = translations[locale]?.[key] ?? translations.en[key] ?? key;
+      if (key === 'login.brandName' || key === 'preloader.brand') {
+        text = PRODUCT_NAME;
+      } else {
+        text = applyProductBrand(text);
+      }
       if (vars) {
         Object.entries(vars).forEach(([varKey, varValue]) => {
           text = text.replace(new RegExp(`\\{${varKey}\\}`, 'g'), varValue);

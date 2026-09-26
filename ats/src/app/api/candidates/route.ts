@@ -118,29 +118,56 @@ export const POST = withOrgPermission('CREATE_CANDIDATE', async (request: NextRe
       return NextResponse.json({ error: 'Name and email are required' }, { status: 400 });
     }
 
-    // Enforce plan limit
-    const limitCheck = await checkOrgLimit(session.organizationId!, 'candidates');
-    if (!limitCheck.allowed) {
+    const emailNorm = String(email).trim().toLowerCase();
+    const expYears =
+      experience == null || experience === ('' as never)
+        ? null
+        : Number.isFinite(Number(experience))
+          ? Math.max(0, Math.min(80, Math.round(Number(experience))))
+          : null;
+
+    const existing = await prisma.candidate.findFirst({
+      where: {
+        organizationId: session.organizationId!,
+        OR: [{ email: emailNorm }, { email: String(email).trim() }],
+      },
+    });
+    if (existing && !existing.deletedAt) {
       return NextResponse.json(
-        { error: `Candidate limit reached (${limitCheck.current}/${limitCheck.limit}). Upgrade your plan to add more candidates.`, code: 'PLAN_LIMIT_REACHED' },
-        { status: 403 }
+        {
+          error: 'A candidate with this email already exists. Update the existing profile instead.',
+          code: 'DUPLICATE_EMAIL',
+          existingId: existing.id,
+        },
+        { status: 409 },
       );
+    }
+
+    // Enforce plan limit (restoring a soft-deleted record does not consume a new seat)
+    if (!existing) {
+      const limitCheck = await checkOrgLimit(session.organizationId!, 'candidates');
+      if (!limitCheck.allowed) {
+        return NextResponse.json(
+          { error: `Candidate limit reached (${limitCheck.current}/${limitCheck.limit}). Upgrade your plan to add more candidates.`, code: 'PLAN_LIMIT_REACHED' },
+          { status: 403 }
+        );
+      }
     }
 
     const orgFilter = { companyId: session.organizationId! };
     // Prefer explicit jobId; otherwise do not auto-attach a random open job
     const job = jobId
-      ? await prisma.job.findUnique({ where: { id: jobId, ...orgFilter } })
+      ? await prisma.job.findFirst({ where: { id: jobId, ...orgFilter } })
       : null;
 
     const initialStage = displayToStage(stage || 'Applied') || 'APPLIED';
 
-    const candidateData: any = {
-      name,
-      email,
+    const profileFields = {
+      name: String(name).trim(),
+      email: emailNorm,
       phone: phone ?? null,
-      source: source ?? 'LinkedIn',
-      experience: experience ?? null,
+      source: source ?? 'Resume Parser',
+      experience: expYears,
       skills: skills ?? [],
       tags: tags ?? [],
       location: location ?? null,
@@ -151,14 +178,37 @@ export const POST = withOrgPermission('CREATE_CANDIDATE', async (request: NextRe
       portfolioUrl: portfolioUrl ?? null,
       resumeText: resumeText ?? summary ?? null,
       ...(resumeParsed != null ? { resumeParsed } : {}),
-      applications: job
-        ? { create: { jobId: job.id, stage: initialStage } }
-        : undefined,
+      deletedAt: null,
     };
-    candidateData.organizationId = session.organizationId!;
 
-    const candidate = await prisma.candidate.create({
-      data: candidateData,
+    const candidate = existing
+      ? await prisma.candidate.update({
+          where: { id: existing.id },
+          data: {
+            ...profileFields,
+            ...(job
+              ? {
+                  applications: {
+                    create: { jobId: job.id, stage: initialStage },
+                  },
+                }
+              : {}),
+          },
+          include: {
+            applications: {
+              take: 1,
+              include: { job: true },
+            },
+          },
+        })
+      : await prisma.candidate.create({
+      data: {
+        ...profileFields,
+        organizationId: session.organizationId!,
+        applications: job
+          ? { create: { jobId: job.id, stage: initialStage } }
+          : undefined,
+      },
       include: {
         applications: {
           take: 1,
@@ -204,8 +254,15 @@ export const POST = withOrgPermission('CREATE_CANDIDATE', async (request: NextRe
       phone: candidate.phone ?? '',
       experience: candidate.experience ?? null,
     });
-  } catch (e) {
+  } catch (e: unknown) {
+    const err = e as { code?: string; message?: string };
     console.error('POST /api/candidates', e);
+    if (err?.code === 'P2002') {
+      return NextResponse.json(
+        { error: 'A candidate with this email already exists.', code: 'DUPLICATE_EMAIL' },
+        { status: 409 },
+      );
+    }
     return NextResponse.json({ error: 'Failed to create candidate' }, { status: 500 });
   }
 });

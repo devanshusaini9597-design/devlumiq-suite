@@ -5,7 +5,7 @@ import { motion, useInView } from 'framer-motion';
 import { Sparkles, Zap, Play, Brain, Shield, Globe, ArrowRight } from 'lucide-react';
 import { fadeUp } from '@/lib/landing-animations';
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
-import { tList } from '@/lib/landing-i18n-helpers';
+import { useLandingCms } from '@/components/providers/LandingCmsProvider';
 
 const pillIcons = [Brain, Shield, Globe];
 
@@ -86,13 +86,16 @@ function AnimatedHeadline({ words }: { words: string[] }) {
 
 export default function HeroContent() {
   const { t } = useLandingLocale();
-  const headlineWords = Array.from({ length: 4 }, (_, i) => t(`hero.headline.word${i}`));
+  const { copy, content } = useLandingCms();
+  const headlineWords = copy.headline.split(/\s+/).filter(Boolean);
   const pills = tList(t, 'hero.pill', 3);
+  const primaryHref = content.primaryCtaHref || '/register';
+  const secondaryHref = content.secondaryCtaHref || '/demo';
 
   return (
     <div className="relative z-10 min-w-0 w-full">
-      <AnimatedBadge text={t('hero.badge')} />
-      <AnimatedHeadline words={headlineWords} />
+      <AnimatedBadge text={copy.badge || t('hero.badge')} />
+      <AnimatedHeadline words={headlineWords.length ? headlineWords : Array.from({ length: 4 }, (_, i) => t(`hero.headline.word${i}`))} />
 
       <motion.p
         variants={fadeUp}
@@ -101,7 +104,7 @@ export default function HeroContent() {
         custom={2}
         className="max-w-lg text-sm sm:text-base md:text-lg text-white/55 leading-relaxed mb-8 sm:mb-9"
       >
-        {t('hero.sub')}
+        {copy.sub || t('hero.sub')}
       </motion.p>
 
       <motion.div
@@ -111,21 +114,23 @@ export default function HeroContent() {
         custom={3}
         className="flex flex-col sm:flex-row items-stretch sm:items-start gap-3 sm:gap-4 mb-10 sm:mb-12 w-full"
       >
-        <a href="/register" className="group relative inline-flex items-center justify-center gap-2.5 px-5 sm:px-7 py-3 sm:py-3.5 rounded-xl text-sm font-semibold text-white overflow-hidden transition-all duration-300 hover:scale-[1.03] hover:shadow-[0_12px_40px_-8px_rgba(13,148,136,0.5)] active:scale-[0.97] w-full sm:w-auto">
+        <a href={primaryHref} className="group relative inline-flex items-center justify-center gap-2.5 px-5 sm:px-7 py-3 sm:py-3.5 rounded-xl text-sm font-semibold text-white overflow-hidden transition-all duration-300 hover:scale-[1.03] hover:shadow-[0_12px_40px_-8px_rgba(13,148,136,0.5)] active:scale-[0.97] w-full sm:w-auto">
           <div className="absolute inset-0 bg-gradient-to-r from-brand-600 via-brand-500 to-brand-600 bg-[length:200%_100%] animate-gradient-x" />
           <div className="absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
           <Zap className="w-4 h-4 relative z-10 transition-transform group-hover:rotate-12" />
-          <span className="relative z-10">{t('hero.cta.start')}</span>
+          <span className="relative z-10">{copy.ctaPrimary || t('hero.cta.start')}</span>
           <ArrowRight className="w-4 h-4 relative z-10 opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300" />
         </a>
 
-        <a href="/demo" className="group inline-flex items-center justify-center gap-2 sm:gap-2.5 px-5 sm:px-7 py-3 sm:py-3.5 rounded-xl text-sm font-semibold text-white bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all duration-300 hover:scale-[1.03] active:scale-[0.97] w-full sm:w-auto flex-wrap">
+        {content.showDemo && (
+        <a href={secondaryHref} className="group inline-flex items-center justify-center gap-2 sm:gap-2.5 px-5 sm:px-7 py-3 sm:py-3.5 rounded-xl text-sm font-semibold text-white bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all duration-300 hover:scale-[1.03] active:scale-[0.97] w-full sm:w-auto flex-wrap">
           <span className="relative flex items-center justify-center w-6 h-6 rounded-full bg-brand-500/30 shrink-0">
             <Play className="w-3 h-3 fill-current text-brand-300" />
           </span>
-          <span>{t('hero.cta.demo')}</span>
+          <span>{copy.ctaSecondary || t('hero.cta.demo')}</span>
           <span className="px-2 py-0.5 text-[10px] font-bold bg-brand-500/20 text-brand-300 rounded-full shrink-0">{t('hero.cta.noSignup')}</span>
         </a>
+        )}
       </motion.div>
 
       <motion.div

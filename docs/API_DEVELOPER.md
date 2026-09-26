@@ -72,7 +72,8 @@ Configure under **Settings → Webhooks** (`/dashboard/settings/webhooks`).
 - Headers:
   - `Content-Type: application/json`
   - `X-Webhook-Secret: <your secret>` (compat)
-  - `X-DevLumiq-Signature: sha256=<hex>` — HMAC-SHA256 of the **raw body** using your webhook secret
+  - `X-{Product}-Signature: sha256=<hex>` — HMAC-SHA256 of the **raw body** (name follows `NEXT_PUBLIC_PRODUCT_NAME` or `WEBHOOK_SIGNATURE_HEADER`)
+  - `X-Webhook-Signature: sha256=<hex>` — same HMAC, brand-neutral alias (prefer this in new integrations)
 
 ### Verify signature (Node)
 

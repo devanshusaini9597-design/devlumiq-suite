@@ -51,6 +51,7 @@ interface Filters {
 
 interface CompanyInfo {
   name: string;
+  slug?: string;
   logoUrl?: string;
   heroTitle: string;
   heroSubtitle?: string;
@@ -61,6 +62,8 @@ interface CompanyInfo {
   website?: string;
   showBenefits: boolean;
   showTeamPhotos: boolean;
+  customCss?: string;
+  customDomain?: string;
   benefits: { icon: string; title: string; description: string }[];
   teamMembers: { name: string; role: string; photoUrl?: string; bio?: string }[];
   socialLinks: { platform: string; url: string }[];

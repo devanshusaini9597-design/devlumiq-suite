@@ -3,6 +3,7 @@
  */
 
 import { prisma } from './prisma';
+import { getCatalogPlan } from './plan-catalog-runtime';
 
 export type PlanId = 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE';
 
@@ -95,7 +96,7 @@ export function hasFeature(plan: PlanId, feature: keyof PlanLimits): boolean {
  * Check if a numeric limit is exceeded
  */
 export function isWithinLimit(plan: PlanId, resource: 'seats' | 'candidates' | 'jobs', current: number): boolean {
-  const limit = PLAN_LIMITS[plan][resource];
+  const limit = getLimit(plan, resource);
   if (limit === -1) return true; // unlimited
   return current < limit;
 }
@@ -104,6 +105,14 @@ export function isWithinLimit(plan: PlanId, resource: 'seats' | 'candidates' | '
  * Get the current plan's limit for a resource
  */
 export function getLimit(plan: PlanId, resource: 'seats' | 'candidates' | 'jobs'): number {
+  const catalog = getCatalogPlan(plan);
+  if (catalog) {
+    if (resource === 'seats' && typeof catalog.maxUsers === 'number') return catalog.maxUsers;
+    if (resource === 'jobs' && typeof catalog.maxJobs === 'number') return catalog.maxJobs;
+    if (resource === 'candidates' && typeof catalog.maxCandidates === 'number') {
+      return catalog.maxCandidates;
+    }
+  }
   return PLAN_LIMITS[plan][resource];
 }
 

@@ -231,3 +231,13 @@ model VendorInstall {
   @@index([domain])
   @@index([lastSeenAt])
 }
+
+model PlatformSiteConfig {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+
+  @@index([key])
+}

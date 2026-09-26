@@ -562,47 +562,43 @@ function RecruiterDashboard() {
   const activities = d.activities ?? [];
   const upcomingInterviews = d.upcomingInterviews ?? [];
 
-  // Stable Stat Card - colored gradient with blob decoration (matches reference image)
-  const StatCard = ({ icon: Icon, label, value, trend, gradient, blobColor, iconBg, iconColor, onClick }: {
-    icon: React.ElementType; label: string; value: number; trend?: number | null; gradient: string; blobColor: string; iconBg: string; iconColor: string; onClick?: () => void;
+  // Stable Stat Card - matches analytics page gradient + blob style
+  const StatCard = ({ icon: Icon, label, value, trend, gradient, blobColor, iconBg, iconColor, href }: {
+    icon: React.ElementType; label: string; value: number; trend?: number | null; gradient: string; blobColor: string; iconBg: string; iconColor: string; href: string;
   }) => {
     const hasAnimated = hasAnimatedRef.current;
     return (
-      <motion.div
-        initial={hasAnimated ? false : { opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: [0.25, 0.46, 0.45, 0.94] }}
-        whileHover={{ y: -4, scale: 1.01 }}
-        onClick={onClick}
-        className={`relative overflow-hidden rounded-2xl p-4 sm:p-5 ${gradient} ${onClick ? 'cursor-pointer' : ''} transition-all duration-300`}
-      >
-        {/* Decorative blobs */}
-        <div className={`absolute -top-6 -right-6 w-28 h-28 rounded-full ${blobColor} opacity-35 blur-sm pointer-events-none`} />
-        <div className={`absolute -bottom-4 -right-8 w-20 h-20 rounded-full ${blobColor} opacity-20 pointer-events-none`} />
-        {/* Icon chip */}
-        <div className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl ${iconBg} flex items-center justify-center mb-2 sm:mb-4 shadow-sm flex-shrink-0`}>
-          <Icon className={`w-4 h-4 sm:w-5 sm:h-5 ${iconColor}`} />
-        </div>
-        {/* Value */}
-        <motion.p
-          key={value}
-          initial={hasAnimated ? { scale: 1.06 } : false}
-          animate={{ scale: 1 }}
-          transition={{ duration: 0.2 }}
-          className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-stone-800 tabular-nums tracking-tight leading-none"
+      <Link href={href} className="block min-w-0 h-full">
+        <motion.div
+          initial={hasAnimated ? false : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: [0.25, 0.46, 0.45, 0.94] }}
+          whileHover={{ y: -4, scale: 1.01 }}
+          className={`relative overflow-hidden rounded-2xl p-4 sm:p-5 ${gradient} cursor-pointer transition-all duration-300 h-full`}
         >
-          {value}
-        </motion.p>
-        {/* Label */}
-        <p className="text-[11px] sm:text-sm font-medium text-stone-500 mt-1 leading-snug break-words">{label}</p>
-        {/* Trend */}
-        {trend !== undefined && trend !== null && (
-          <div className="flex items-center gap-1 mt-1.5 min-w-0 flex-wrap">
-            {trend >= 0 ? <TrendingUp className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-600 flex-shrink-0" /> : <TrendingDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-red-500 flex-shrink-0" />}
-            <span className={`text-[10px] sm:text-xs font-bold break-words ${trend >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>{trend >= 0 ? '+' : ''}{trend}%<span className="hidden sm:inline font-normal"> {t('dashboard.trendVsLastMonth')}</span></span>
+          <div className={`absolute -top-6 -right-6 w-28 h-28 rounded-full ${blobColor} opacity-35 blur-sm pointer-events-none`} />
+          <div className={`absolute -bottom-4 -right-8 w-20 h-20 rounded-full ${blobColor} opacity-20 pointer-events-none`} />
+          <div className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl ${iconBg} flex items-center justify-center mb-2 sm:mb-3 shadow-sm flex-shrink-0`}>
+            <Icon className={`w-4 h-4 sm:w-5 sm:h-5 ${iconColor}`} />
           </div>
-        )}
-      </motion.div>
+          <motion.p
+            key={value}
+            initial={hasAnimated ? { scale: 1.06 } : false}
+            animate={{ scale: 1 }}
+            transition={{ duration: 0.2 }}
+            className="text-xl sm:text-2xl font-extrabold text-stone-800 tabular-nums tracking-tight leading-none"
+          >
+            {value}
+          </motion.p>
+          <p className="text-[11px] sm:text-sm font-medium text-stone-500 mt-0.5 leading-tight break-words">{label}</p>
+          {trend !== undefined && trend !== null && (
+            <div className="flex items-center gap-1 mt-1.5 min-w-0 flex-wrap">
+              {trend >= 0 ? <TrendingUp className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-600 flex-shrink-0" /> : <TrendingDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-red-500 flex-shrink-0" />}
+              <span className={`text-[10px] sm:text-xs font-bold break-words ${trend >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>{trend >= 0 ? '+' : ''}{trend}%<span className="hidden sm:inline font-normal"> {t('dashboard.trendVsLastMonth')}</span></span>
+            </div>
+          )}
+        </motion.div>
+      </Link>
     );
   };
 
@@ -855,23 +851,24 @@ function RecruiterDashboard() {
         </div>
       </motion.div>
 
-      {/* Stats Grid - 4 columns on xl, 2 on sm, 1 on mobile - Stable rendering */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-        <StatCard icon={Users}    label={t('dashboard.totalCandidates')} value={d.totalCandidates} trend={d.candidateTrend} gradient="bg-gradient-to-br from-blue-50 to-indigo-100"  blobColor="bg-indigo-300" iconBg="bg-blue-100"   iconColor="text-blue-600"   />
-        <StatCard icon={UserPlus} label={t('dashboard.addedThisMonth')}  value={d.thisMonth}        gradient="bg-gradient-to-br from-teal-50 to-emerald-100"  blobColor="bg-teal-200"   iconBg="bg-teal-100"   iconColor="text-teal-600"   />
-        <StatCard icon={Clock}    label={t('dashboard.pendingReview')}   value={d.pendingReview}    gradient="bg-gradient-to-br from-amber-50 to-orange-100"  blobColor="bg-amber-200"  iconBg="bg-amber-100"  iconColor="text-amber-600"  />
-        <StatCard icon={Briefcase} label={t('dashboard.hiredJoined')}  value={d.pipeline.filter((p) => p.stage === 'Hired' || p.stage === 'Joined').reduce((s, p) => s + p.count, 0)} gradient="bg-gradient-to-br from-violet-50 to-purple-100" blobColor="bg-violet-200" iconBg="bg-violet-100" iconColor="text-violet-600" />
+      {/* Stats Grid — analytics-style cards, all clickable */}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+        <StatCard icon={Users}    label={t('dashboard.totalCandidates')} value={d.totalCandidates} trend={d.candidateTrend} gradient="bg-gradient-to-br from-blue-50 to-indigo-100"  blobColor="bg-indigo-300" iconBg="bg-blue-100"   iconColor="text-blue-600"   href="/dashboard/candidates" />
+        <StatCard icon={UserPlus} label={t('dashboard.addedThisMonth')}  value={d.thisMonth}        gradient="bg-gradient-to-br from-teal-50 to-emerald-100"  blobColor="bg-teal-200"   iconBg="bg-teal-100"   iconColor="text-teal-600"   href="/dashboard/candidates" />
+        <StatCard icon={Clock}    label={t('dashboard.pendingReview')}   value={d.pendingReview}    gradient="bg-gradient-to-br from-amber-50 to-orange-100"  blobColor="bg-amber-200"  iconBg="bg-amber-100"  iconColor="text-amber-600"  href="/dashboard/kanban" />
+        <StatCard icon={Briefcase} label={t('dashboard.hiredJoined')}  value={d.pipeline.filter((p) => p.stage === 'Hired' || p.stage === 'Joined').reduce((s, p) => s + p.count, 0)} gradient="bg-gradient-to-br from-violet-50 to-purple-100" blobColor="bg-violet-200" iconBg="bg-violet-100" iconColor="text-violet-600" href="/dashboard/candidates" />
       </div>
 
       {/* Premium Widgets - 3 columns on lg, 2 on md, 1 on mobile */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         {/* Time to Hire - Premium Card */}
+        <Link href="/dashboard/analytics" className="block">
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: [0.25, 0.46, 0.45, 0.94], delay: 0.1 }}
           whileHover={{ y: -4 }}
-          className="relative overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] transition-all duration-300"
+          className="relative overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] transition-all duration-300 h-full cursor-pointer"
         >
           <div className="absolute inset-0 bg-gradient-to-br from-brand-50/30 to-transparent pointer-events-none" />
           <div className="relative">
@@ -903,14 +900,16 @@ function RecruiterDashboard() {
             </div>
           </div>
         </motion.div>
+        </Link>
 
         {/* Source Effectiveness */}
+        <Link href="/dashboard/analytics" className="block">
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: [0.25, 0.46, 0.45, 0.94], delay: 0.15 }}
           whileHover={{ y: -4 }}
-          className="relative overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] transition-all duration-300"
+          className="relative overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] transition-all duration-300 h-full cursor-pointer"
         >
           <div className="absolute inset-0 bg-gradient-to-br from-warm-50/30 to-transparent pointer-events-none" />
           <div className="relative">
@@ -951,14 +950,16 @@ function RecruiterDashboard() {
             </div>
           </div>
         </motion.div>
+        </Link>
 
         {/* Team Performance - spans full width on md, single on lg */}
+        <Link href="/dashboard/calendar" className="block md:col-span-2 lg:col-span-1">
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: [0.25, 0.46, 0.45, 0.94], delay: 0.2 }}
           whileHover={{ y: -4 }}
-          className="relative overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] transition-all duration-300 md:col-span-2 lg:col-span-1"
+          className="relative overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] transition-all duration-300 h-full cursor-pointer"
         >
           <div className="absolute inset-0 bg-gradient-to-br from-emerald-50/30 to-transparent pointer-events-none" />
           <div className="relative">
@@ -1032,14 +1033,16 @@ function RecruiterDashboard() {
             </div>
           </div>
         </motion.div>
+        </Link>
 
         {/* Hiring Goals Widget */}
+        <Link href="/dashboard/analytics" className="block md:col-span-2 lg:col-span-1">
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: [0.25, 0.46, 0.45, 0.94], delay: 0.25 }}
           whileHover={{ y: -4 }}
-          className="relative overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] transition-all duration-300 md:col-span-2 lg:col-span-1"
+          className="relative overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] transition-all duration-300 h-full cursor-pointer"
         >
           <div className="absolute inset-0 bg-gradient-to-br from-amber-50/30 to-transparent pointer-events-none" />
           <div className="relative">
@@ -1105,6 +1108,7 @@ function RecruiterDashboard() {
             </div>
           </div>
         </motion.div>
+        </Link>
       </div>
 
       {/* Weekly applications — full width */}
@@ -1131,35 +1135,38 @@ function RecruiterDashboard() {
         funnelConversions={d.funnelConversions}
       />
 
-      {/* Enterprise Ops KPIs */}
+      {/* Enterprise Ops KPIs — clickable */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 min-w-0">
         {[
-          { label: 'Interviews This Week', value: d.interviewsThisWeek ?? 0, icon: Video, tint: 'from-sky-50 to-blue-100', iconBg: 'bg-sky-100', iconColor: 'text-sky-600' },
-          { label: 'Offer Accept Rate', value: `${d.offerAcceptanceRate ?? 0}%`, icon: CheckCircle2, tint: 'from-emerald-50 to-teal-100', iconBg: 'bg-emerald-100', iconColor: 'text-emerald-600' },
-          { label: 'Assessments Pending', value: d.assessmentsPending ?? 0, icon: Target, tint: 'from-amber-50 to-orange-100', iconBg: 'bg-amber-100', iconColor: 'text-amber-600' },
-          { label: 'Active Pipeline', value: d.activeApplications ?? 0, icon: Activity, tint: 'from-violet-50 to-purple-100', iconBg: 'bg-violet-100', iconColor: 'text-violet-600' },
+          { label: 'Interviews This Week', value: d.interviewsThisWeek ?? 0, icon: Video, tint: 'from-sky-50 to-blue-100', iconBg: 'bg-sky-100', iconColor: 'text-sky-600', href: '/dashboard/calendar' },
+          { label: 'Offer Accept Rate', value: `${d.offerAcceptanceRate ?? 0}%`, icon: CheckCircle2, tint: 'from-emerald-50 to-teal-100', iconBg: 'bg-emerald-100', iconColor: 'text-emerald-600', href: '/dashboard/premium/offers' },
+          { label: 'Assessments Pending', value: d.assessmentsPending ?? 0, icon: Target, tint: 'from-amber-50 to-orange-100', iconBg: 'bg-amber-100', iconColor: 'text-amber-600', href: '/dashboard/assessments' },
+          { label: 'Active Pipeline', value: d.activeApplications ?? 0, icon: Activity, tint: 'from-violet-50 to-purple-100', iconBg: 'bg-violet-100', iconColor: 'text-violet-600', href: '/dashboard/kanban' },
         ].map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <motion.div
-              key={kpi.label}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              className={`relative rounded-2xl p-3 sm:p-4 bg-gradient-to-br ${kpi.tint} border border-white/60 min-w-0`}
-            >
-              <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl ${kpi.iconBg} flex items-center justify-center mb-2 sm:mb-3`}>
-                <Icon className={`w-4 h-4 ${kpi.iconColor}`} />
-              </div>
-              <p className="text-lg sm:text-xl lg:text-2xl font-extrabold text-stone-800 tabular-nums break-all">{kpi.value}</p>
-              <p className="text-[10px] sm:text-xs font-medium text-stone-500 mt-1 leading-snug break-words">{kpi.label}</p>
-            </motion.div>
+            <Link key={kpi.label} href={kpi.href} className="block min-w-0">
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                whileHover={{ y: -2, scale: 1.01 }}
+                className={`relative rounded-2xl p-3 sm:p-4 bg-gradient-to-br ${kpi.tint} border border-white/60 min-w-0 cursor-pointer transition-all h-full`}
+              >
+                <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl ${kpi.iconBg} flex items-center justify-center mb-2 sm:mb-3`}>
+                  <Icon className={`w-4 h-4 ${kpi.iconColor}`} />
+                </div>
+                <p className="text-lg sm:text-xl lg:text-2xl font-extrabold text-stone-800 tabular-nums break-all">{kpi.value}</p>
+                <p className="text-[10px] sm:text-xs font-medium text-stone-500 mt-1 leading-snug break-words">{kpi.label}</p>
+              </motion.div>
+            </Link>
           );
         })}
       </div>
 
       {/* Quality score + assessment strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 min-w-0">
-        <motion.div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-sm min-w-0 sm:col-span-1">
+        <Link href="/dashboard/analytics" className="block min-w-0 sm:col-span-1">
+        <motion.div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-sm min-w-0 h-full cursor-pointer hover:shadow-md transition-shadow">
           <div className="flex items-center gap-2 mb-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-brand-50 flex items-center justify-center flex-shrink-0"><Award className="w-4 h-4 text-brand-600" /></div>
             <div className="min-w-0">
@@ -1172,16 +1179,21 @@ function RecruiterDashboard() {
             <div className="h-full rounded-full bg-gradient-to-r from-brand-400 to-teal-500 transition-all duration-700" style={{ width: `${Math.min(d.qualityScore ?? 0, 100)}%` }} />
           </div>
         </motion.div>
-        <motion.div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-sm min-w-0">
+        </Link>
+        <Link href="/dashboard/assessments" className="block min-w-0">
+        <motion.div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-sm min-w-0 h-full cursor-pointer hover:shadow-md transition-shadow">
           <p className="text-[11px] font-semibold text-stone-500 uppercase tracking-wide mb-1 break-words">Assessments done</p>
           <p className="text-2xl font-extrabold text-stone-900 tabular-nums">{d.assessmentsCompleted ?? 0}</p>
           <p className="text-xs text-stone-500 mt-1 break-words">Pass rate {d.assessmentPassRate ?? 0}%</p>
         </motion.div>
-        <motion.div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-sm min-w-0">
+        </Link>
+        <Link href="/dashboard/analytics" className="block min-w-0">
+        <motion.div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-sm min-w-0 h-full cursor-pointer hover:shadow-md transition-shadow">
           <p className="text-[11px] font-semibold text-stone-500 uppercase tracking-wide mb-1 break-words">Rejection rate</p>
           <p className="text-2xl font-extrabold text-stone-900 tabular-nums">{d.rejectionRate}%</p>
           <p className="text-xs text-stone-500 mt-1 break-words">Open roles {d.openPositions}</p>
         </motion.div>
+        </Link>
       </div>
 
       {/* Monthly Trend */}
@@ -1408,13 +1420,15 @@ function RecruiterDashboard() {
             {callbacks.length > 0 ? (
               <div className="space-y-3">
                 {callbacks.slice(0, 3).map((cb) => (
-                  <div key={cb.id} className={`rounded-xl p-4 border transition-all hover:shadow-md cursor-pointer ${
-                    cb.priority === 'urgent' ? 'bg-red-50/80 border-red-200 hover:bg-red-50' : cb.priority === 'high' ? 'bg-amber-50/80 border-amber-200 hover:bg-amber-50' : 'bg-stone-50/80 border-stone-200 hover:bg-stone-50'
-                  }`}>
-                    <p className="font-semibold text-stone-900 text-sm">{cb.candidateName}</p>
-                    <p className="text-xs text-stone-500 mt-0.5">{cb.candidatePosition}</p>
-                    <div className="flex items-center gap-2 mt-2 text-xs text-stone-600 font-medium"><Calendar className="w-3.5 h-3.5" />{cb.callBackDate} · {cb.daysRemaining}d</div>
-                  </div>
+                  <Link key={cb.id} href="/dashboard/candidates" className="block">
+                    <div className={`rounded-xl p-4 border transition-all hover:shadow-md cursor-pointer ${
+                      cb.priority === 'urgent' ? 'bg-red-50/80 border-red-200 hover:bg-red-50' : cb.priority === 'high' ? 'bg-amber-50/80 border-amber-200 hover:bg-amber-50' : 'bg-stone-50/80 border-stone-200 hover:bg-stone-50'
+                    }`}>
+                      <p className="font-semibold text-stone-900 text-sm">{cb.candidateName}</p>
+                      <p className="text-xs text-stone-500 mt-0.5">{cb.candidatePosition}</p>
+                      <div className="flex items-center gap-2 mt-2 text-xs text-stone-600 font-medium"><Calendar className="w-3.5 h-3.5" />{cb.callBackDate} · {cb.daysRemaining}d</div>
+                    </div>
+                  </Link>
                 ))}
               </div>
             ) : (
@@ -1545,17 +1559,19 @@ function RecruiterDashboard() {
           {upcomingInterviews.length > 0 ? (
             <div className="space-y-4">
               {upcomingInterviews.map((inv) => (
-                <div key={inv.id} className="flex items-center gap-4 p-4 rounded-xl bg-stone-50/80 border border-stone-100 hover:border-brand-200/50 hover:bg-stone-50 hover:shadow-sm transition-all cursor-pointer">
-                  <div className="w-10 h-10 rounded-xl bg-brand-100 flex items-center justify-center font-bold text-brand-700 text-sm flex-shrink-0">{inv.candidate[0]}</div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-stone-900 truncate">{inv.candidate}</p>
-                    <p className="text-xs text-stone-500 truncate">{inv.position} · {inv.type}</p>
+                <Link key={inv.id} href="/dashboard/calendar" className="block">
+                  <div className="flex items-center gap-4 p-4 rounded-xl bg-stone-50/80 border border-stone-100 hover:border-brand-200/50 hover:bg-stone-50 hover:shadow-sm transition-all cursor-pointer">
+                    <div className="w-10 h-10 rounded-xl bg-brand-100 flex items-center justify-center font-bold text-brand-700 text-sm flex-shrink-0">{inv.candidate[0]}</div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-stone-900 truncate">{inv.candidate}</p>
+                      <p className="text-xs text-stone-500 truncate">{inv.position} · {inv.type}</p>
+                    </div>
+                    <div className="text-right flex-shrink-0 max-w-[36%] min-w-0">
+                      <p className="font-bold text-stone-900 text-sm">{inv.time}</p>
+                      <p className="text-xs text-stone-500 truncate">{inv.interviewer}</p>
+                    </div>
                   </div>
-                  <div className="text-right flex-shrink-0 max-w-[36%] min-w-0">
-                    <p className="font-bold text-stone-900 text-sm">{inv.time}</p>
-                    <p className="text-xs text-stone-500 truncate">{inv.interviewer}</p>
-                  </div>
-                </div>
+                </Link>
               ))}
             </div>
           ) : (

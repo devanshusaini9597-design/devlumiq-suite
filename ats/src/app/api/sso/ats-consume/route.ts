@@ -3,17 +3,21 @@
  *
  * Called by ATS /sso/login page when a user arrives from HRMS.
  * Validates signed token via HRMS /api/sso/hrms-validate,
- * looks up the ATS User by email, sets ats_session JWT cookie.
- *
- * Env vars required in ATS .env:
- *   HRMS_INTERNAL_URL - e.g. https://hr.atsflo w.mk
- *   HRMS_SYNC_SECRET  - shared secret
- *   SSO_SHARED_SECRET - shared secret (for token sig verification)
+ * finds or auto-provisions the ATS User when orgs are linked, sets ats_session.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { signSession, sessionCookieOptions, SESSION_COOKIE } from '@/lib/auth';
-import { createHmac } from 'crypto';
+import { createHmac, randomBytes } from 'crypto';
+import bcrypt from 'bcryptjs';
+
+function mapHrmsRoleToAts(role: string | null | undefined): string {
+  const r = (role || '').toUpperCase();
+  if (r === 'OWNER' || r === 'SUPER_ADMIN') return 'ADMIN';
+  if (r === 'HR_ADMIN' || r === 'ADMIN') return 'RECRUITER';
+  if (r === 'MANAGER') return 'HIRING_MANAGER';
+  return 'VIEWER';
+}
 
 export async function POST(request: NextRequest) {
   const ssoSecret = process.env.SSO_SHARED_SECRET;
@@ -25,15 +29,17 @@ export async function POST(request: NextRequest) {
   }
 
   let body: { signedToken: string; email: string };
-  try { body = await request.json(); }
-  catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+  }
 
   const { signedToken, email } = body;
   if (!signedToken || !email) {
     return NextResponse.json({ error: 'signedToken and email required' }, { status: 400 });
   }
 
-  // ── 1. Verify signature locally ──────────────────────────────────────────
   const dotIdx = signedToken.lastIndexOf('.');
   if (dotIdx === -1) return NextResponse.json({ error: 'Malformed token' }, { status: 400 });
 
@@ -45,7 +51,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid token signature' }, { status: 401 });
   }
 
-  // ── 2. Validate + consume token via HRMS internal API ────────────────────
   const validateRes = await fetch(`${hrmsUrl}/api/sso/hrms-validate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-sync-secret': syncSecret },
@@ -61,21 +66,66 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // ── 3. Find ATS user by email ─────────────────────────────────────────────
-  const user = await prisma.user.findUnique({
-    where: { email: email.toLowerCase().trim() },
-    select: { id: true, name: true, email: true, role: true, organizationId: true,
-              isActive: true, tokenVersion: true },
+  const validated = (await validateRes.json().catch(() => ({}))) as {
+    name?: string;
+    role?: string;
+    atsOrgId?: string | null;
+  };
+
+  const normalizedEmail = email.toLowerCase().trim();
+  let user = await prisma.user.findUnique({
+    where: { email: normalizedEmail },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      organizationId: true,
+      isActive: true,
+      tokenVersion: true,
+    },
   });
+
+  if ((!user || !user.isActive) && validated.atsOrgId) {
+    const org = await prisma.company.findFirst({
+      where: { id: validated.atsOrgId },
+      select: { id: true },
+    });
+    if (org) {
+      const passwordHash = await bcrypt.hash(randomBytes(24).toString('hex'), 10);
+      user = await prisma.user.create({
+        data: {
+          email: normalizedEmail,
+          name: validated.name || normalizedEmail.split('@')[0],
+          password: passwordHash,
+          role: mapHrmsRoleToAts(validated.role) as any,
+          organizationId: org.id,
+          isActive: true,
+          isEmailVerified: true,
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          organizationId: true,
+          isActive: true,
+          tokenVersion: true,
+        },
+      });
+    }
+  }
 
   if (!user || !user.isActive) {
     return NextResponse.json(
-      { error: 'No active ATS account found for this email. Contact your administrator.' },
+      {
+        error:
+          'No active ATS account found for this email. Register via the suite portal, or contact your administrator.',
+      },
       { status: 404 },
     );
   }
 
-  // ── 4. Issue ATS session cookie ───────────────────────────────────────────
   const token = signSession({
     userId: user.id,
     email: user.email,

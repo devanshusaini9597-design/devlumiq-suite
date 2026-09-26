@@ -240,3 +240,14 @@ model VendorInstall {
   @@index([domain])
   @@index([lastSeenAt])
 }
+
+/// Operator-editable SaaS plan catalog (JSON overrides over code defaults in saas-plans.ts).
+model PlatformSiteConfig {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String   // JSON payload
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+
+  @@index([key])
+}

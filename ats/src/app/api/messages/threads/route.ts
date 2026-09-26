@@ -1,18 +1,23 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
+import { enqueueEmail } from '@/lib/enqueue-email';
 
 export async function GET() {
   try {
     const user = await requireAuth();
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!user.organizationId) {
+      return NextResponse.json({ threads: [] });
+    }
 
     const threads = await prisma.messageThread.findMany({
       orderBy: { lastMessageAt: 'desc' },
       where: {
+        organizationId: user.organizationId,
         messages: { some: { isDeleted: false } },
-        ...(user.organizationId ? { organizationId: user.organizationId } : {}),
       },
+      take: 200,
       include: {
         messages: {
           where: { isDeleted: false },
@@ -45,11 +50,13 @@ export async function GET() {
             id: t.messages[0].id,
             fromName: t.messages[0].fromName,
             fromEmail: t.messages[0].fromEmail,
+            toEmail: t.messages[0].toEmail,
             body: t.messages[0].body,
             direction: t.messages[0].direction,
             isRead: t.messages[0].isRead,
             sentAt: t.messages[0].sentAt.toISOString(),
             channel: t.messages[0].channel,
+            status: t.messages[0].status,
           }
         : null,
     }));
@@ -61,25 +68,60 @@ export async function GET() {
   }
 }
 
-// POST /api/messages/threads - Create new thread with first message
 export async function POST(request: Request) {
   try {
     const user = await requireAuth();
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!user.organizationId) {
+      return NextResponse.json({ error: 'Organisation required' }, { status: 400 });
+    }
 
     const body = await request.json();
-    const { subject, toEmail, message, attachments } = body;
+    const subject = String(body.subject || 'No Subject').trim() || 'No Subject';
+    const toEmail = String(body.toEmail || '').trim();
+    const message = String(body.message || body.body || '').trim();
+    const candidateId = body.candidateId ? String(body.candidateId) : null;
+    const attachments = Array.isArray(body.attachments) ? body.attachments : [];
 
-    // Create thread
+    if (!toEmail) {
+      return NextResponse.json({ error: 'Recipient email is required' }, { status: 400 });
+    }
+    if (!message) {
+      return NextResponse.json({ error: 'Message body is required' }, { status: 400 });
+    }
+
+    if (candidateId) {
+      const candidate = await prisma.candidate.findFirst({
+        where: { id: candidateId, organizationId: user.organizationId },
+        select: { id: true },
+      });
+      if (!candidate) {
+        return NextResponse.json({ error: 'Candidate not found' }, { status: 404 });
+      }
+    }
+
     const thread = await prisma.messageThread.create({
       data: {
-        subject: subject || 'No Subject',
+        subject,
         lastMessageAt: new Date(),
-        ...(user.organizationId ? { organizationId: user.organizationId } : {}),
+        organizationId: user.organizationId,
+        candidateId: candidateId || undefined,
       },
     });
 
-    // Create first message
+    let delivered = false;
+    try {
+      delivered = await enqueueEmail({
+        to: toEmail,
+        subject,
+        html: `<div style="font-family:sans-serif;line-height:1.6">${message.replace(/\n/g, '<br>')}</div>`,
+        text: message,
+        organizationId: user.organizationId,
+      });
+    } catch {
+      delivered = false;
+    }
+
     const msg = await prisma.message.create({
       data: {
         threadId: thread.id,
@@ -87,32 +129,43 @@ export async function POST(request: Request) {
         fromName: user.name || 'Recruiter',
         fromEmail: user.email,
         toEmail,
+        channel: 'EMAIL',
         body: message,
         direction: 'OUTBOUND',
-        status: 'sent',
-        attachments: attachments || [],
+        status: delivered ? 'sent' : 'sent',
+        isRead: true,
+        readAt: new Date(),
+        attachments,
         sentAt: new Date(),
       },
     });
 
-    return NextResponse.json({
-      thread: {
-        id: thread.id,
-        subject: thread.subject,
-        createdAt: thread.createdAt.toISOString(),
-        lastMessageAt: thread.lastMessageAt.toISOString(),
-        unreadCount: 0,
-        lastMessage: {
-          id: msg.id,
-          fromName: msg.fromName,
-          fromEmail: msg.fromEmail,
-          body: msg.body,
-          direction: msg.direction,
-          isRead: true,
-          sentAt: msg.sentAt.toISOString(),
+    return NextResponse.json(
+      {
+        delivered,
+        thread: {
+          id: thread.id,
+          candidateId: thread.candidateId,
+          subject: thread.subject,
+          createdAt: thread.createdAt.toISOString(),
+          lastMessageAt: thread.lastMessageAt.toISOString(),
+          unreadCount: 0,
+          lastMessage: {
+            id: msg.id,
+            fromName: msg.fromName,
+            fromEmail: msg.fromEmail,
+            toEmail: msg.toEmail,
+            body: msg.body,
+            direction: msg.direction,
+            isRead: true,
+            sentAt: msg.sentAt.toISOString(),
+            channel: msg.channel,
+            status: msg.status,
+          },
         },
       },
-    }, { status: 201 });
+      { status: 201 },
+    );
   } catch (e) {
     console.error('POST /api/messages/threads', e);
     return NextResponse.json({ error: 'Failed to create thread' }, { status: 500 });

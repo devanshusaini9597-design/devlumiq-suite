@@ -27,7 +27,7 @@ function VerifyEmailForm() {
   useEffect(() => {
     if (!token) {
       setStatus('error');
-      setErrorMsg('No verification token found in the link.');
+      setErrorMsg(t('verifyEmail.noToken'));
       return;
     }
 
@@ -40,16 +40,16 @@ function VerifyEmailForm() {
         } else {
           const data = await res.json().catch(() => ({}));
           setStatus('error');
-          setErrorMsg(data?.error ?? 'Verification failed.');
+          setErrorMsg(data?.error ?? t('verifyEmail.failed'));
         }
       } catch {
         setStatus('error');
-        setErrorMsg('Something went wrong. Please try again.');
+        setErrorMsg(t('verifyEmail.network'));
       }
     };
 
     verify();
-  }, [token, router]);
+  }, [token, router, t]);
 
   const handleResend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,7 +76,7 @@ function VerifyEmailForm() {
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center shadow-lg shadow-brand-500/30">
               <Logo className="w-5 h-5 text-white" />
             </div>
-            <span className="font-extrabold text-xl text-stone-900">DevLumiq Suite</span>
+            <span className="font-extrabold text-xl text-stone-900">{t('login.brandName')}</span>
           </Link>
         </div>
 
@@ -90,8 +90,8 @@ function VerifyEmailForm() {
               <div className="w-20 h-20 rounded-full bg-brand-50 border border-brand-100 flex items-center justify-center mx-auto mb-6">
                 <Loader2 className="w-10 h-10 text-brand-500 animate-spin" />
               </div>
-              <h2 className="text-2xl font-extrabold text-stone-900 mb-2">Verifying your email…</h2>
-              <p className="text-stone-500">Please wait while we confirm your address.</p>
+              <h2 className="text-2xl font-extrabold text-stone-900 mb-2">{t('verifyEmail.verifying')}</h2>
+              <p className="text-stone-500">{t('verifyEmail.verifyingDesc')}</p>
             </>
           )}
 
@@ -105,15 +105,15 @@ function VerifyEmailForm() {
               >
                 <CheckCircle2 className="w-10 h-10 text-emerald-500" />
               </motion.div>
-              <h2 className="text-2xl font-extrabold text-stone-900 mb-2">Email verified!</h2>
+              <h2 className="text-2xl font-extrabold text-stone-900 mb-2">{t('verifyEmail.successTitle')}</h2>
               <p className="text-stone-500 mb-6">
-                Your email address has been confirmed. Redirecting you to sign in…
+                {t('verifyEmail.successDesc')}
               </p>
               <Link
                 href="/login"
                 className="inline-flex items-center gap-2 py-3.5 px-6 rounded-xl font-bold text-sm bg-gradient-to-r from-brand-500 to-teal-500 text-white shadow-lg shadow-brand-500/25 hover:from-brand-600 hover:to-teal-600 transition-all"
               >
-                Sign in now
+                {t('verifyEmail.goLogin')}
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </>
@@ -124,19 +124,20 @@ function VerifyEmailForm() {
               <div className="w-20 h-20 rounded-full bg-red-50 border border-red-200 flex items-center justify-center mx-auto mb-6">
                 <XCircle className="w-10 h-10 text-red-500" />
               </div>
-              <h2 className="text-2xl font-extrabold text-stone-900 mb-2">Link expired</h2>
+              <h2 className="text-2xl font-extrabold text-stone-900 mb-2">{t('verifyEmail.errorTitle')}</h2>
               <p className="text-stone-500 mb-8">{errorMsg}</p>
 
               <form onSubmit={handleResend} className="space-y-3 text-left">
                 <label className="block text-sm font-semibold text-stone-700 mb-1">
-                  Resend verification email
+                  {t('verifyEmail.resendTitle')}
                 </label>
+                <p className="text-sm text-stone-500 mb-2">{t('verifyEmail.resendDesc')}</p>
                 <div className="flex gap-2">
                   <input
                     type="email"
                     value={resendEmailInput}
                     onChange={(e) => setResendEmailInput(e.target.value)}
-                    placeholder="you@company.com"
+                    placeholder={t('login.emailPlaceholder')}
                     className="flex-1 px-4 py-3 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 outline-none font-medium text-stone-900 text-sm"
                     required
                   />
@@ -146,14 +147,14 @@ function VerifyEmailForm() {
                     className="flex items-center gap-2 px-4 py-3 rounded-xl bg-brand-500 text-white font-bold text-sm hover:bg-brand-600 transition-colors disabled:opacity-60"
                   >
                     {resendLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-                    Resend
+                    {resendLoading ? t('verifyEmail.resending') : t('verifyEmail.resend')}
                   </button>
                 </div>
               </form>
 
               <div className="mt-6 pt-6 border-t border-stone-100">
                 <Link href="/login" className="text-sm font-semibold text-brand-600 hover:text-brand-700 transition-colors">
-                  Back to sign in
+                  {t('verifyEmail.goLogin')}
                 </Link>
               </div>
             </>
@@ -169,16 +170,15 @@ function VerifyEmailForm() {
               >
                 <Mail className="w-10 h-10 text-brand-500" />
               </motion.div>
-              <h2 className="text-2xl font-extrabold text-stone-900 mb-2">Check your inbox</h2>
+              <h2 className="text-2xl font-extrabold text-stone-900 mb-2">{t('verifyEmail.resentTitle')}</h2>
               <p className="text-stone-500 mb-6">
-                A new verification link has been sent to{' '}
-                <span className="font-semibold text-stone-900">{resendEmail}</span>.
+                {t('verifyEmail.resentDesc', { email: resendEmail })}
               </p>
               <Link
                 href="/login"
                 className="inline-flex items-center gap-2 py-3.5 px-6 rounded-xl font-bold text-sm border border-stone-200 text-stone-600 hover:bg-stone-50 transition-all"
               >
-                Back to sign in
+                {t('verifyEmail.goLogin')}
               </Link>
             </>
           )}

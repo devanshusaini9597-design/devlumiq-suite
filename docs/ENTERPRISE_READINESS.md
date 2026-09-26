@@ -38,7 +38,7 @@ This document tracks the P0–P2 and integration work for reselling ATS + HRMS t
 | Full locale dictionaries wired | Done | ATS/HRMS `i18n.ts` + `translations.ts` export all 11 locales (EN/MK/AR/ES/FR/DE/PT/HI/ZH/JA/RU) |
 | Email bounce / complaint pipeline | Done | `EmailSuppression`; SES + SendGrid webhooks; SMTP hard-bounce auto-suppress; Settings → Email deliverability |
 | Soft delete / recycle bin | Done | Candidate/Job `deletedAt`; `/api/recycle-bin`; 30-day cron purge |
-| Outbound webhook portal | Done | Settings → Webhooks UI; HMAC `X-DevLumiq-Signature`; extra events |
+| Outbound webhook portal | Done | Settings → Webhooks UI; HMAC `X-{Product}-Signature` + `X-Webhook-Signature`; extra events |
 | E2E in CI | Done | ATS Playwright smoke + CI `e2e` job (live HRMS bridges secrets-gated) |
 | Cloudflare / edge WAF guide | Done | `docs/CLOUDFLARE_WAF.md` + `CF-Connecting-IP` trust; careers rate limits |
 | SOC 2 evidence pack | Done | `docs/SOC2_COMPLIANCE.md` (control → code matrix; not a certification claim) |

@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Mail, MessageSquare, Phone, Loader2, ShieldCheck } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
+import { PremiumSelect } from '@/components/ui/PremiumSelect';
+import { useLocale } from '@/components/providers/LocaleProvider';
 import { applyTemplateVars, resolveChannelBody } from '@/lib/short-templates';
 
 type Channel = 'EMAIL' | 'SMS' | 'WHATSAPP';
@@ -37,6 +39,7 @@ interface Props {
 
 export function ChannelMessageComposer({ candidates: externalCandidates, defaultCandidateId, onSent }: Props) {
   const toast = useToast();
+  const { t } = useLocale();
   const [candidates, setCandidates] = useState<CandidateOpt[]>(externalCandidates ?? []);
   const [candidateId, setCandidateId] = useState(defaultCandidateId || '');
   const [channel, setChannel] = useState<Channel>('EMAIL');
@@ -78,7 +81,7 @@ export function ChannelMessageComposer({ candidates: externalCandidates, default
 
   useEffect(() => {
     if (!templateId) return;
-    const tpl = templates.find((t) => t.id === templateId);
+    const tpl = templates.find((tplItem) => tplItem.id === templateId);
     if (!tpl) return;
     const selected = candidates.find((c) => c.id === candidateId);
     const vars = {
@@ -115,6 +118,27 @@ export function ChannelMessageComposer({ candidates: externalCandidates, default
 
   const selected = candidates.find((c) => c.id === candidateId);
 
+  const candidateOptions = useMemo(
+    () =>
+      candidates.map((c) => ({
+        value: c.id,
+        label: c.name,
+        description: [c.email, c.phone].filter(Boolean).join(' · ') || undefined,
+      })),
+    [candidates],
+  );
+
+  const templateOptions = useMemo(
+    () => templates.map((tplItem) => ({ value: tplItem.id, label: tplItem.name })),
+    [templates],
+  );
+
+  const channelName = (ch: Channel) => {
+    if (ch === 'SMS') return t('messages.channel.sms');
+    if (ch === 'WHATSAPP') return t('messages.channel.whatsapp');
+    return t('messages.channel.email');
+  };
+
   const sendVerifyCode = async () => {
     if (!candidateId) return;
     setVerifying(true);
@@ -127,15 +151,18 @@ export function ChannelMessageComposer({ candidates: externalCandidates, default
         body: JSON.stringify({ action: 'send' }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Could not send code');
+      if (!res.ok) throw new Error(data.error || t('messages.composer.toast.failed'));
       setPhoneVerifiedHint(
         data.mode === 'dev'
-          ? 'Dev mode: enter code 000000'
-          : 'Verification code sent via SMS',
+          ? t('messages.composer.devCodeHint')
+          : t('messages.composer.codeSentHint'),
       );
-      toast.success('Code sent');
+      toast.success(t('messages.composer.toast.codeSent'));
     } catch (e: unknown) {
-      toast.error('Verify phone', e instanceof Error ? e.message : 'Failed');
+      toast.error(
+        t('messages.composer.toast.verifyPhone'),
+        e instanceof Error ? e.message : t('messages.composer.toast.failed'),
+      );
     } finally {
       setVerifying(false);
     }
@@ -157,8 +184,8 @@ export function ChannelMessageComposer({ candidates: externalCandidates, default
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Invalid code');
-      setPhoneVerifiedHint('Phone verified');
+      if (!res.ok) throw new Error(data.error || t('messages.composer.toast.failed'));
+      setPhoneVerifiedHint(t('messages.composer.phoneVerified'));
       setVerifyCode('');
       if (data.candidate) {
         setConsent({
@@ -167,9 +194,12 @@ export function ChannelMessageComposer({ candidates: externalCandidates, default
           phone: data.candidate.phone ?? consent?.phone ?? null,
         });
       }
-      toast.success('Phone verified');
+      toast.success(t('messages.composer.toast.phoneVerified'));
     } catch (e: unknown) {
-      toast.error('Verify phone', e instanceof Error ? e.message : 'Failed');
+      toast.error(
+        t('messages.composer.toast.verifyPhone'),
+        e instanceof Error ? e.message : t('messages.composer.toast.failed'),
+      );
     } finally {
       setVerifying(false);
     }
@@ -186,15 +216,21 @@ export function ChannelMessageComposer({ candidates: externalCandidates, default
         body: JSON.stringify({ [field]: value, phoneVerified: value }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Failed');
+      if (!res.ok) throw new Error(data.error || t('messages.composer.toast.failed'));
       setConsent({
         smsOptIn: !!data.candidate.smsOptIn,
         whatsappOptIn: !!data.candidate.whatsappOptIn,
         phone: data.candidate.phone ?? null,
       });
-      toast.success('Consent updated', value ? 'Opt-in recorded' : 'Opt-out recorded');
+      toast.success(
+        t('messages.composer.toast.consentUpdated'),
+        value ? t('messages.composer.toast.optIn') : t('messages.composer.toast.optOut'),
+      );
     } catch (e: unknown) {
-      toast.error('Consent', e instanceof Error ? e.message : 'Failed');
+      toast.error(
+        t('messages.composer.toast.consent'),
+        e instanceof Error ? e.message : t('messages.composer.toast.failed'),
+      );
     } finally {
       setSavingConsent(false);
     }
@@ -202,7 +238,10 @@ export function ChannelMessageComposer({ candidates: externalCandidates, default
 
   const send = async () => {
     if (!candidateId || !body.trim()) {
-      toast.error('Missing fields', 'Select a candidate and enter a message');
+      toast.error(
+        t('messages.composer.toast.missingFields'),
+        t('messages.composer.toast.missingFieldsDesc'),
+      );
       return;
     }
     setBusy(true);
@@ -214,16 +253,23 @@ export function ChannelMessageComposer({ candidates: externalCandidates, default
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             toEmail: selected?.email,
-            subject: subject.trim() || `Message for ${selected?.name || 'candidate'}`,
+            subject:
+              subject.trim() ||
+              t('messages.composer.defaultSubject', {
+                name: selected?.name || t('messages.composer.candidateFallback'),
+              }),
             body: body.trim(),
             candidateId,
           }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Email send failed');
+        if (!res.ok) throw new Error(data.error || t('messages.composer.toast.couldNotSend'));
       } else if (channel === 'SMS') {
         if (!consent?.smsOptIn) {
-          toast.error('Consent required', 'Record SMS opt-in before sending');
+          toast.error(
+            t('messages.composer.toast.consentRequired'),
+            t('messages.composer.toast.smsConsent'),
+          );
           return;
         }
         const res = await fetch('/api/messages/sms/send', {
@@ -233,10 +279,13 @@ export function ChannelMessageComposer({ candidates: externalCandidates, default
           body: JSON.stringify({ candidateId, message: body.trim() }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'SMS failed');
+        if (!res.ok) throw new Error(data.error || t('messages.composer.toast.couldNotSend'));
       } else {
         if (!consent?.whatsappOptIn) {
-          toast.error('Consent required', 'Record WhatsApp opt-in before sending');
+          toast.error(
+            t('messages.composer.toast.consentRequired'),
+            t('messages.composer.toast.waConsent'),
+          );
           return;
         }
         const res = await fetch('/api/messages/whatsapp/send', {
@@ -246,30 +295,36 @@ export function ChannelMessageComposer({ candidates: externalCandidates, default
           body: JSON.stringify({ candidateId, message: body.trim() }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'WhatsApp failed');
+        if (!res.ok) throw new Error(data.error || t('messages.composer.toast.couldNotSend'));
       }
-      toast.success('Sent', `Message sent via ${channel}`);
+      toast.success(
+        t('messages.composer.toast.sent'),
+        t('messages.composer.toast.sentDesc', { channel: channelName(channel) }),
+      );
       setBody('');
       onSent?.();
     } catch (e: unknown) {
-      toast.error('Send failed', e instanceof Error ? e.message : 'Could not send');
+      toast.error(
+        t('messages.composer.toast.sendFailed'),
+        e instanceof Error ? e.message : t('messages.composer.toast.couldNotSend'),
+      );
     } finally {
       setBusy(false);
     }
   };
 
   const channels: { id: Channel; label: string; icon: typeof Mail }[] = [
-    { id: 'EMAIL', label: 'Email', icon: Mail },
-    { id: 'SMS', label: 'SMS', icon: Phone },
-    { id: 'WHATSAPP', label: 'WhatsApp', icon: MessageSquare },
+    { id: 'EMAIL', label: t('messages.channel.email'), icon: Mail },
+    { id: 'SMS', label: t('messages.channel.sms'), icon: Phone },
+    { id: 'WHATSAPP', label: t('messages.channel.whatsapp'), icon: MessageSquare },
   ];
 
   return (
     <div className="rounded-2xl border border-stone-200 bg-white shadow-[var(--shadow-card)] overflow-hidden">
       <div className="px-4 sm:px-5 py-3.5 border-b border-stone-100 bg-gradient-to-r from-brand-50/50 to-white flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-bold text-stone-900">Message candidate</h3>
-          <p className="text-[11px] text-stone-500 mt-0.5">Email · SMS · WhatsApp with consent checks</p>
+          <h3 className="text-sm font-bold text-stone-900">{t('messages.composer.title')}</h3>
+          <p className="text-[11px] text-stone-500 mt-0.5">{t('messages.composer.subtitle')}</p>
         </div>
         <div className="flex rounded-xl border border-stone-200 p-0.5 bg-stone-50">
           {channels.map((c) => {
@@ -295,58 +350,60 @@ export function ChannelMessageComposer({ candidates: externalCandidates, default
       </div>
 
       <div className="p-4 sm:p-5 space-y-4">
-        <label className="block text-sm">
-          <span className="text-stone-600 font-medium">Candidate</span>
-          <select
+        <div>
+          <label className="block text-xs font-semibold text-stone-600 mb-1.5">
+            {t('messages.composer.candidate')}
+          </label>
+          <PremiumSelect
             value={candidateId}
-            onChange={(e) => setCandidateId(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15"
-          >
-            <option value="">Select candidate…</option>
-            {candidates.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}{c.phone ? ` · ${c.phone}` : ''}{c.email ? ` · ${c.email}` : ''}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={setCandidateId}
+            options={candidateOptions}
+            allowEmpty
+            emptyLabel={t('messages.composer.selectCandidate')}
+            placeholder={t('messages.composer.selectCandidate')}
+          />
+        </div>
 
         {templates.length > 0 && (
-          <label className="block text-sm">
-            <span className="text-stone-600 font-medium">Template</span>
-            <select
+          <div>
+            <label className="block text-xs font-semibold text-stone-600 mb-1.5">
+              {t('messages.composer.template')}
+            </label>
+            <PremiumSelect
               value={templateId}
-              onChange={(e) => setTemplateId(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15"
-            >
-              <option value="">— freeform —</option>
-              {templates.map((t) => (
-                <option key={t.id} value={t.id}>{t.name}</option>
-              ))}
-            </select>
-          </label>
+              onChange={setTemplateId}
+              options={templateOptions}
+              allowEmpty
+              emptyLabel={t('messages.composer.freeform')}
+              placeholder={t('messages.composer.optionalTemplate')}
+            />
+          </div>
         )}
 
         {channel === 'EMAIL' && (
-          <label className="block text-sm">
-            <span className="text-stone-600 font-medium">Subject</span>
+          <div>
+            <label className="block text-xs font-semibold text-stone-600 mb-1.5">
+              {t('messages.composer.subject')}
+            </label>
             <input
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15"
-              placeholder="Subject"
+              className="input-ats w-full"
+              placeholder={t('messages.composer.subjectPlaceholder')}
             />
-          </label>
+          </div>
         )}
 
         {(channel === 'SMS' || channel === 'WHATSAPP') && candidateId && (
           <div className="rounded-xl border border-amber-200/80 bg-gradient-to-br from-amber-50 to-orange-50/40 p-3.5 text-xs text-amber-950 space-y-2.5">
             <p className="font-semibold inline-flex items-center gap-1.5 text-sm">
               <ShieldCheck className="w-4 h-4 text-amber-700" />
-              TCPA / messaging consent
+              {t('messages.composer.consentTitle')}
             </p>
             <p className="text-amber-800/90 leading-relaxed">
-              Only send if the candidate consented. Phone: {consent?.phone || selected?.phone || 'none'}
+              {t('messages.composer.consentBody', {
+                phone: consent?.phone || selected?.phone || t('messages.composer.phoneNone'),
+              })}
             </p>
             <div className="flex flex-wrap gap-3">
               <label className="inline-flex items-center gap-2 cursor-pointer font-medium">
@@ -357,7 +414,7 @@ export function ChannelMessageComposer({ candidates: externalCandidates, default
                   onChange={(e) => void setOptIn('smsOptIn', e.target.checked)}
                   className="accent-brand-600"
                 />
-                SMS opt-in
+                {t('messages.composer.smsOptIn')}
               </label>
               <label className="inline-flex items-center gap-2 cursor-pointer font-medium">
                 <input
@@ -367,7 +424,7 @@ export function ChannelMessageComposer({ candidates: externalCandidates, default
                   onChange={(e) => void setOptIn('whatsappOptIn', e.target.checked)}
                   className="accent-brand-600"
                 />
-                WhatsApp opt-in
+                {t('messages.composer.waOptIn')}
               </label>
             </div>
             <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-amber-200/60">
@@ -377,12 +434,12 @@ export function ChannelMessageComposer({ candidates: externalCandidates, default
                 onClick={() => void sendVerifyCode()}
                 className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-white border border-amber-200 text-amber-900 disabled:opacity-50"
               >
-                Send verify code
+                {t('messages.composer.sendVerifyCode')}
               </button>
               <input
                 value={verifyCode}
                 onChange={(e) => setVerifyCode(e.target.value)}
-                placeholder="Code"
+                placeholder={t('messages.composer.code')}
                 className="w-24 rounded-lg border border-amber-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-amber-400"
               />
               <button
@@ -391,7 +448,7 @@ export function ChannelMessageComposer({ candidates: externalCandidates, default
                 onClick={() => void confirmVerifyCode()}
                 className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-amber-600 text-white disabled:opacity-50"
               >
-                Confirm
+                {t('messages.composer.confirm')}
               </button>
               {phoneVerifiedHint && (
                 <span className="text-[11px] text-amber-800 font-medium">{phoneVerifiedHint}</span>
@@ -400,26 +457,28 @@ export function ChannelMessageComposer({ candidates: externalCandidates, default
           </div>
         )}
 
-        <label className="block text-sm">
-          <span className="text-stone-600 font-medium">Message</span>
+        <div>
+          <label className="block text-xs font-semibold text-stone-600 mb-1.5">
+            {t('messages.composer.message')}
+          </label>
           <textarea
             value={body}
             onChange={(e) => setBody(e.target.value)}
             rows={channel === 'EMAIL' ? 5 : 3}
             maxLength={channel === 'SMS' ? 1600 : 4096}
-            className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 resize-y"
+            className="input-ats w-full resize-y"
             placeholder={
               channel === 'SMS'
-                ? 'Keep it short — SMS has character limits…'
+                ? t('messages.composer.placeholderSms')
                 : channel === 'WHATSAPP'
-                  ? 'WhatsApp message…'
-                  : 'Write your email…'
+                  ? t('messages.composer.placeholderWa')
+                  : t('messages.composer.placeholderEmail')
             }
           />
           {channel === 'SMS' && (
-            <span className="text-[11px] text-stone-400">{body.length}/1600</span>
+            <span className="text-[11px] text-stone-400 mt-1 block">{body.length}/1600</span>
           )}
-        </label>
+        </div>
 
         <div className="flex justify-end pt-1">
           <button
@@ -429,7 +488,7 @@ export function ChannelMessageComposer({ candidates: externalCandidates, default
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-semibold hover:bg-brand-700 disabled:opacity-50 shadow-md shadow-brand-500/20"
           >
             {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-            Send via {channel === 'EMAIL' ? 'Email' : channel === 'SMS' ? 'SMS' : 'WhatsApp'}
+            {t('messages.composer.sendVia', { channel: channelName(channel) })}
           </button>
         </div>
       </div>

@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
+import { PRODUCT_NAME } from '@/lib/product';
 
 export const metadata: Metadata = {
-  title: 'About Us - DevLumiq Suite | Our Mission & Team',
+  title: `About Us - ${PRODUCT_NAME} | Our Mission & Team`,
   description:
-    'Learn about DevLumiq Suite mission to simplify recruitment. Meet our team and discover our approach to modern hiring.'
+    `Learn about ${PRODUCT_NAME} mission to simplify recruitment. Meet our team and discover our approach to modern hiring.`
 };
 
 export default function AboutLayout({

@@ -2,6 +2,7 @@
  * RFC 6238 TOTP + backup codes (no external OTP dependency).
  */
 import { createHmac, randomBytes, timingSafeEqual, scryptSync } from 'crypto';
+import { PRODUCT_NAME } from '@/lib/product';
 
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
@@ -73,7 +74,7 @@ export function verifyTotp(
 export function buildOtpAuthUri(
   secret: string,
   accountName: string,
-  issuer = 'DevLumiq',
+  issuer = PRODUCT_NAME,
 ): string {
   const label = encodeURIComponent(`${issuer}:${accountName}`);
   const params = new URLSearchParams({

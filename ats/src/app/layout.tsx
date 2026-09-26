@@ -10,6 +10,7 @@ import { GlobalRouteLoadingBar } from '@/components/GlobalRouteLoadingBar';
 import ScrollToTop from '@/components/ScrollToTop';
 import { PwaRegister } from '@/components/PwaRegister';
 import { cleanHttpUrl, PRODUCTION_URLS } from '@/lib/platform-urls';
+import { PRODUCT_NAME } from '@/lib/product';
 import './globals.css';
 
 const APP_ORIGIN =
@@ -25,35 +26,35 @@ const jetbrainsMono = JetBrains_Mono({ variable: '--font-mono', subsets: ['latin
 
 export const metadata: Metadata = {
   title: {
-    default: 'DevLumiq Suite - Applicant Tracking System',
-    template: '%s | DevLumiq Suite',
+    default: `${PRODUCT_NAME} - Applicant Tracking System`,
+    template: `%s | ${PRODUCT_NAME}`,
   },
-  description: 'DevLumiq Suite - Modern applicant tracking system for HR teams. Candidate management, pipeline workflows, Kanban boards, analytics, and more. Start your free trial today.',
+  description: `${PRODUCT_NAME} - Modern applicant tracking system for HR teams. Candidate management, pipeline workflows, Kanban boards, analytics, and more. Start your free trial today.`,
   keywords: ['ATS', 'applicant tracking', 'recruitment software', 'HR software', 'hiring software', 'candidate management', 'job posting', 'recruitment CRM'],
-  authors: [{ name: 'DevLumiq Suite' }],
-  creator: 'DevLumiq Suite',
-  publisher: 'DevLumiq Suite',
+  authors: [{ name: PRODUCT_NAME }],
+  creator: PRODUCT_NAME,
+  publisher: PRODUCT_NAME,
   metadataBase: new URL(APP_ORIGIN),
   manifest: '/manifest.webmanifest',
   openGraph: {
     type: 'website',
     locale: 'en_US',
     url: APP_ORIGIN,
-    siteName: 'DevLumiq Suite',
-    title: 'DevLumiq Suite - Applicant Tracking System',
+    siteName: PRODUCT_NAME,
+    title: `${PRODUCT_NAME} - Applicant Tracking System`,
     description: 'Modern applicant tracking system for HR teams. Candidate management, pipeline workflows, Kanban boards, analytics, and more.',
     images: [
       {
         url: '/og-image.svg',
         width: 1200,
         height: 630,
-        alt: 'DevLumiq Suite - Applicant Tracking System',
+        alt: `${PRODUCT_NAME} - Applicant Tracking System`,
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'DevLumiq Suite - Applicant Tracking System',
+    title: `${PRODUCT_NAME} - Applicant Tracking System`,
     description: 'Modern applicant tracking system for HR teams. Start your free trial today.',
     images: ['/og-image.svg'],
     creator: '@workflow',
