@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { useLandingLocale } from "@/components/providers/LandingLocaleProvider";
 import { useLandingCms } from "@/components/providers/LandingCmsProvider";
 import { PRODUCT_NAME } from "@/lib/product";
+import LandingLocaleSwitcher from "@/components/LandingLocaleSwitcher";
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
