@@ -48,8 +48,8 @@ export type LandingCmsContent = {
 export const DEFAULT_LANDING_CMS: LandingCmsContent = {
   brandName: process.env.NEXT_PUBLIC_PRODUCT_NAME?.trim() || 'Workflow',
   primaryCtaHref: '/register',
-  secondaryCtaHref: '/demo',
-  showDemo: true,
+  secondaryCtaHref: '/register',
+  showDemo: false,
   contactEmail: 'hello@workflow.mk',
   contactPhone: '',
   contactCity: 'Skopje',

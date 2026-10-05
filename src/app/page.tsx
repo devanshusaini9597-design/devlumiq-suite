@@ -40,7 +40,7 @@ export default function Home() {
       <IndustriesSection />
       <BentoFeatures />
       {SHOW_SOURCE_LANDING && <TechStack />}
-      <ComparisonSection />
+      {SHOW_SOURCE_LANDING && <ComparisonSection />}
       <IntegrationsSection />
       <SecurityDeepDive />
       <EnterpriseFeatures />
@@ -55,12 +55,11 @@ export default function Home() {
       )}
       <CmsServices />
       <HowItWorks />
-      <WhyDevLumiq />
+      {SHOW_SOURCE_LANDING && <WhyDevLumiq />}
       <TestimonialsSection />
-      {!SHOW_SOURCE_LANDING && <Licensing />}
       {SHOW_SOURCE_LANDING && <ChangelogPreview />}
       {SHOW_SOURCE_LANDING && <Licensing />}
-      <DemoCTA />
+      {SHOW_SOURCE_LANDING && <DemoCTA />}
       <FAQ />
       <FinalCTA />
       <Footer />

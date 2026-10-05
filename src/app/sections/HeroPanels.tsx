@@ -10,6 +10,7 @@ import {
 import { fadeUp } from '@/lib/landing-animations';
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
 import { tList } from '@/lib/landing-i18n-helpers';
+import { SHOW_DEMO_LOGIN } from '@/lib/landing-mode';
 
 const atsIcons = [FolderKanban, Brain, CalendarDays, Mail, Globe, MousePointerClick];
 const hrmsIcons = [Users, Clock, DollarSign, Star, ClipboardCheck, GraduationCap];
@@ -97,8 +98,8 @@ export default function HeroPanels() {
                     </div>
                   );
                 })}
-                <a href="/demo" className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-400 hover:text-brand-300 mt-1 transition-colors group/link">
-                  {t('heroPanels.ats.demoLink')} <ArrowUpRight className="w-3 h-3 transition-transform group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" />
+                <a href={SHOW_DEMO_LOGIN ? '/demo' : '/register'} className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-400 hover:text-brand-300 mt-1 transition-colors group/link">
+                  {SHOW_DEMO_LOGIN ? t('heroPanels.ats.demoLink') : t('nav.getStarted')} <ArrowUpRight className="w-3 h-3 transition-transform group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" />
                 </a>
               </div>
 
@@ -120,8 +121,8 @@ export default function HeroPanels() {
                     </div>
                   );
                 })}
-                <a href="/demo" className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-cyan hover:text-accent-teal mt-1 transition-colors group/link">
-                  {t('heroPanels.hrms.demoLink')} <ArrowUpRight className="w-3 h-3 transition-transform group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" />
+                <a href={SHOW_DEMO_LOGIN ? '/demo' : '/register'} className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-cyan hover:text-accent-teal mt-1 transition-colors group/link">
+                  {SHOW_DEMO_LOGIN ? t('heroPanels.hrms.demoLink') : t('nav.getStarted')} <ArrowUpRight className="w-3 h-3 transition-transform group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" />
                 </a>
               </div>
             </div>

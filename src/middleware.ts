@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildContentSecurityPolicy, createCspNonce } from '@/lib/csp';
 import { safeInternalPath } from '@/lib/safe-redirect';
+import { publicRedirectOrigin } from '@/lib/platform-urls';
 
 const PLATFORM_SESSION = 'platform_session';
 
@@ -31,7 +32,8 @@ export function middleware(request: NextRequest) {
   // /super-admin is served on the landing app — no external redirect needed
   if (pathname.startsWith('/portal') || pathname.startsWith('/super-admin')) {
     if (!hasPlatformSession(request)) {
-      const login = new URL('/login', request.url);
+      const origin = publicRedirectOrigin(request.url, (name) => request.headers.get(name));
+      const login = new URL('/login', `${origin}/`);
       login.searchParams.set('redirect', safeInternalPath(pathname, '/portal'));
       return applyCsp(NextResponse.redirect(login), nonce);
     }
@@ -55,7 +57,8 @@ export function middleware(request: NextRequest) {
       return nextWithCsp(request, nonce);
     }
 
-    return applyCsp(NextResponse.redirect(new URL(redirect, request.url)), nonce);
+    const origin = publicRedirectOrigin(request.url, (name) => request.headers.get(name));
+    return applyCsp(NextResponse.redirect(new URL(redirect, `${origin}/`)), nonce);
   }
 
   return nextWithCsp(request, nonce);

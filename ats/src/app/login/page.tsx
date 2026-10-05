@@ -13,6 +13,7 @@ import { safeInternalPath } from '@/lib/safe-redirect';
 import { useToast } from '@/components/ui/Toast';
 import { email as validateEmail } from '@/lib/validation';
 import { clientBundleRegisterUrl, clientPortalUrl, clientLandingUrl } from '@/lib/platform-urls';
+import { SHOW_DEMO_LOGIN } from '@/lib/show-demo-login';
 
 const REGISTER_URL = clientBundleRegisterUrl();
 const PORTAL_URL = clientPortalUrl('/portal');
@@ -795,7 +796,7 @@ function LoginForm() {
             </form>
             )}
 
-            {/* Live Demo Access Panel — standalone-matched layout */}
+            {SHOW_DEMO_LOGIN && (
             <div className="mt-6 pt-6 border-t border-stone-100">
               <div className="rounded-2xl bg-gradient-to-br from-amber-50 via-orange-50/50 to-yellow-50 border border-amber-200/60 shadow-sm p-4 sm:p-5 overflow-hidden">
                 <div className="flex flex-col gap-3 mb-4">
@@ -853,6 +854,7 @@ function LoginForm() {
                 </div>
               </div>
             </div>
+            )}
 
             <p className="text-center mt-6 text-sm text-stone-500">
               Don&apos;t have an account?{' '}

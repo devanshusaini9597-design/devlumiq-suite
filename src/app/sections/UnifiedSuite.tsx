@@ -13,6 +13,7 @@ import {
 import { fadeUp, stagger } from '@/lib/landing-animations';
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
 import { tIndexed } from '@/lib/landing-i18n-helpers';
+import { SHOW_DEMO_LOGIN } from '@/lib/landing-mode';
 
 const stepIcons = [UserPlus, Briefcase, Building2, RefreshCw];
 
@@ -113,9 +114,15 @@ export default function UnifiedSuite() {
               {t('unifiedSuite.cta.register')}
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
             </a>
+            {SHOW_DEMO_LOGIN ? (
             <a href="/demo" className="btn-secondary text-sm group justify-center">
               {t('unifiedSuite.cta.demo')}
             </a>
+            ) : (
+            <a href="/login?redirect=/portal" className="btn-secondary text-sm group justify-center">
+              {t('nav.login')}
+            </a>
+            )}
           </div>
         </motion.div>
       </div>

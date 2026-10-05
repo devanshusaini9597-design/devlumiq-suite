@@ -10,6 +10,7 @@ import {
   isSmtpConfigured,
   sendPlatformEmail,
 } from '@/lib/platform-email';
+import { getLandingUrl } from '@/lib/platform-urls';
 
 export const PLATFORM_ROLE_LABELS: Record<string, string> = {
   OWNER: 'Owner',
@@ -20,11 +21,7 @@ export const PLATFORM_ROLE_LABELS: Record<string, string> = {
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 function landingBaseUrl() {
-  return (
-    process.env.NEXT_PUBLIC_LANDING_URL?.replace(/\/$/, '') ||
-    process.env.NEXTAUTH_URL?.replace(/\/$/, '') ||
-    'http://localhost:3000'
-  );
+  return getLandingUrl();
 }
 
 function mapMember(

@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import {
@@ -24,6 +25,7 @@ import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
 import { tList, tIndexed } from '@/lib/landing-i18n-helpers';
 import { clientAtsUrl, clientHrmsUrl } from '@/lib/platform-urls';
 import { PRODUCT_NAME } from '@/lib/product';
+import { SHOW_DEMO_LOGIN } from '@/lib/landing-mode';
 
 /** Map landing-page role ids → app demo role codes */
 const ATS_DEMO_ROLES: Record<string, string> = {
@@ -90,8 +92,15 @@ const PERK_ICON_COLORS = ['text-emerald-400', 'text-cyan-400', 'text-brand-300']
 
 export default function DemoPage() {
   const { t } = useLandingLocale();
+  const router = useRouter();
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
   const [loadingApp, setLoadingApp] = useState<'ats' | 'hrms' | null>(null);
+
+  useEffect(() => {
+    if (!SHOW_DEMO_LOGIN) router.replace('/register');
+  }, [router]);
+
+  if (!SHOW_DEMO_LOGIN) return null;
 
   const demoRoles = DEMO_ROLE_META.map((role, i) => ({
     ...role,

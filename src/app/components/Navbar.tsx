@@ -8,6 +8,7 @@ import { useLandingLocale } from "@/components/providers/LandingLocaleProvider";
 import { useLandingCms } from "@/components/providers/LandingCmsProvider";
 import { PRODUCT_NAME } from "@/lib/product";
 import LandingLocaleSwitcher from "@/components/LandingLocaleSwitcher";
+import { SHOW_DEMO_LOGIN } from "@/lib/landing-mode";
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -83,12 +84,14 @@ export default function Navbar() {
           {/* Language Switcher */}
           <LandingLocaleSwitcher />
 
+          {SHOW_DEMO_LOGIN && (
           <a
             href="/demo"
             className="text-sm font-medium text-brand-400 hover:text-brand-300 px-2 xl:px-3 py-2 transition-colors whitespace-nowrap"
           >
             {t('nav.liveDemo')}
           </a>
+          )}
           <a
             href="/login?redirect=/portal"
             className="text-sm font-medium text-white/70 hover:text-white px-2 xl:px-3 py-2 transition-colors whitespace-nowrap"
@@ -143,12 +146,14 @@ export default function Navbar() {
                 </a>
               ))}
               <div className="pt-3 border-t border-white/5 space-y-2">
+                {SHOW_DEMO_LOGIN && (
                 <a
                   href="/demo"
                   className="block px-3 py-2.5 rounded-lg text-sm font-medium text-brand-400 hover:text-brand-300 hover:bg-white/5 transition-colors"
                 >
                   {t('nav.liveDemo')}
                 </a>
+                )}
                 <a
                   href="/login?redirect=/portal"
                   className="block px-3 py-2.5 rounded-lg text-sm font-medium text-white/60 hover:text-white hover:bg-white/5 transition-colors"

@@ -104,3 +104,35 @@ export function clientAtsUrl(): string {
 export function clientHrmsUrl(): string {
   return clientPublicUrl(process.env.NEXT_PUBLIC_HRMS_URL, PRODUCTION_URLS.hrms);
 }
+
+/**
+ * Origin for absolute redirects. Never use request.url behind Apache
+ * (that is http://localhost:3000 even when the public host is workflow.mk).
+ */
+export function publicRedirectOrigin(
+  requestUrl: string,
+  header: (name: string) => string | null,
+): string {
+  const fromEnv = getLandingUrl();
+  if (fromEnv && !isLocalhostUrl(fromEnv)) return fromEnv;
+
+  const xfHost = header('x-forwarded-host')?.split(',')[0]?.trim();
+  const xfProto = header('x-forwarded-proto')?.split(',')[0]?.trim() || 'https';
+  if (xfHost && !isLocalhostUrl(xfHost)) {
+    return `${xfProto === 'http' ? 'https' : xfProto}://${xfHost}`.replace(/\/$/, '');
+  }
+
+  const host = header('host');
+  if (host && !isLocalhostUrl(host)) {
+    return `https://${host}`.replace(/\/$/, '');
+  }
+
+  try {
+    const origin = new URL(requestUrl).origin;
+    if (!isLocalhostUrl(origin)) return origin.replace(/\/$/, '');
+  } catch {
+    /* ignore */
+  }
+
+  return PRODUCTION_URLS.landing;
+}

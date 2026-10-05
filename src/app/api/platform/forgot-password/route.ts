@@ -3,13 +3,10 @@ import { randomBytes } from 'crypto';
 import { prisma } from '@/lib/blog-db';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { sendPlatformEmail, buildPasswordResetEmail, isSmtpConfigured } from '@/lib/platform-email';
+import { getLandingUrl } from '@/lib/platform-urls';
 
 function landingBase(): string {
-  return (
-    process.env.NEXT_PUBLIC_LANDING_URL ||
-    process.env.NEXT_PUBLIC_APP_URL ||
-    'https://workflow.mk'
-  ).replace(/\/$/, '');
+  return getLandingUrl();
 }
 
 const GENERIC =

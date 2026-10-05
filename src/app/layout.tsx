@@ -16,9 +16,10 @@ export const metadata: Metadata = {
   description:
     "Hire in ATS and manage people in HRMS from one workspace. Self-serve signup, Super Admin control plane, Macedonian and English.",
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_LANDING_URL ||
-      process.env.NEXT_PUBLIC_APP_URL ||
-      "https://workflow.mk",
+    process.env.NEXT_PUBLIC_LANDING_URL &&
+      !/localhost|127\.0\.0\.1/i.test(process.env.NEXT_PUBLIC_LANDING_URL)
+      ? process.env.NEXT_PUBLIC_LANDING_URL
+      : "https://workflow.mk",
   ),
   keywords: [
     "HRMS",

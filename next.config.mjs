@@ -25,6 +25,7 @@ const nextConfig = {
   env: {
     NEXT_PUBLIC_ATS_URL: process.env.NEXT_PUBLIC_ATS_URL ?? 'https://ats.workflow.mk',
     NEXT_PUBLIC_HRMS_URL: process.env.NEXT_PUBLIC_HRMS_URL ?? 'https://hr.workflow.mk',
+    NEXT_PUBLIC_LANDING_URL: process.env.NEXT_PUBLIC_LANDING_URL ?? 'https://workflow.mk',
   },
   images: {
     remotePatterns: [
