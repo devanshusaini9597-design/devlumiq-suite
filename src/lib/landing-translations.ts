@@ -195,7 +195,7 @@ const baseMk: TranslationMap = {
   'blogPage.allPosts': 'Сите написи',
   'blogPage.backToBlog': 'Назад кон блогот',
   'blogPage.allPostsLink': 'Сите написи',
-  'blogPage.writtenBy': 'Workflow тим'
+  'blogPage.writtenBy': 'Workflow тим',
   'blogPage.sampleNotice': 'Примерна содржина — уредете или заменете во /admin/blog',
   'blogPage.relatedPosts': 'Поврзани написи',
   'blogPage.readArticle': 'Прочитај напис',
