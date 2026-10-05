@@ -22,6 +22,9 @@ const nextConfig = {
   // Keep tracing inside hrms/ when monorepo root also has a lockfile
   outputFileTracingRoot: path.join(__dirname),
   reactStrictMode: true,
+  env: {
+    NEXT_PUBLIC_SHOW_DEMO_LOGIN: 'false',
+  },
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: 'lh3.googleusercontent.com' },

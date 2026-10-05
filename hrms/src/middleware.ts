@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getLandingUrl } from "@/lib/platform-urls";
+import { publicRedirectOrigin, PRODUCTION_URLS } from "@/lib/platform-urls";
 import { buildContentSecurityPolicy, createCspNonce } from "@/lib/csp";
+
+function landingOrigin(request: NextRequest) {
+  return publicRedirectOrigin(request.url, (n) => request.headers.get(n), PRODUCTION_URLS.landing);
+}
+
+function appOrigin(request: NextRequest) {
+  return publicRedirectOrigin(request.url, (n) => request.headers.get(n), PRODUCTION_URLS.hrms);
+}
 
 // HRMS route protection + legacy redirects
 // - Marketing site continues to live at `/` (untouched)
@@ -85,7 +93,7 @@ function getDefaultRouteForRole(role: string, request: NextRequest): string {
   if (role === 'SUPER_ADMIN') {
     const isDemo = request.cookies.get('demo_mode')?.value === 'true';
     if (isDemo) return '/hrms/dashboard';
-    return `${getLandingUrl(request.nextUrl.origin)}/super-admin`;
+    return `${landingOrigin(request)}/super-admin`;
   }
   return "/hrms/dashboard";
 }
@@ -116,7 +124,7 @@ function runMiddleware(request: NextRequest) {
 
   // Unified platform: redirect legacy super-admin to landing command center
   if (pathname.startsWith('/super-admin') || pathname.startsWith('/api/super-admin')) {
-    const landing = getLandingUrl(request.nextUrl.origin);
+    const landing = landingOrigin(request);
     if (pathname.startsWith('/api/')) {
       return applyCsp(
         NextResponse.json(
@@ -154,31 +162,31 @@ function runMiddleware(request: NextRequest) {
 
   // Legacy dashboard → HRMS dashboard (covers /dashboard and any subpath)
   if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) {
-    return applyCsp(NextResponse.redirect(new URL("/hrms/dashboard", request.url)), nonce);
+    return applyCsp(NextResponse.redirect(new URL("/hrms/dashboard", `${appOrigin(request)}/`)), nonce);
   }
 
   // Bare /hrms path → redirect to dashboard (no page.tsx exists for bare /hrms)
   if (pathname === "/hrms") {
-    return applyCsp(NextResponse.redirect(new URL("/hrms/dashboard", request.url)), nonce);
+    return applyCsp(NextResponse.redirect(new URL("/hrms/dashboard", `${appOrigin(request)}/`)), nonce);
   }
 
   // Unified platform: operator bootstrap lives on the landing app (single
   // platform identity). The legacy per-app /setup bootstrap API is retired.
   if (pathname === "/setup") {
-    const landing = getLandingUrl(request.nextUrl.origin);
+    const landing = landingOrigin(request);
     return applyCsp(NextResponse.redirect(`${landing}/setup`), nonce);
   }
 
   // Canonicalise old `/hrms/login` and `/hrms/signup` to `/login` and landing `/register`
   if (pathname === "/hrms/login") {
-    return applyCsp(NextResponse.redirect(new URL("/login", request.url)), nonce);
+    return applyCsp(NextResponse.redirect(new URL("/login", `${appOrigin(request)}/`)), nonce);
   }
   if (pathname === "/hrms/signup" || pathname === "/signup") {
-    const landing = getLandingUrl(request.nextUrl.origin);
+    const landing = landingOrigin(request);
     return applyCsp(NextResponse.redirect(`${landing}/register`), nonce);
   }
   if (pathname === "/hrms/forgot-password") {
-    return applyCsp(NextResponse.redirect(new URL("/forgot-password", request.url)), nonce);
+    return applyCsp(NextResponse.redirect(new URL("/forgot-password", `${appOrigin(request)}/`)), nonce);
   }
 
   // ── Super Admin guard (legacy — unreachable; /super-admin redirects above) ─
@@ -195,7 +203,7 @@ function runMiddleware(request: NextRequest) {
     // a verified exchange; missing hrms_session → login redirect below.
 
     if (!sessionValue || sessionValue.trim() === "") {
-      const loginUrl = new URL("/login", request.url);
+      const loginUrl = new URL("/login", `${appOrigin(request)}/`);
       loginUrl.searchParams.set("redirect", pathname);
       return applyCsp(NextResponse.redirect(loginUrl), nonce);
     }
@@ -222,7 +230,7 @@ function runMiddleware(request: NextRequest) {
         }
       } else if (!allowedPage) {
         return applyCsp(
-          NextResponse.redirect(new URL("/hrms/settings?mfa=1", request.url)),
+          NextResponse.redirect(new URL("/hrms/settings?mfa=1", `${appOrigin(request)}/`)),
           nonce,
         );
       }
@@ -241,10 +249,10 @@ function runMiddleware(request: NextRequest) {
         const target =
           defaultRoute.startsWith('http://') || defaultRoute.startsWith('https://')
             ? defaultRoute
-            : new URL(defaultRoute, request.url);
+            : new URL(defaultRoute, `${appOrigin(request)}/`);
         return applyCsp(NextResponse.redirect(target), nonce);
       } catch {
-        return applyCsp(NextResponse.redirect(new URL('/hrms/dashboard', request.url)), nonce);
+        return applyCsp(NextResponse.redirect(new URL('/hrms/dashboard', `${appOrigin(request)}/`)), nonce);
       }
     }
   }

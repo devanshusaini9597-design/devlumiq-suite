@@ -18,6 +18,7 @@ import {
 import Navbar from '@/app/components/Navbar';
 import Footer from '@/app/components/Footer';
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
+import { SHOW_DEMO_LOGIN } from '@/lib/landing-mode';
 import { fadeUp } from '@/lib/landing-animations';
 import { pickBlogLocale } from '@/lib/blog-i18n';
 import type { PublishedBlogPost } from '@/lib/blog-posts';
@@ -286,10 +287,16 @@ export default function BlogPostPageClient({
                 {t('blogPage.ctaRegister')}
                 <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
               </a>
+              {SHOW_DEMO_LOGIN ? (
               <a href="/demo" className="btn-secondary text-base group">
                 <Play className="w-5 h-5 transition-transform duration-300 group-hover:scale-110" />
                 {t('blogPage.ctaDemo')}
               </a>
+              ) : (
+              <a href="/pricing" className="btn-secondary text-base group">
+                {t('pricing.cta')}
+              </a>
+              )}
             </div>
           </motion.div>
         </div>

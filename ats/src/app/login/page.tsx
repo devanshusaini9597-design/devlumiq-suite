@@ -242,6 +242,7 @@ function LoginForm() {
   const [useBackupCode, setUseBackupCode] = useState(false);
 
   useEffect(() => {
+    if (!SHOW_DEMO_LOGIN) return;
     fetch('/api/auth/demo', { credentials: 'include' })
       .then((res) => res.json())
       .then((data) => {
@@ -447,9 +448,9 @@ function LoginForm() {
   }, [redirectPath, t, toast]);
 
   useEffect(() => {
+    if (!SHOW_DEMO_LOGIN) return;
     if (emailParam) {
       setEmail(emailParam);
-      if (!password) setPassword('Demo@1234');
       return;
     }
     if (demoParam) {
@@ -457,7 +458,6 @@ function LoginForm() {
       const roleConfig = demoRoles.find((r) => r.role === role) ?? FALLBACK_DEMO_ROLES.find((r) => r.role === role);
       if (roleConfig) {
         setEmail(roleConfig.email);
-        setPassword('Demo@1234');
       }
     }
   }, [demoParam, emailParam, demoRoles]);
@@ -811,10 +811,6 @@ function LoginForm() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-amber-100 font-mono text-[11px] sm:text-xs w-fit max-w-full">
-                    <span className="text-stone-400 flex-shrink-0">pw:</span>
-                    <span className="font-semibold text-amber-700 truncate">Demo@1234</span>
-                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 xs:grid-cols-3 gap-2 sm:gap-2.5">
@@ -831,7 +827,7 @@ function LoginForm() {
                         disabled={isSubmitting}
                         whileTap={{ scale: isSubmitting ? 1 : 0.95 }}
                         whileHover={{ scale: isSubmitting ? 1 : 1.02 }}
-                        title={`Sign in as ${ui.label}\n${dr.email}`}
+                        title={`Sign in as ${ui.label}`}
                         className={`flex flex-col items-center justify-center gap-1.5 sm:gap-2 py-2.5 sm:py-3 px-1.5 sm:px-2 rounded-xl border-2 transition-all duration-200 min-w-0 ${
                           isSubmitting && !isLoadingThis
                             ? 'opacity-40 cursor-not-allowed border-transparent'

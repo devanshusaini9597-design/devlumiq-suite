@@ -130,6 +130,10 @@ export default function TermsPage() {
                 {t('termsPage.sections.7.body')}
               </p>
             </div>
+
+            <p className="text-xs text-white/35 leading-relaxed border-t border-white/10 pt-6">
+              {t('termsPage.disclaimer')}
+            </p>
           </motion.div>
         </div>
       </section>

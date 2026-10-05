@@ -113,6 +113,10 @@ export default function PrivacyPage() {
                 {t('privacyPage.sections.5.body')}
               </p>
             </div>
+
+            <p className="text-xs text-white/35 leading-relaxed border-t border-white/10 pt-6">
+              {t('privacyPage.disclaimer')}
+            </p>
           </motion.div>
         </div>
       </section>

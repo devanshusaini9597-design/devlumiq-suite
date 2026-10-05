@@ -37,10 +37,18 @@ This build is configured as a **multi-tenant SaaS suite** (landing + ATS + HRMS)
    - `NEXT_PUBLIC_ATS_URL=https://ats.workflow.mk`
    - `NEXT_PUBLIC_HRMS_URL=https://hr.workflow.mk`
    - `SESSION_COOKIE_DOMAIN=.workflow.mk`
-7. HRMS: `HRMS_DEFAULT_BILLING_MODE=SAAS`
-8. Run setup / `db push` per app (MySQL path — do not use Postgres-only migrations).
-9. Bootstrap Super Admin: `https://workflow.mk/setup`
-10. Configure SMTP on all apps.
+   - Auth redirects ignore `http://localhost:300x` behind Apache. After pulling this code you must **rebuild** landing (`next build`) then restart. A systemd restart of an old `.next` bundle is not enough.
+   - Optional Apache: `ProxyPreserveHost On` plus `RequestHeader set X-Forwarded-Proto "https"` and `RequestHeader set X-Forwarded-Host "workflow.mk"`
+7. SMTP on **all three** app `.env` files (do not commit the mailbox password):
+   - `SMTP_HOST=mail.workflow.mk`
+   - `SMTP_PORT=465`
+   - `SMTP_SECURE=true`
+   - `SMTP_USER=admin@workflow.mk`
+   - `SMTP_PASS=<mailbox password>`
+   - `SMTP_FROM=admin@workflow.mk`
+8. HRMS: `HRMS_DEFAULT_BILLING_MODE=SAAS`
+9. Run setup / `db push` per app (MySQL path — do not use Postgres-only migrations).
+10. Bootstrap Super Admin: `https://workflow.mk/setup`
 11. Stripe (test first), then live.
 
 ## Stripe (MKD) checklist

@@ -35,7 +35,7 @@ export function middleware(request: NextRequest) {
       const origin = publicRedirectOrigin(request.url, (name) => request.headers.get(name));
       const login = new URL('/login', `${origin}/`);
       login.searchParams.set('redirect', safeInternalPath(pathname, '/portal'));
-      return applyCsp(NextResponse.redirect(login), nonce);
+      return applyCsp(NextResponse.redirect(login, 307), nonce);
     }
   }
 
@@ -58,7 +58,7 @@ export function middleware(request: NextRequest) {
     }
 
     const origin = publicRedirectOrigin(request.url, (name) => request.headers.get(name));
-    return applyCsp(NextResponse.redirect(new URL(redirect, `${origin}/`)), nonce);
+    return applyCsp(NextResponse.redirect(new URL(redirect, `${origin}/`), 307), nonce);
   }
 
   return nextWithCsp(request, nonce);

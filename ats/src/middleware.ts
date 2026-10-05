@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getLandingUrl } from '@/lib/platform-urls';
+import { publicRedirectOrigin, PRODUCTION_URLS } from '@/lib/platform-urls';
 import { buildContentSecurityPolicy, createCspNonce } from '@/lib/csp';
+
+function landingOrigin(request: NextRequest) {
+  return publicRedirectOrigin(request.url, (n) => request.headers.get(n), PRODUCTION_URLS.landing);
+}
+
+function appOrigin(request: NextRequest) {
+  return publicRedirectOrigin(request.url, (n) => request.headers.get(n), PRODUCTION_URLS.ats);
+}
 
 function applyCsp(
   response: NextResponse,
@@ -201,7 +209,7 @@ export async function middleware(request: NextRequest) {
   // Unified suite: standalone ATS signup disabled — use landing /register
   if (pathname === '/signup') {
     return applyCsp(
-      NextResponse.redirect(`${getLandingUrl(request.nextUrl.origin)}/register`),
+      NextResponse.redirect(`${landingOrigin(request)}/register`),
       nonce,
     );
   }
@@ -229,14 +237,14 @@ export async function middleware(request: NextRequest) {
 
   // Unified platform: redirect legacy super-admin to landing command center
   if (pathname.startsWith('/super-admin')) {
-    const landing = getLandingUrl(request.nextUrl.origin);
+    const landing = landingOrigin(request);
     return applyCsp(NextResponse.redirect(`${landing}/super-admin`), nonce);
   }
 
   // Unified platform: operator bootstrap lives on the landing app (single
   // platform identity). The legacy per-app /setup bootstrap API is retired.
   if (pathname === '/setup') {
-    const landing = getLandingUrl(request.nextUrl.origin);
+    const landing = landingOrigin(request);
     return applyCsp(NextResponse.redirect(`${landing}/setup`), nonce);
   }
 
@@ -263,7 +271,7 @@ export async function middleware(request: NextRequest) {
 
   if (!session) {
     if (isDashboard) {
-      const loginUrl = new URL('/login', request.url);
+      const loginUrl = new URL('/login', `${appOrigin(request)}/`);
       loginUrl.searchParams.set('redirect', pathname);
       return applyCsp(NextResponse.redirect(loginUrl), nonce);
     }
@@ -285,21 +293,21 @@ export async function middleware(request: NextRequest) {
   const adminOnlyPaths = ['/dashboard/settings/users', '/dashboard/settings/audit-log'];
   const isAdminOnly = adminOnlyPaths.some((p) => pathname.startsWith(p));
   if (isAdminOnly && !['ADMIN', 'SUPER_ADMIN'].includes(role)) {
-    return applyCsp(NextResponse.redirect(new URL('/dashboard', request.url)), nonce);
+    return applyCsp(NextResponse.redirect(new URL('/dashboard', `${appOrigin(request)}/`)), nonce);
   }
 
   const managersOnlyPaths = ['/dashboard/settings'];
   const isManagersOnly = managersOnlyPaths.some((p) => pathname.startsWith(p));
   const managerRoles = ['ADMIN', 'RECRUITER', 'HIRING_MANAGER'];
   if (isManagersOnly && !managerRoles.includes(role)) {
-    return applyCsp(NextResponse.redirect(new URL('/dashboard', request.url)), nonce);
+    return applyCsp(NextResponse.redirect(new URL('/dashboard', `${appOrigin(request)}/`)), nonce);
   }
 
   const analyticsOnlyPaths = ['/dashboard/analytics', '/dashboard/reports'];
   const isAnalyticsOnly = analyticsOnlyPaths.some((p) => pathname.startsWith(p));
   const analyticsRoles = ['ADMIN', 'RECRUITER', 'HIRING_MANAGER', 'VIEWER'];
   if (isAnalyticsOnly && !analyticsRoles.includes(role)) {
-    return applyCsp(NextResponse.redirect(new URL('/dashboard', request.url)), nonce);
+    return applyCsp(NextResponse.redirect(new URL('/dashboard', `${appOrigin(request)}/`)), nonce);
   }
 
   // Org MFA policy: until enrolled, only allow settings + MFA APIs + logout
@@ -313,7 +321,7 @@ export async function middleware(request: NextRequest) {
     if (!allowed) {
       if (isDashboard) {
         return applyCsp(
-          NextResponse.redirect(new URL('/dashboard/settings?mfa=1', request.url)),
+          NextResponse.redirect(new URL('/dashboard/settings?mfa=1', `${appOrigin(request)}/`)),
           nonce,
         );
       }

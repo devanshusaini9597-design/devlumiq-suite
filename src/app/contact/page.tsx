@@ -24,7 +24,7 @@ const fadeUp = {
   }),
 };
 
-const SUBJECT_VALUES = ['licensing', 'technical', 'customization', 'enterprise', 'other'];
+const SUBJECT_VALUES = ['billing', 'technical', 'onboarding', 'enterprise', 'other'];
 
 export default function ContactPage() {
   const { t } = useLandingLocale();

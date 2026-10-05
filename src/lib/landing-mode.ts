@@ -1,14 +1,17 @@
 /**
- * Homepage mode. Default is commercial SaaS (workflow.mk).
- * Set NEXT_PUBLIC_SHOW_SOURCE_LANDING=true to restore Codester/source-license sections.
+ * Homepage mode. This product is the customer SaaS (workflow.mk).
+ * Source-license / Codester storefront sections stay off in production.
  */
 import { DEFAULT_LANDING_CMS, type LandingCmsContent } from '@/lib/landing-cms-model';
 
 export const SHOW_SOURCE_LANDING =
+  process.env.NODE_ENV !== 'production' &&
   process.env.NEXT_PUBLIC_SHOW_SOURCE_LANDING === 'true';
 
-/** Seeded demo logins / public "Try demo" CTAs. Off in production SaaS builds. */
-export const SHOW_DEMO_LOGIN = process.env.NEXT_PUBLIC_SHOW_DEMO_LOGIN === 'true';
+/** Seeded demo logins / public "Try demo" CTAs. Always off in production SaaS. */
+export const SHOW_DEMO_LOGIN =
+  process.env.NODE_ENV !== 'production' &&
+  process.env.NEXT_PUBLIC_SHOW_DEMO_LOGIN === 'true';
 
 /** Public marketing site: ignore stored script-shop CMS copy. */
 export function publicSaaSLandingContent(raw: LandingCmsContent): LandingCmsContent {

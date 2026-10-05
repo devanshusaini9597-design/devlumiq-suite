@@ -305,7 +305,7 @@ export class SlackClient {
             value,
             short: true,
           })) : undefined,
-          footer: 'DevLumiq Security',
+          footer: 'Workflow Security',
           ts: Math.floor(opts.timestamp.getTime() / 1000),
         },
       ],

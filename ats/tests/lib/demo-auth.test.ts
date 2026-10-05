@@ -15,10 +15,10 @@ describe('demoAuthEnabled', () => {
     expect(demoAuthEnabled()).toBe(false);
   });
 
-  it('is enabled in production only when explicitly true', () => {
+  it('stays disabled in production even if ALLOW_DEMO_LOGIN is true', () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('ALLOW_DEMO_LOGIN', 'true');
-    expect(demoAuthEnabled()).toBe(true);
+    expect(demoAuthEnabled()).toBe(false);
   });
 
   it('is enabled in development when unset', () => {

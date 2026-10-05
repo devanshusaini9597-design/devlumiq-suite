@@ -16,6 +16,16 @@ const securityHeaders = [
   // CSP is set per-request in middleware with a script nonce (no 'unsafe-inline' for scripts).
 ];
 
+const isLocalhostUrl = (value) =>
+  typeof value === 'string' && /localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0/i.test(value);
+
+const publicOrDefault = (value, fallback) => {
+  if (process.env.NODE_ENV !== 'production') {
+    return (value || fallback).replace(/\/$/, '');
+  }
+  return value && !isLocalhostUrl(value) ? value.replace(/\/$/, '') : fallback;
+};
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
@@ -23,9 +33,11 @@ const nextConfig = {
   reactStrictMode: true,
   serverExternalPackages: ['isomorphic-dompurify', 'jsdom'],
   env: {
-    NEXT_PUBLIC_ATS_URL: process.env.NEXT_PUBLIC_ATS_URL ?? 'https://ats.workflow.mk',
-    NEXT_PUBLIC_HRMS_URL: process.env.NEXT_PUBLIC_HRMS_URL ?? 'https://hr.workflow.mk',
-    NEXT_PUBLIC_LANDING_URL: process.env.NEXT_PUBLIC_LANDING_URL ?? 'https://workflow.mk',
+    NEXT_PUBLIC_ATS_URL: publicOrDefault(process.env.NEXT_PUBLIC_ATS_URL, 'https://ats.workflow.mk'),
+    NEXT_PUBLIC_HRMS_URL: publicOrDefault(process.env.NEXT_PUBLIC_HRMS_URL, 'https://hr.workflow.mk'),
+    NEXT_PUBLIC_LANDING_URL: publicOrDefault(process.env.NEXT_PUBLIC_LANDING_URL, 'https://workflow.mk'),
+    NEXT_PUBLIC_SHOW_SOURCE_LANDING: 'false',
+    NEXT_PUBLIC_SHOW_DEMO_LOGIN: 'false',
   },
   images: {
     remotePatterns: [
@@ -45,6 +57,12 @@ const nextConfig = {
   },
   eslint: {
     ignoreDuringBuilds: process.env.CI === 'true',
+  },
+  async redirects() {
+    return [
+      { source: '/demo', destination: '/register', permanent: false },
+      { source: '/docs', destination: '/features', permanent: false },
+    ];
   },
   async headers() {
     return [

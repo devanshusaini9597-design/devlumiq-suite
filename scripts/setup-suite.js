@@ -88,7 +88,7 @@ function configureEnvs(config, secrets) {
     'SUPER_ADMIN_BOOTSTRAP_SECRET', 'NEXT_PUBLIC_APP_URL', 'NEXT_PUBLIC_ATS_URL', 'NEXT_PUBLIC_HRMS_URL',
     'NEXT_PUBLIC_LANDING_URL', 'HRMS_INTERNAL_URL', 'ATS_URL', 'ATS_INTERNAL_URL', 'BLOG_ADMIN_PASSWORD',
     'PLATFORM_SESSION_SECRET', 'PLATFORM_SERVICE_SECRET', 'SESSION_COOKIE_DOMAIN', 'PLATFORM_INSTALL_ID',
-    'NEXT_PUBLIC_PRODUCT_NAME', 'NEXT_PUBLIC_SHOW_SOURCE_LANDING', 'FROM_NAME', 'HRMS_DEFAULT_BILLING_MODE'];
+    'NEXT_PUBLIC_PRODUCT_NAME', 'NEXT_PUBLIC_SHOW_SOURCE_LANDING', 'NEXT_PUBLIC_SHOW_DEMO_LOGIN', 'ALLOW_DEMO_LOGIN', 'FROM_NAME', 'HRMS_DEFAULT_BILLING_MODE'];
 
   // Landing
   mergeEnvFile({
@@ -102,6 +102,8 @@ function configureEnvs(config, secrets) {
       NEXT_PUBLIC_LANDING_URL: urls.landing,
       NEXT_PUBLIC_PRODUCT_NAME: suiteName,
       NEXT_PUBLIC_SHOW_SOURCE_LANDING: 'false',
+      NEXT_PUBLIC_SHOW_DEMO_LOGIN: 'false',
+      ALLOW_DEMO_LOGIN: 'false',
       ATS_INTERNAL_URL: urls.ats,
       HRMS_INTERNAL_URL: urls.hrms,
       HRMS_SYNC_SECRET: secrets.hrmsSyncSecret,
@@ -142,6 +144,8 @@ function configureEnvs(config, secrets) {
       SUPER_ADMIN_BOOTSTRAP_SECRET: secrets.superAdminBootstrapSecret,
       SESSION_COOKIE_DOMAIN: config.cookieDomain || '',
       FROM_NAME: atsName,
+      NEXT_PUBLIC_SHOW_DEMO_LOGIN: 'false',
+      ALLOW_DEMO_LOGIN: 'false',
     },
   });
   console.log('✓ ATS .env');
@@ -167,6 +171,8 @@ function configureEnvs(config, secrets) {
       SESSION_COOKIE_DOMAIN: config.cookieDomain || '',
       HRMS_DEFAULT_BILLING_MODE: 'SAAS',
       FROM_NAME: hrmsName,
+      NEXT_PUBLIC_SHOW_DEMO_LOGIN: 'false',
+      ALLOW_DEMO_LOGIN: 'false',
     },
   });
   console.log('✓ HRMS .env');
@@ -190,7 +196,6 @@ function printDone(config, secrets) {
   console.log('║   Unified login:         /login                           ║');
   console.log('║   Super Admin:           /setup then /super-admin         ║');
   console.log('║   Blog admin:            /admin/login                       ║');
-  console.log('║   Demo password:         Demo@1234                          ║');
   console.log(`║   Install ID:            ${String(secrets.platformInstallId || '').slice(0, 16).padEnd(40)}║`);
   console.log('║   Client license: set PLATFORM_LICENSE_KEY + HUB_URL        ║');
   console.log('╠══════════════════════════════════════════════════════════╣');

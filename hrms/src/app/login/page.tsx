@@ -50,8 +50,6 @@ import { PRODUCT_NAME } from "@/lib/product";
 
 // --- End Imports -----------------------------------------------------------
 
-const DEMO_PASSWORD = "Demo@1234";
-
 const DEMO_ROLE_UI: Record<
   HrmsRole,
   { icon: React.ElementType; tone: string; short: string }
@@ -315,6 +313,7 @@ function LoginForm() {
   const [useBackupCode, setUseBackupCode] = useState(false);
 
   useEffect(() => {
+    if (!SHOW_DEMO_LOGIN) return;
     fetch("/api/auth/demo", { credentials: "include" })
       .then((res) => res.json())
       .then((data) => {
@@ -348,9 +347,9 @@ function LoginForm() {
   }, []);
 
   useEffect(() => {
+    if (!SHOW_DEMO_LOGIN) return;
     if (emailParam) {
       setEmail(emailParam);
-      if (!password) setPassword(DEMO_PASSWORD);
       return;
     }
     if (demoParam) {
@@ -364,10 +363,9 @@ function LoginForm() {
         : demoUsers.find((u) => u.role === "HR_ADMIN");
       if (demoUser) {
         setEmail(demoUser.email);
-        setPassword(DEMO_PASSWORD);
       }
     }
-  }, [demoParam, emailParam, demoUsers, password]);
+  }, [demoParam, emailParam, demoUsers]);
 
   const verifyMfa = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1087,10 +1085,6 @@ function LoginForm() {
                         {t("login.demoSubtitle")}
                       </p>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-amber-100 font-mono text-[11px] sm:text-xs w-fit max-w-full">
-                    <span className="text-stone-400 flex-shrink-0">pw:</span>
-                    <span className="font-semibold text-amber-700 truncate">{DEMO_PASSWORD}</span>
                   </div>
                 </div>
 

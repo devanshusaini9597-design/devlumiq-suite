@@ -65,7 +65,7 @@ export function getLandingUrl(requestOrigin?: string): string {
   return resolvePublicUrl(
     process.env.NEXT_PUBLIC_LANDING_URL || process.env.LANDING_URL,
     PRODUCTION_URLS.landing,
-    requestOrigin,
+    requestOrigin && !isLocalhostUrl(requestOrigin) ? requestOrigin : undefined,
   );
 }
 
@@ -85,11 +85,15 @@ export function getHrmsUrl(requestOrigin?: string): string {
   );
 }
 
-/** Client-side: never use localhost URLs in production builds */
+/** Client-side: never use localhost URLs on a public host */
 export function clientPublicUrl(envValue: string | undefined, fallback: string): string {
   const trimmed = sanitizeEnvValue(envValue);
+  const browserHost = typeof window !== 'undefined' ? window.location.hostname : '';
+  const onPublicHost = Boolean(browserHost && !isLocalhostUrl(browserHost));
   if (trimmed && !isLocalhostUrl(trimmed)) return trimmed.replace(/\/$/, '');
-  if (process.env.NODE_ENV === 'production') return fallback.replace(/\/$/, '');
+  if (process.env.NODE_ENV === 'production' || onPublicHost) {
+    return fallback.replace(/\/$/, '');
+  }
   return (trimmed || fallback).replace(/\/$/, '');
 }
 
@@ -106,33 +110,43 @@ export function clientHrmsUrl(): string {
 }
 
 /**
- * Origin for absolute redirects. Never use request.url behind Apache
- * (that is http://localhost:3000 even when the public host is workflow.mk).
+ * Origin for browser redirects (middleware 307s).
+ *
+ * Behind Apache, request.url / Host is http://localhost:3000 even when the
+ * visitor used https://workflow.mk. Never send that loopback address to clients.
  */
 export function publicRedirectOrigin(
   requestUrl: string,
   header: (name: string) => string | null,
+  fallback: string = PRODUCTION_URLS.landing,
 ): string {
-  const fromEnv = getLandingUrl();
-  if (fromEnv && !isLocalhostUrl(fromEnv)) return fromEnv;
+  const xfHost = header('x-forwarded-host')?.split(',')[0]?.trim() || '';
+  const host = header('host')?.split(',')[0]?.trim() || '';
+  const xfProto = header('x-forwarded-proto')?.split(',')[0]?.trim() || '';
+  const proxied = Boolean(xfHost || xfProto || header('x-forwarded-for') || header('x-real-ip'));
 
-  const xfHost = header('x-forwarded-host')?.split(',')[0]?.trim();
-  const xfProto = header('x-forwarded-proto')?.split(',')[0]?.trim() || 'https';
-  if (xfHost && !isLocalhostUrl(xfHost)) {
-    return `${xfProto === 'http' ? 'https' : xfProto}://${xfHost}`.replace(/\/$/, '');
+  const publicHost =
+    (xfHost && !isLocalhostUrl(xfHost) && xfHost) ||
+    (host && !isLocalhostUrl(host) && host) ||
+    '';
+
+  if (publicHost) {
+    return `https://${publicHost}`.replace(/\/$/, '');
   }
 
-  const host = header('host');
-  if (host && !isLocalhostUrl(host)) {
-    return `https://${host}`.replace(/\/$/, '');
+  const env = sanitizeEnvValue(process.env.LANDING_URL || process.env.NEXT_PUBLIC_LANDING_URL);
+  if (env && !isLocalhostUrl(env) && fallback === PRODUCTION_URLS.landing) {
+    return env.replace(/\/$/, '');
   }
 
-  try {
-    const origin = new URL(requestUrl).origin;
-    if (!isLocalhostUrl(origin)) return origin.replace(/\/$/, '');
-  } catch {
-    /* ignore */
+  if (!proxied && process.env.NODE_ENV !== 'production') {
+    try {
+      const origin = new URL(requestUrl).origin;
+      if (isLocalhostUrl(origin)) return origin.replace(/\/$/, '');
+    } catch {
+      if (host && isLocalhostUrl(host)) return `http://${host}`;
+    }
   }
 
-  return PRODUCTION_URLS.landing;
+  return fallback.replace(/\/$/, '');
 }

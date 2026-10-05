@@ -1,12 +1,13 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { Package, Settings, Code2, Rocket } from 'lucide-react';
+import { UserPlus, Briefcase, Building2, Rocket } from 'lucide-react';
 import { fadeUp, stagger } from '@/lib/landing-animations';
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
 import { useLandingCms } from '@/components/providers/LandingCmsProvider';
+import { SHOW_SOURCE_LANDING } from '@/lib/landing-mode';
 
-const stepIcons = [Package, Settings, Code2, Rocket];
+const stepIcons = [UserPlus, Briefcase, Building2, Rocket];
 
 export default function HowItWorks() {
   const { t } = useLandingLocale();
@@ -14,8 +15,12 @@ export default function HowItWorks() {
   const steps = stepIcons.map((icon, i) => ({
     step: t(`howItWorks.steps.${i}.step`),
     icon,
-    title: cmsSteps[i]?.title || t(`howItWorks.steps.${i}.title`),
-    desc: cmsSteps[i]?.description || t(`howItWorks.steps.${i}.desc`),
+    title: SHOW_SOURCE_LANDING
+      ? cmsSteps[i]?.title || t(`howItWorks.steps.${i}.title`)
+      : t(`howItWorks.steps.${i}.title`),
+    desc: SHOW_SOURCE_LANDING
+      ? cmsSteps[i]?.description || t(`howItWorks.steps.${i}.desc`)
+      : t(`howItWorks.steps.${i}.desc`),
   }));
 
   return (

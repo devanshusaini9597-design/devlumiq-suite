@@ -5,6 +5,7 @@ import { Zap, Play, ArrowRight } from 'lucide-react';
 import { fadeUp } from '@/lib/landing-animations';
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
 import { useLandingCms } from '@/components/providers/LandingCmsProvider';
+import { SHOW_DEMO_LOGIN } from '@/lib/landing-mode';
 
 export default function FinalCTA() {
   const { t } = useLandingLocale();
@@ -34,11 +35,15 @@ export default function FinalCTA() {
               {copy.ctaPrimary || t('finalCTA.start')}
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
             </a>
-            {content.showDemo && (
-            <a href={content.secondaryCtaHref || '/demo'} className="btn-secondary text-base group">
+            {SHOW_DEMO_LOGIN && content.showDemo ? (
+            <a href={content.secondaryCtaHref || '/register'} className="btn-secondary text-base group">
               <Play className="w-5 h-5 transition-transform duration-300 group-hover:scale-110" />
               {copy.ctaSecondary || t('finalCTA.demo')}
               <span className="ml-1 px-2 py-0.5 text-[10px] font-bold bg-brand-500/20 text-brand-300 rounded-full">{t('finalCTA.noSignup')}</span>
+            </a>
+            ) : (
+            <a href="/pricing" className="btn-secondary text-base group">
+              {copy.ctaSecondary || t('pricing.title')}
             </a>
             )}
           </div>

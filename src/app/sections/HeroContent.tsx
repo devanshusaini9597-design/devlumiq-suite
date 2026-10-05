@@ -92,7 +92,7 @@ export default function HeroContent() {
   const headlineWords = copy.headline.split(/\s+/).filter(Boolean);
   const pills = tList(t, 'hero.pill', 3);
   const primaryHref = content.primaryCtaHref || '/register';
-  const secondaryHref = content.secondaryCtaHref || '/demo';
+  const secondaryHref = content.secondaryCtaHref || '/pricing';
 
   return (
     <div className="relative z-10 min-w-0 w-full">

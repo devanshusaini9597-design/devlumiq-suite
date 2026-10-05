@@ -530,7 +530,7 @@ function CommandCenterInner() {
     const suspend = !tenant.isSuspended;
     setConfirmAction({
       title: suspend ? 'Suspend organization' : 'Reinstate organization',
-      body: `${suspend ? 'Suspend' : 'Reinstate'} "${tenant.name}" across ATS and HRMS on this installation? Suspended organizations cannot sign in. Codester buyers on separate installs are not affected.`,
+      body: `${suspend ? 'Suspend' : 'Reinstate'} "${tenant.name}" across ATS and HRMS? Suspended organizations cannot sign in.`,
       confirmLabel: suspend ? 'Suspend' : 'Reinstate',
       tone: suspend ? 'danger' : 'default',
       requireText: suspend ? (tenant.slug || tenant.name) : undefined,
@@ -568,7 +568,7 @@ function CommandCenterInner() {
   const requestDelete = (tenant: Tenant) => {
     setConfirmAction({
       title: 'Delete organization',
-      body: `Permanently remove "${tenant.name}" from this installation? The organization will be archived in ATS/HRMS and removed from the Command Center. This does not affect Codester customers on their own installs.`,
+      body: `Permanently remove "${tenant.name}" from this platform? The organization will be archived in ATS/HRMS and removed from the Command Center.`,
       confirmLabel: 'Delete permanently',
       tone: 'danger',
       requireText: tenant.slug || tenant.name,
