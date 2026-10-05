@@ -74,7 +74,7 @@ export default function HeroPanels() {
               </div>
               <div className="flex-1 mx-2 sm:mx-4 md:mx-8 min-w-0">
                 <div className="max-w-sm mx-auto h-6 rounded-md bg-white/5 flex items-center justify-center px-2 border border-white/[0.04]">
-                  <span className="text-[10px] sm:text-[11px] text-white/40 font-mono truncate">{t('heroPanels.url')}</span>
+                  <span className="text-[10px] sm:text-[11px] text-white/40 font-mono truncate">workflow.mk — ATS + HRMS</span>
                 </div>
               </div>
             </div>

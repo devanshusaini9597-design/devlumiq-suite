@@ -8,7 +8,7 @@ import { useLandingLocale } from "@/components/providers/LandingLocaleProvider";
 import { useLandingCms } from "@/components/providers/LandingCmsProvider";
 import { PRODUCT_NAME } from "@/lib/product";
 import LandingLocaleSwitcher from "@/components/LandingLocaleSwitcher";
-import { SHOW_DEMO_LOGIN } from "@/lib/landing-mode";
+import { SHOW_DEMO_LOGIN, SHOW_SOURCE_LANDING } from "@/lib/landing-mode";
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -29,7 +29,7 @@ export default function Navbar() {
     { label: t('nav.features'), href: "/features" },
     { label: t('nav.pricing'), href: "/pricing" },
     { label: t('nav.blog'), href: "/blog" },
-    { label: t('nav.docs'), href: "/docs" },
+    ...(SHOW_SOURCE_LANDING ? [{ label: t('nav.docs'), href: "/docs" }] : []),
     { label: t('nav.about'), href: "/about" },
     { label: t('nav.contact'), href: "/contact" },
   ];

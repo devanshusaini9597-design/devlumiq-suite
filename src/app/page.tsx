@@ -44,7 +44,7 @@ export default function Home() {
       <IntegrationsSection />
       <SecurityDeepDive />
       <EnterpriseFeatures />
-      <EcosystemSection />
+      {SHOW_SOURCE_LANDING && <EcosystemSection />}
       {SHOW_SOURCE_LANDING && (
         <>
           <CodebaseMetrics />

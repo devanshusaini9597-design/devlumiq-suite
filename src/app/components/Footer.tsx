@@ -4,6 +4,7 @@ import { Layers } from "lucide-react";
 import { useLandingLocale } from "@/components/providers/LandingLocaleProvider";
 import { useLandingCms } from "@/components/providers/LandingCmsProvider";
 import { PRODUCT_NAME } from "@/lib/product";
+import { SHOW_SOURCE_LANDING } from "@/lib/landing-mode";
 
 export default function Footer() {
   const { t } = useLandingLocale();
@@ -15,7 +16,7 @@ export default function Footer() {
     { label: t('nav.home'), href: "/" },
     { label: t('nav.features'), href: "/features" },
     { label: t('nav.pricing'), href: "/pricing" },
-    { label: t('nav.docs'), href: "/docs" },
+    ...(SHOW_SOURCE_LANDING ? [{ label: t('nav.docs'), href: "/docs" }] : []),
     { label: t('nav.about'), href: "/about" },
     { label: t('nav.contact'), href: "/contact" },
     { label: t('footer.status'), href: "/status" },

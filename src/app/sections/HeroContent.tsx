@@ -7,6 +7,7 @@ import { fadeUp } from '@/lib/landing-animations';
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
 import { useLandingCms } from '@/components/providers/LandingCmsProvider';
 import { tList } from '@/lib/landing-i18n-helpers';
+import { SHOW_DEMO_LOGIN } from '@/lib/landing-mode';
 
 const pillIcons = [Brain, Shield, Globe];
 
@@ -123,7 +124,7 @@ export default function HeroContent() {
           <ArrowRight className="w-4 h-4 relative z-10 opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300" />
         </a>
 
-        {content.showDemo && (
+        {SHOW_DEMO_LOGIN && content.showDemo && (
         <a href={secondaryHref} className="group inline-flex items-center justify-center gap-2 sm:gap-2.5 px-5 sm:px-7 py-3 sm:py-3.5 rounded-xl text-sm font-semibold text-white bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all duration-300 hover:scale-[1.03] active:scale-[0.97] w-full sm:w-auto flex-wrap">
           <span className="relative flex items-center justify-center w-6 h-6 rounded-full bg-brand-500/30 shrink-0">
             <Play className="w-3 h-3 fill-current text-brand-300" />
