@@ -12,6 +12,8 @@ on:
       - 'next.config.mjs'
       - 'ats/next.config.mjs'
       - 'hrms/next.config.mjs'
+      - 'webpack-node-builtins.mjs'
+      - 'webpack-empty.cjs'
       - 'src/**'
       - 'ats/src/**'
       - 'hrms/src/**'

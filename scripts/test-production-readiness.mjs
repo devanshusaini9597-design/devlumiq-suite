@@ -35,7 +35,7 @@ assert.match(collect, /node_modules', '\.prisma'/);
 for (const rel of ['next.config.mjs', 'ats/next.config.mjs', 'hrms/next.config.mjs']) {
   const cfg = read(rel);
   assert.match(cfg, /\.prisma\/client/, `${rel} must trace Prisma query engines into standalone`);
-  assert.match(cfg, /fs:\s*false/, `${rel} must disable client webpack fs`);
+  assert.match(cfg, /applyNodeBuiltinWebpack/, `${rel} must disable client webpack fs`);
 }
 
 const hrmsEmail = read('hrms/src/lib/email.ts');

@@ -13,6 +13,7 @@ const securityHeaders = [
 
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { applyNodeBuiltinWebpack } from '../webpack-node-builtins.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -52,22 +53,7 @@ const nextConfig = {
     ],
     '/api/admin/seed-demo': ['./prisma/seed.ts', './src/lib/payroll-engine.ts', './src/lib/payroll-compliance.ts'],
   },
-  webpack: (config, { isServer }) => {
-    if (!isServer) {
-      config.resolve.alias = {
-        ...(config.resolve.alias || {}),
-        'node:fs': false,
-        'node:path': false,
-        'node:crypto': false,
-      };
-      config.resolve.fallback = {
-        ...(config.resolve.fallback || {}),
-        fs: false,
-        path: false,
-      };
-    }
-    return config;
-  },
+  webpack: (config, { isServer }) => applyNodeBuiltinWebpack(config, { isServer, dir: __dirname }),
   async headers() {
     return [
       {

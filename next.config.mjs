@@ -1,5 +1,6 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { applyNodeBuiltinWebpack } from './webpack-node-builtins.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -66,23 +67,7 @@ const nextConfig = {
   eslint: {
     ignoreDuringBuilds: process.env.CI === 'true',
   },
-  webpack: (config, { isServer }) => {
-    if (!isServer) {
-      config.resolve.fallback = {
-        ...(config.resolve.fallback || {}),
-        fs: false,
-        path: false,
-        crypto: false,
-      };
-      config.resolve.alias = {
-        ...(config.resolve.alias || {}),
-        'node:fs': false,
-        'node:path': false,
-        'node:crypto': false,
-      };
-    }
-    return config;
-  },
+  webpack: (config, { isServer }) => applyNodeBuiltinWebpack(config, { isServer, dir: __dirname }),
   async redirects() {
     return [
       { source: '/demo', destination: '/register', permanent: false },

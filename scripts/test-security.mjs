@@ -22,10 +22,12 @@ for (const rel of [
   assert.match(src, /from ['"]fs['"]/, `${rel} should import fs`);
 }
 
+assert.match(read('webpack-node-builtins.mjs'), /webpack-empty\.cjs/);
+assert.match(read('webpack-node-builtins.mjs'), /commonjs/);
+assert.match(read('webpack-empty.cjs'), /existsSync/);
 for (const rel of ['next.config.mjs', 'ats/next.config.mjs', 'hrms/next.config.mjs']) {
   const cfg = read(rel);
-  assert.match(cfg, /fs:\s*false/, `${rel} must disable client fs`);
-  assert.match(cfg, /['"]node:fs['"]:\s*false/, `${rel} must alias node:fs false`);
+  assert.match(cfg, /applyNodeBuiltinWebpack/, `${rel} must keep Node fs off the client bundle`);
 }
 
 const landingUrls = read('src/lib/platform-urls.ts');
