@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/blog-db';
 import { attachUnifiedSessionCookies } from '@/lib/platform-cookies';
+import { ensurePlatformSchema } from '@/lib/ensure-platform-schema';
 
 /**
  * POST /api/platform/bootstrap — Create the platform operator (SUPER_ADMIN)
@@ -16,6 +17,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    await ensurePlatformSchema();
     const { email, password, name, bootstrapSecret } = await request.json();
     if (!bootstrapSecret || bootstrapSecret !== configuredSecret) {
       return NextResponse.json({ error: 'Invalid bootstrap secret' }, { status: 403 });
@@ -71,6 +73,8 @@ export async function GET() {
   if (!configuredSecret) {
     return NextResponse.json({ available: false, reason: 'SUPER_ADMIN_BOOTSTRAP_SECRET not set' });
   }
+
+  await ensurePlatformSchema().catch(() => undefined);
 
   const existing = await prisma.platformUser.findFirst({
     where: { role: 'SUPER_ADMIN' },

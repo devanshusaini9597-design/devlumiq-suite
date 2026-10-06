@@ -2,18 +2,76 @@ import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/blog-db';
 import { attachUnifiedSessionCookies } from '@/lib/platform-cookies';
+import type { PlatformUserRecord } from '@/lib/platform-auth';
+import { ensurePlatformSchema } from '@/lib/ensure-platform-schema';
+import {
+  coercePlatformUserRow,
+  parseLoginIntent,
+} from '@/lib/platform-schema-sql';
 
-type LoginIntent = 'workspace' | 'operator';
+function asRecord(user: {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  isActive: boolean;
+  passwordHash: string;
+  platformTenantId: string | null;
+  atsUserId: string | null;
+  hrmsAuthUserId: string | null;
+  mustChangePassword?: boolean;
+  inviteToken?: string | null;
+  inviteTokenExpiry?: Date | null;
+  tokenVersion?: number;
+  platformTenant?: PlatformUserRecord['platformTenant'];
+}): PlatformUserRecord & { passwordHash: string; isActive: boolean } {
+  return {
+    ...user,
+    tokenVersion: user.tokenVersion ?? 0,
+    platformTenant: user.platformTenant ?? null,
+  };
+}
 
-function parseIntent(raw: unknown): LoginIntent {
-  return raw === 'operator' ? 'operator' : 'workspace';
+/** Live MySQL may be missing newer columns; never fail operator login for that. */
+async function loadUserByEmail(email: string) {
+  try {
+    const user = await prisma.platformUser.findUnique({
+      where: { email },
+      include: { platformTenant: true },
+    });
+    if (user) return asRecord(user);
+  } catch (err) {
+    console.warn('[platform/login] findUnique+tenant failed', err);
+  }
+
+  try {
+    const user = await prisma.platformUser.findUnique({ where: { email } });
+    if (user) return asRecord(user);
+  } catch (err) {
+    console.warn('[platform/login] findUnique failed', err);
+  }
+
+  try {
+    const rows = await prisma.$queryRaw<Array<Record<string, unknown>>>`
+      SELECT id, email, passwordHash, name, platformTenantId, atsUserId, hrmsAuthUserId, role, isActive
+      FROM PlatformUser WHERE email = ${email} LIMIT 1
+    `;
+    const row = rows[0];
+    if (!row) return null;
+    return asRecord(coercePlatformUserRow(row));
+  } catch (err) {
+    console.error('[platform/login] raw lookup failed', err);
+    return null;
+  }
 }
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { email, password } = body;
-    const intent = parseIntent(body.intent);
+    const intent = parseLoginIntent(body.intent);
+
+    await ensurePlatformSchema();
 
     if (!email?.trim() || !password) {
       return NextResponse.json(
@@ -30,12 +88,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const user = await prisma.platformUser.findUnique({
-      where: { email: normalizedEmail },
-      include: { platformTenant: true },
-    });
+    const user = await loadUserByEmail(normalizedEmail);
 
     if (!user || !user.isActive) {
+      return NextResponse.json(
+        { error: 'We could not verify that work email and password.' },
+        { status: 401 },
+      );
+    }
+
+    if (!user.passwordHash) {
       return NextResponse.json(
         { error: 'We could not verify that work email and password.' },
         { status: 401 },
@@ -50,8 +112,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Pending email invite — must activate via invitation link first.
+    // Pending invite must not block the Platform Operator.
     if (
+      user.role !== 'SUPER_ADMIN' &&
       user.inviteToken &&
       user.inviteTokenExpiry &&
       user.inviteTokenExpiry.getTime() > Date.now()
@@ -74,7 +137,6 @@ export async function POST(request: NextRequest) {
     }
 
     if (intent === 'workspace') {
-      // Install admin may also own a company workspace (linked via /register).
       if (user.role === 'SUPER_ADMIN' && !user.platformTenantId) {
         return NextResponse.json(
           {
@@ -95,10 +157,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await prisma.platformUser.update({
-      where: { id: user.id },
-      data: { lastLoginAt: new Date() },
-    });
+    try {
+      await prisma.platformUser.update({
+        where: { id: user.id },
+        data: { lastLoginAt: new Date() },
+      });
+    } catch (err) {
+      console.warn('[platform/login] lastLoginAt skipped', err);
+    }
 
     if (user.platformTenantId) {
       try {
@@ -109,19 +175,13 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const refreshed = await prisma.platformUser.findUnique({
-      where: { id: user.id },
-      include: { platformTenant: true },
-    });
-    const sessionUser = refreshed || user;
-
     const { createPlatformUserSession } = await import('@/lib/platform-sessions');
     const deviceSession = await createPlatformUserSession({
-      userId: sessionUser.id,
+      userId: user.id,
       request,
     });
 
-    const mustChange = sessionUser.mustChangePassword === true;
+    const mustChange = user.mustChangePassword === true;
     const redirect =
       intent === 'operator'
         ? '/super-admin'
@@ -131,20 +191,28 @@ export async function POST(request: NextRequest) {
 
     const response = NextResponse.json({
       user: {
-        id: sessionUser.id,
-        email: sessionUser.email,
-        name: sessionUser.name,
-        role: sessionUser.role,
-        tenantId: sessionUser.platformTenantId,
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        tenantId: user.platformTenantId,
         mustChangePassword: mustChange,
       },
       redirect,
     });
 
-    return attachUnifiedSessionCookies(response, sessionUser, {
-      workspaceApps: intent === 'workspace',
-      sessionId: deviceSession?.id ?? null,
-    });
+    try {
+      return attachUnifiedSessionCookies(response, user, {
+        workspaceApps: intent === 'workspace',
+        sessionId: deviceSession?.id ?? null,
+      });
+    } catch (err) {
+      console.error('[platform/login] session cookie failed', err);
+      return NextResponse.json(
+        { error: 'Unable to complete sign-in right now. Please try again.' },
+        { status: 500 },
+      );
+    }
   } catch (e) {
     console.error('[platform/login]', e);
     return NextResponse.json(
