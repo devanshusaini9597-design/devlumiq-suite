@@ -4,8 +4,10 @@ import { randomBytes } from 'crypto';
 import { generatePasswordResetEmail } from '@/lib/email';
 import { enqueueEmail } from '@/lib/enqueue-email';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
+import { ensureAppMysqlSchema } from '@/lib/ensure-app-mysql-schema';
+import { isMysqlSchemaGapError } from '@/lib/mysql-from-prisma';
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+import { env } from '@/lib/env';
 
 export async function POST(request: NextRequest) {
   try {
@@ -22,10 +24,21 @@ export async function POST(request: NextRequest) {
     const email = (body?.email ?? '').toString().trim().toLowerCase();
     if (!email) return NextResponse.json({ error: 'Email is required' }, { status: 400 });
 
-    const user = await prisma.user.findUnique({
-      where: { email },
-      select: { id: true, name: true, email: true, organizationId: true },
-    });
+    await ensureAppMysqlSchema();
+    let user;
+    try {
+      user = await prisma.user.findUnique({
+        where: { email },
+        select: { id: true, name: true, email: true, organizationId: true },
+      });
+    } catch (err) {
+      if (!isMysqlSchemaGapError(err)) throw err;
+      await ensureAppMysqlSchema({ force: true });
+      user = await prisma.user.findUnique({
+        where: { email },
+        select: { id: true, name: true, email: true, organizationId: true },
+      });
+    }
 
     // Always return 200 — don't leak whether the email exists
     if (!user) {
@@ -40,7 +53,7 @@ export async function POST(request: NextRequest) {
       data: { resetToken: token, resetTokenExpiry: expiry },
     });
 
-    const resetUrl = `${APP_URL}/reset-password?token=${token}`;
+    const resetUrl = `${env.APP_URL}/reset-password?token=${token}`;
     const { subject, html, text } = generatePasswordResetEmail(user.name, resetUrl);
 
     await enqueueEmail({

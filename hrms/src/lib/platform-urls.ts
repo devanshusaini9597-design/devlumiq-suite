@@ -57,6 +57,38 @@ export function resolvePublicUrl(
   return (trimmed || productionFallback).replace(/\/$/, '');
 }
 
+function hostnameOf(url: string | undefined): string {
+  const v = sanitizeEnvValue(url);
+  if (!v) return '';
+  try {
+    return new URL(v.includes('://') ? v : `https://${v}`).hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+export function isAllowedPublicHost(host: string): boolean {
+  const h = host.split(':')[0].toLowerCase().replace(/\.$/, '');
+  if (!h || isLocalhostUrl(h)) return false;
+  const allowed = new Set<string>();
+  for (const raw of [
+    PRODUCTION_URLS.landing,
+    PRODUCTION_URLS.ats,
+    PRODUCTION_URLS.hrms,
+    process.env.NEXT_PUBLIC_LANDING_URL,
+    process.env.LANDING_URL,
+    process.env.NEXT_PUBLIC_ATS_URL,
+    process.env.NEXT_PUBLIC_HRMS_URL,
+    process.env.NEXT_PUBLIC_APP_URL,
+  ]) {
+    const name = hostnameOf(raw);
+    if (name) allowed.add(name);
+  }
+  const cookie = (process.env.SESSION_COOKIE_DOMAIN || '').replace(/^\./, '').toLowerCase();
+  if (cookie && (h === cookie || h.endsWith(`.${cookie}`))) return true;
+  return allowed.has(h);
+}
+
 export function getLandingUrl(requestOrigin?: string): string {
   return resolvePublicUrl(
     process.env.NEXT_PUBLIC_LANDING_URL || process.env.LANDING_URL,
@@ -78,8 +110,8 @@ export function publicRedirectOrigin(
   const xfProto = header('x-forwarded-proto')?.split(',')[0]?.trim() || '';
   const proxied = Boolean(xfHost || xfProto || header('x-forwarded-for') || header('x-real-ip'));
   const publicHost =
-    (xfHost && !isLocalhostUrl(xfHost) && xfHost) ||
-    (host && !isLocalhostUrl(host) && host) ||
+    (xfHost && !isLocalhostUrl(xfHost) && isAllowedPublicHost(xfHost) && xfHost) ||
+    (host && !isLocalhostUrl(host) && isAllowedPublicHost(host) && host) ||
     '';
   if (publicHost) return `https://${publicHost}`.replace(/\/$/, '');
   if (!proxied && process.env.NODE_ENV !== 'production') {

@@ -1,4 +1,4 @@
-import { PRODUCT_NAME } from '@/lib/product';
+import { PRODUCT_NAME, publicAppUrl } from '@/lib/product';
 
 interface EmailOptions {
   to: string;
@@ -130,7 +130,7 @@ export function generateApplicationConfirmationEmail(
           <div class="job-title">${jobTitle}</div>
           <p>We have received your application and our team is reviewing it carefully. We aim to get back to all applicants within <strong>5 business days</strong>.</p>
           <p>In the meantime, feel free to explore more about our company and culture.</p>
-          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://ats.devlumiq.com'}" class="button">Visit Our Website</a>
+          <a href="${process.env.NEXT_PUBLIC_APP_URL || publicAppUrl() || ''}" class="button">Visit Our Website</a>
         </div>
         <div class="footer">
           <p>This is an automated message. Please do not reply to this email.</p>
@@ -210,7 +210,7 @@ export function generateNewApplicationNotificationEmail(
               <span>${new Date().toLocaleString()}</span>
             </div>
           </div>
-          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://ats.devlumiq.com'}/dashboard/candidates/${jobId}" class="button">View in Dashboard</a>
+          <a href="${process.env.NEXT_PUBLIC_APP_URL || publicAppUrl() || ''}/dashboard/candidates/${jobId}" class="button">View in Dashboard</a>
         </div>
       </div>
     </body>
@@ -225,7 +225,7 @@ Email: ${candidateEmail}
 Position: ${jobTitle}
 Applied: ${new Date().toLocaleString()}
 
-View in Dashboard: ${process.env.NEXT_PUBLIC_APP_URL || 'https://ats.devlumiq.com'}/dashboard/candidates/${jobId}
+View in Dashboard: ${process.env.NEXT_PUBLIC_APP_URL || publicAppUrl() || ''}/dashboard/candidates/${jobId}
   `;
 
   return { subject, html, text };

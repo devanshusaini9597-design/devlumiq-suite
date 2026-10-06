@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { Building2 } from 'lucide-react';
 import { clientBundleRegisterUrl, clientLandingUrl } from '@/lib/platform-urls';
-import { PRODUCT_NAME } from '@/lib/product';
+import { PRODUCT_NAME, supportMailbox } from '@/lib/product';
 
 const REGISTER_URL = clientBundleRegisterUrl();
 const DEMO_URL = `${clientLandingUrl()}/demo`;
@@ -18,7 +18,7 @@ export default function Footer() {
               <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-brand-500 to-teal-700 flex items-center justify-center">
                 <Building2 className="w-3.5 h-3.5 text-white" />
               </div>
-              <span className="font-extrabold text-white">Dev<span className="text-brand-400">lumiq</span></span>
+              <span className="font-extrabold text-white">{PRODUCT_NAME}</span>
             </div>
             <p className="text-white/40 text-sm leading-relaxed">Modern HRMS for growing teams. From hire to retire, all in one place.</p>
           </div>
@@ -38,7 +38,7 @@ export default function Footer() {
               <li><a href="#" className="text-white/40 hover:text-white/70 text-sm transition-colors">About</a></li>
               <li><a href="#" className="text-white/40 hover:text-white/70 text-sm transition-colors">Blog</a></li>
               <li><a href="#" className="text-white/40 hover:text-white/70 text-sm transition-colors">Careers</a></li>
-              <li><a href="mailto:hello@devlumiq.com" className="text-white/40 hover:text-white/70 text-sm transition-colors">Contact</a></li>
+              <li><a href={`mailto:${supportMailbox()}`} className="text-white/40 hover:text-white/70 text-sm transition-colors">Contact</a></li>
             </ul>
           </div>
 

@@ -1,9 +1,10 @@
 /**
  * Central SaaS plan definitions — seats, storage, role caps, and module gates.
  * Keep billing UI, webhooks, and API gates in sync via this module.
+ *
+ * Do not import Node fs at the top of this file: the client pricing page
+ * imports PLANS from here, and Turbopack will 500 API routes if fs is bundled.
  */
-
-import { getCatalogPlan } from './plan-catalog-runtime';
 
 export type PlanKey = 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE';
 
@@ -129,9 +130,21 @@ export function planHasFeature(plan: string | null | undefined, feature: PlanFea
   return PLANS[key].features.includes(feature);
 }
 
+function catalogPlan(key: PlanKey) {
+  if (typeof window !== 'undefined') return undefined;
+  try {
+    // Lazy so the client bundle never traces fs in plan-catalog-runtime.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { getCatalogPlan } = require('./plan-catalog-runtime') as typeof import('./plan-catalog-runtime');
+    return getCatalogPlan(key);
+  } catch {
+    return undefined;
+  }
+}
+
 export function planSeats(plan: string | null | undefined): number {
   const key = normalizePlan(plan);
-  const catalog = getCatalogPlan(key);
+  const catalog = catalogPlan(key);
   if (typeof catalog?.maxEmployees === 'number') return catalog.maxEmployees;
   if (typeof catalog?.maxUsers === 'number') return catalog.maxUsers;
   return PLANS[key].seats;
@@ -143,7 +156,7 @@ export function planMaxHrAdmins(plan: string | null | undefined): number {
 
 export function planMaxStorageMb(plan: string | null | undefined): number {
   const key = normalizePlan(plan);
-  const catalog = getCatalogPlan(key);
+  const catalog = catalogPlan(key);
   if (typeof catalog?.storageGb === 'number') {
     return catalog.storageGb < 0 ? 999999 : catalog.storageGb * 1024;
   }
@@ -179,6 +192,7 @@ export const API_FEATURE_MAP: Record<string, PlanFeature> = {
   '/api/hrms/performance': 'performance',
   '/api/hrms/compensation': 'compensation',
   '/api/hrms/recruitment': 'recruitment',
+  '/api/hrms/jobs': 'recruitment',
   '/api/hrms/surveys': 'surveys',
   '/api/hrms/analytics': 'analytics',
   '/api/hrms/audit-logs': 'audit_logs',

@@ -127,6 +127,17 @@ export function accessLockedResponse(gracePeriodEndsAt: Date | null) {
   );
 }
 
+export function decidePlanFeatureAccess(
+  feature: PlanFeature,
+  ctx: Pick<CompanyPlanContext, 'disabledModules' | 'entitlementsUnlocked' | 'accessLocked' | 'plan'>,
+): 'ok' | 'MODULE_DISABLED' | 'SUBSCRIPTION_LOCKED' | 'PLAN_UPGRADE_REQUIRED' {
+  if (feature !== 'core' && ctx.disabledModules.includes(feature)) return 'MODULE_DISABLED';
+  if (ctx.entitlementsUnlocked) return 'ok';
+  if (ctx.accessLocked) return 'SUBSCRIPTION_LOCKED';
+  if (!planHasFeature(ctx.plan, feature)) return 'PLAN_UPGRADE_REQUIRED';
+  return 'ok';
+}
+
 /**
  * Enforce plan feature + optional PAST_DUE lock for an API route.
  * SELF_HOSTED tenants always pass.
@@ -139,8 +150,8 @@ export async function enforcePlanFeature(
   if (!ctx) {
     return NextResponse.json({ error: 'Company not found' }, { status: 404 });
   }
-  // Operator kill-switch takes precedence over everything, including SELF_HOSTED.
-  if (feature !== 'core' && ctx.disabledModules.includes(feature)) {
+  const decision = decidePlanFeatureAccess(feature, ctx);
+  if (decision === 'MODULE_DISABLED') {
     return NextResponse.json(
       {
         error: 'This module has been disabled for your organization by the platform administrator.',
@@ -150,16 +161,11 @@ export async function enforcePlanFeature(
       { status: 403 },
     );
   }
-  if (ctx.entitlementsUnlocked) {
-    return null;
-  }
-  if (ctx.accessLocked) {
+  if (decision === 'ok') return null;
+  if (decision === 'SUBSCRIPTION_LOCKED') {
     return accessLockedResponse(ctx.gracePeriodEndsAt);
   }
-  if (!planHasFeature(ctx.plan, feature)) {
-    return upgradeRequiredResponse(feature, ctx.plan);
-  }
-  return null;
+  return upgradeRequiredResponse(feature, ctx.plan);
 }
 
 /**

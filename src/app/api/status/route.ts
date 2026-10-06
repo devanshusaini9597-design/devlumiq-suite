@@ -1,15 +1,19 @@
 import { NextResponse } from 'next/server';
+import { ensurePlatformSchema } from '@/lib/ensure-platform-schema';
+import { PRODUCTION_URLS, isLocalhostUrl } from '@/lib/platform-urls';
 
 /**
  * Aggregated live status for the public /status page.
  * Probes ATS + HRMS /api/health endpoints.
  */
 export async function GET() {
-  const atsBase = (process.env.NEXT_PUBLIC_ATS_URL || 'http://localhost:3001').replace(/\/$/, '');
-  const hrmsBase = (process.env.NEXT_PUBLIC_HRMS_URL || 'http://localhost:3002').replace(
-    /\/$/,
-    '',
+  await ensurePlatformSchema().catch((err) =>
+    console.warn('[status] platform schema ensure failed', err),
   );
+  const atsRaw = process.env.NEXT_PUBLIC_ATS_URL || '';
+  const hrmsRaw = process.env.NEXT_PUBLIC_HRMS_URL || '';
+  const atsBase = (atsRaw && !isLocalhostUrl(atsRaw) ? atsRaw : PRODUCTION_URLS.ats).replace(/\/$/, '');
+  const hrmsBase = (hrmsRaw && !isLocalhostUrl(hrmsRaw) ? hrmsRaw : PRODUCTION_URLS.hrms).replace(/\/$/, '');
 
   async function probe(name: string, baseUrl: string) {
     const healthUrl = `${baseUrl}/api/health`;

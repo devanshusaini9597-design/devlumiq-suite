@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import SectionHeading from '@/components/ui/SectionHeading';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import { supportMailbox } from '@/lib/product';
 
 const sectionConfig = [
   { key: 's1', icon: Scale },
@@ -156,10 +157,10 @@ export default function TermsPage() {
               <h3 className="font-bold text-lg sm:text-xl text-white tracking-tight">{t('legal.questions')}</h3>
               <p className="text-stone-400 text-sm mt-1">{t('legal.responseTimeBusiness')}</p>
               <a
-                href="mailto:support@devlumiq.com"
+                href={`mailto:${supportMailbox()}`}
                 className="text-brand-300 hover:text-brand-200 font-medium text-sm sm:text-base mt-1 inline-flex items-center gap-1.5 transition-all duration-200 hover:underline hover:gap-2"
               >
-                support@devlumiq.com
+                {supportMailbox()}
               </a>
             </div>
           </div>

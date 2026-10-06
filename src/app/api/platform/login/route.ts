@@ -8,6 +8,7 @@ import {
   coercePlatformUserRow,
   parseLoginIntent,
 } from '@/lib/platform-schema-sql';
+import { isMysqlSchemaGapError } from '@/lib/mysql-from-prisma';
 
 function asRecord(user: {
   id: string;
@@ -34,24 +35,26 @@ function asRecord(user: {
 
 /** Live MySQL may be missing newer columns; never fail operator login for that. */
 async function loadUserByEmail(email: string) {
-  try {
-    const user = await prisma.platformUser.findUnique({
-      where: { email },
-      include: { platformTenant: true },
-    });
-    if (user) return asRecord(user);
-  } catch (err) {
-    console.warn('[platform/login] findUnique+tenant failed', err);
-  }
+  const tryPrisma = async () => {
+    try {
+      const user = await prisma.platformUser.findUnique({
+        where: { email },
+        include: { platformTenant: true },
+      });
+      if (user) return asRecord(user);
+    } catch (err) {
+      console.warn('[platform/login] findUnique+tenant failed', err);
+      if (isMysqlSchemaGapError(err)) throw err;
+    }
 
-  try {
-    const user = await prisma.platformUser.findUnique({ where: { email } });
-    if (user) return asRecord(user);
-  } catch (err) {
-    console.warn('[platform/login] findUnique failed', err);
-  }
+    try {
+      const user = await prisma.platformUser.findUnique({ where: { email } });
+      if (user) return asRecord(user);
+    } catch (err) {
+      console.warn('[platform/login] findUnique failed', err);
+      if (isMysqlSchemaGapError(err)) throw err;
+    }
 
-  try {
     const rows = await prisma.$queryRaw<Array<Record<string, unknown>>>`
       SELECT id, email, passwordHash, name, platformTenantId, atsUserId, hrmsAuthUserId, role, isActive
       FROM PlatformUser WHERE email = ${email} LIMIT 1
@@ -59,9 +62,22 @@ async function loadUserByEmail(email: string) {
     const row = rows[0];
     if (!row) return null;
     return asRecord(coercePlatformUserRow(row));
+  };
+
+  try {
+    return await tryPrisma();
   } catch (err) {
-    console.error('[platform/login] raw lookup failed', err);
-    return null;
+    if (!isMysqlSchemaGapError(err)) {
+      console.error('[platform/login] lookup failed', err);
+      return null;
+    }
+    await ensurePlatformSchema({ force: true });
+    try {
+      return await tryPrisma();
+    } catch (retryErr) {
+      console.error('[platform/login] lookup retry failed', retryErr);
+      return null;
+    }
   }
 }
 

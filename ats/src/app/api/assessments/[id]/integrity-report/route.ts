@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { withPermission } from '@/lib/with-permission';
+import { assertModuleEnabled } from '@/lib/tenant-modules';
 
 type Ctx = { params: Promise<{ id: string }> };
 
 /** GET integrity report for recruiters (assignment id) */
 export const GET = withPermission('VIEW_ASSESSMENTS', async (_req: NextRequest, ctx: Ctx, session) => {
   try {
+    const moduleGate = await assertModuleEnabled(session.organizationId!, 'ASSESSMENTS');
+    if (moduleGate) return moduleGate;
     const { id } = await ctx.params;
     const assignment = await prisma.assessmentAssignment.findUnique({
       where: { id },

@@ -13,6 +13,7 @@ import {
   UserPlus,
   ChevronUp,
 } from 'lucide-react';
+import { publicAppUrl } from '@/lib/product';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import { useState } from 'react';
 import Logo from '@/components/Logo';
@@ -331,7 +332,7 @@ export default function HeroDashboardPreview() {
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-500/90" />
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/90" />
               </div>
-              <span className="flex-1 text-center text-[10px] sm:text-[11px] text-stone-500 font-mono truncate px-2">ats.devlumiq.com/dashboard</span>
+              <span className="flex-1 text-center text-[10px] sm:text-[11px] text-stone-500 font-mono truncate px-2">{(publicAppUrl() || 'https://ats.workflow.mk').replace(/^https?:\/\//, '')}/dashboard</span>
               <div className="w-8 sm:w-12 flex-shrink-0" />
             </div>
 

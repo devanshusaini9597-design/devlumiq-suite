@@ -63,6 +63,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const { ensurePlatformSchema } = await import('@/lib/ensure-platform-schema');
+    await ensurePlatformSchema();
     const result = await provisionUnifiedTenant({
       companyName,
       email,

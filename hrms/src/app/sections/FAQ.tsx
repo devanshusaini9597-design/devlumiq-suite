@@ -2,7 +2,7 @@
 
 import FadeIn from './FadeIn';
 import FAQItem from './FAQItem';
-import { PRODUCT_NAME } from '@/lib/product';
+import { PRODUCT_NAME, supportMailbox } from '@/lib/product';
 
 const FAQS = [
   { q: 'Can I try before buying?', a: 'Yes — every plan starts with a 14-day free trial, no credit card required. You can also explore the live demo instantly without signing up using the button above.' },
@@ -31,7 +31,7 @@ export default function FAQ() {
         <FadeIn delay={0.15} className="mt-8 text-center">
           <p className="text-stone-500 text-sm">
             Still have questions?{' '}
-            <a href="mailto:support@devlumiq.com" className="text-brand-600 hover:underline font-semibold">support@devlumiq.com</a>
+            <a href={`mailto:${supportMailbox()}`} className="text-brand-600 hover:underline font-semibold">{supportMailbox()}</a>
           </p>
         </FadeIn>
       </div>

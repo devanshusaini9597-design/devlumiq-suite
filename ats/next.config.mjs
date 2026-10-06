@@ -47,6 +47,11 @@ const nextConfig = {
     ignoreDuringBuilds: process.env.CI === 'true',
   },
   outputFileTracingIncludes: {
+    '/*': [
+      './prisma/schema.mysql.prisma',
+      './node_modules/.prisma/client/**',
+      './node_modules/@prisma/client/**',
+    ],
     '/api/admin/seed-demo': ['./prisma/seed.js', './src/lib/refresh-demo-workspace.ts'],
   },
   async headers() {

@@ -5,6 +5,8 @@ import { checkRateLimit, getRateLimitKey } from '@/lib/rate-limit';
 import { ensureDemoUsers, isDemoCredential } from '@/lib/ensure-demo-users';
 import { MFA_PENDING_COOKIE, signMfaPending } from '@/lib/mfa-pending';
 import { COMPANY_AUTH_SELECT, ensureAtsOrgIdColumn } from '@/lib/ensure-ats-org-id';
+import { ensureAppMysqlSchema } from '@/lib/ensure-app-mysql-schema';
+import { isMysqlSchemaGapError } from '@/lib/mysql-from-prisma';
 
 export async function POST(request: Request) {
   try {
@@ -26,35 +28,49 @@ export async function POST(request: Request) {
     const normalizedEmail = email.toLowerCase().trim();
     let user;
 
+    await ensureAppMysqlSchema();
     await ensureAtsOrgIdColumn();
 
     if (isDemoCredential(normalizedEmail, password) && !companySlug) {
       await ensureDemoUsers().catch((e) => console.error('ensureDemoUsers', e));
     }
 
-    // Phase E5: Multi-tenant login with company scoping
-    if (companySlug) {
-      // Company specified - find company first, then user
-      const company = await prisma.company.findUnique({
-        where: { slug: companySlug },
-        select: { id: true, isDemo: true },
-      });
-
-      if (!company) {
-        return NextResponse.json({ error: 'Invalid email, password, or company' }, { status: 401 });
+    const lookupUser = async () => {
+      if (companySlug) {
+        const company = await prisma.company.findUnique({
+          where: { slug: companySlug },
+          select: { id: true, isDemo: true },
+        });
+        if (!company) return { missingCompany: true as const, user: null };
+        const found = await prisma.authUser.findFirst({
+          where: { email: normalizedEmail, companyId: company.id },
+          include: { company: { select: COMPANY_AUTH_SELECT } },
+        });
+        return { missingCompany: false as const, user: found };
       }
-
-      user = await prisma.authUser.findFirst({
-        where: { email: normalizedEmail, companyId: company.id },
-        include: { company: { select: COMPANY_AUTH_SELECT } },
-      });
-    } else {
-      // No company specified - find by email only
       const users = await prisma.authUser.findMany({
         where: { email: normalizedEmail },
         include: { company: { select: COMPANY_AUTH_SELECT } },
       });
+      return { missingCompany: false as const, users };
+    };
 
+    let lookup;
+    try {
+      lookup = await lookupUser();
+    } catch (err) {
+      if (!isMysqlSchemaGapError(err)) throw err;
+      await ensureAppMysqlSchema({ force: true });
+      await ensureAtsOrgIdColumn();
+      lookup = await lookupUser();
+    }
+
+    if ('missingCompany' in lookup && lookup.missingCompany) {
+      return NextResponse.json({ error: 'Invalid email, password, or company' }, { status: 401 });
+    }
+
+    if ('users' in lookup) {
+      const users = lookup.users || [];
       if (users.length === 0) {
         try {
           await bcrypt.compare(password, '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy');
@@ -63,16 +79,15 @@ export async function POST(request: Request) {
         }
         return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
       }
-
       if (users.length > 1) {
-        // Multiple companies found - require companySlug for security
         return NextResponse.json({
           error: 'Multiple accounts found. Please specify your company.',
           requireCompanySlug: true,
         }, { status: 401 });
       }
-
       user = users[0];
+    } else {
+      user = lookup.user;
     }
 
     if (!user || !user.isActive) {

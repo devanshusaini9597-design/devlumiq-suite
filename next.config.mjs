@@ -30,6 +30,14 @@ const publicOrDefault = (value, fallback) => {
 const nextConfig = {
   output: 'standalone',
   outputFileTracingRoot: path.join(__dirname),
+  outputFileTracingIncludes: {
+    '/*': [
+      './prisma/schema.mysql.prisma',
+      './src/generated/prisma/**',
+      './node_modules/.prisma/client/**',
+      './node_modules/@prisma/client/**',
+    ],
+  },
   reactStrictMode: true,
   serverExternalPackages: ['isomorphic-dompurify', 'jsdom'],
   env: {

@@ -6,7 +6,7 @@ import { INTEGRATIONS } from '@/lib/integrations-framework';
 import type { IntegrationConfig } from '@/lib/integrations-framework';
 import { prisma } from '@/lib/blog-db';
 import { callAppInternal } from '@/lib/platform-app-client';
-import { getAtsUrl, getHrmsUrl } from '@/lib/platform-urls';
+import { getAtsInternalUrl, getHrmsInternalUrl } from '@/lib/platform-urls';
 
 export type SuiteApp = 'ATS' | 'HRMS';
 
@@ -47,7 +47,7 @@ export function canonicalizeProvider(id: string): string {
 }
 
 export function configureUrlFor(app: SuiteApp, provider: string): string {
-  const base = app === 'ATS' ? getAtsUrl() : getHrmsUrl();
+  const base = app === 'ATS' ? getAtsInternalUrl() : getHrmsInternalUrl();
   if (app === 'ATS') {
     return `${base}/dashboard/settings?tab=integrations&provider=${encodeURIComponent(provider)}&from=portal`;
   }

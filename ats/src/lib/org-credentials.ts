@@ -10,6 +10,7 @@
  */
 import { prisma } from '@/lib/prisma';
 import { decrypt, encrypt } from '@/lib/encryption';
+import { supportMailbox } from '@/lib/product';
 
 export type ByokProvider =
   | 'openai'
@@ -325,6 +326,7 @@ export async function resolveSmtpConfig(
         fromEmail:
           (sg?.metadata.fromEmail as string | undefined) ||
           process.env.SENDGRID_FROM_EMAIL ||
+          process.env.SMTP_FROM ||
           process.env.SMTP_USER ||
           undefined,
         source: sg?.source || 'env',
@@ -397,7 +399,7 @@ export async function resolveVapidDetails(
   const subject =
     (cred?.metadata.subject as string | undefined) ||
     process.env.VAPID_SUBJECT ||
-    'mailto:support@devlumiq.com';
+    `mailto:${supportMailbox()}`;
   if (!privateKey || !publicKey) return null;
   return { publicKey, privateKey, subject };
 }

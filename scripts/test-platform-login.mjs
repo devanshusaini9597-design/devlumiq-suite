@@ -18,13 +18,13 @@ assert.match(sqlMod, /lastLoginAt/);
 assert.match(sqlMod, /mustChangePassword/);
 assert.match(sqlMod, /PlatformUserSession/);
 assert.match(sqlMod, /CREATE TABLE IF NOT EXISTS/);
-assert.match(sqlMod, /ADD COLUMN IF NOT EXISTS/);
 assert.match(sqlMod, /parseLoginIntent/);
 assert.match(sqlMod, /operatorLoginAllowed/);
 
 const ensure = read('src/lib/ensure-platform-schema.ts');
-assert.match(ensure, /mysqlPlatformEnsureStatements/);
-assert.match(ensure, /\$executeRawUnsafe/);
+assert.match(ensure, /applyMysqlSchema/);
+assert.match(ensure, /parsePrismaMysqlColumns/);
+assert.match(read('src/lib/mysql-from-prisma.ts'), /SHOW COLUMNS FROM/);
 
 const login = read('src/app/api/platform/login/route.ts');
 assert.match(login, /ensurePlatformSchema/);

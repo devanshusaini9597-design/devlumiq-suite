@@ -3,6 +3,7 @@ import { withAuth } from '@/lib/with-permission';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { isAIEnabledForOrg, mergeResumeResults, parseResumeWithAI, parseResumeWithAIDocument, type AIResumeResult } from '@/lib/ai';
 import { extractResumeText } from '@/lib/resume-extract';
+import { assertModuleEnabled } from '@/lib/tenant-modules';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants
@@ -663,6 +664,10 @@ async function extractText(buffer: Buffer, mimeType: string, fileName: string): 
 // ─────────────────────────────────────────────────────────────────────────────
 export const POST = withAuth(async (req: NextRequest, _ctx, session) => {
   try {
+    if (session.organizationId) {
+      const moduleGate = await assertModuleEnabled(session.organizationId, 'PREMIUM_AI');
+      if (moduleGate) return moduleGate;
+    }
     const ip = getClientIp(req);
     const rl = rateLimit(`resume-parse:${ip}`, 10, 10 * 60 * 1000);
     if (!rl.success) {

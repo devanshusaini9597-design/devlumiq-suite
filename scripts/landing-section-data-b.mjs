@@ -166,7 +166,7 @@ export function addSectionsB(en, mk, { pair, indexed, list }) {
 
   // WHY DEVLUMIQ
   pair('whyDevLumiq.title', 'Why', 'Зошто');
-  pair('whyDevLumiq.titleHighlight', 'DevLumiq Suite?', 'DevLumiq Suite?');
+  pair('whyDevLumiq.titleHighlight', 'Workflow?', 'Workflow?');
   pair('whyDevLumiq.sub', 'Built by developers, for developers. No shortcuts, no mock data.', 'Изградено од developers, за developers. Без shortcuts, без mock data.');
   indexed('whyDevLumiq.reasons', [
     { title: 'Not a Prototype', desc: 'Every feature is fully database-backed with real API routes. Candidates, jobs, employees, payroll, leaves — all stored in PostgreSQL via Prisma ORM.' },

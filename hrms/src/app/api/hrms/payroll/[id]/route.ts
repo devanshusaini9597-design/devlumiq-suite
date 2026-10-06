@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/server-auth';
 import { assertPayrollRunInCompany } from '@/lib/tenant-guards';
+import { enforceModuleForRequest } from '@/lib/module-guard';
 
 function parseProcessingState(raw: string | null | undefined) {
   if (!raw) return {};
@@ -16,6 +17,8 @@ function serializeRun(run: any) {
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const moduleGate = await enforceModuleForRequest(request);
+    if (moduleGate) return moduleGate;
     const auth = await requireAuth(request);
     if (!auth) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -38,6 +41,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const moduleGate = await enforceModuleForRequest(request);
+    if (moduleGate) return moduleGate;
     const auth = await requireAuth(request, ['SUPER_ADMIN', 'HR_ADMIN', 'PAYROLL_ADMIN']);
     if (!auth) {
       return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 });

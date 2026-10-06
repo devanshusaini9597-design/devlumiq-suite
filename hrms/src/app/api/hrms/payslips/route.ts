@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/server-auth";
+import { enforceModuleForRequest } from "@/lib/module-guard";
 
 const ALLOWED_ROLES: string[] = [
   "SUPER_ADMIN", "HR_ADMIN", "HR_MANAGER", "PAYROLL_ADMIN", "MANAGER", "EMPLOYEE",
@@ -12,6 +13,8 @@ const ALLOWED_ROLES: string[] = [
 // payslips to return.
 export async function GET(request: Request) {
   try {
+    const moduleGate = await enforceModuleForRequest(request);
+    if (moduleGate) return moduleGate;
     // PHASE A1: Use server-auth to resolve identity
     const auth = await requireAuth(request);
     if (!auth) {

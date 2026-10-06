@@ -73,14 +73,17 @@ export const env = {
     return process.env.DATABASE_URL!;
   },
   get APP_URL() {
-    return process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const v = process.env.NEXT_PUBLIC_APP_URL || '';
+    if (v && !/localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0/i.test(v)) return v.replace(/\/$/, '');
+    if (process.env.NODE_ENV === 'production') return 'https://ats.workflow.mk';
+    return (v || 'http://localhost:3000').replace(/\/$/, '');
   },
   get SMTP_HOST() { return process.env.SMTP_HOST; },
   get SMTP_PORT() { return Number(process.env.SMTP_PORT) || 587; },
   get SMTP_SECURE() { return process.env.SMTP_SECURE === 'true'; },
   get SMTP_USER() { return process.env.SMTP_USER; },
   get SMTP_PASS() { return process.env.SMTP_PASS; },
-  get FROM_EMAIL() { return process.env.FROM_EMAIL || process.env.SMTP_FROM || 'noreply@devlumiq.com'; },
-  get FROM_NAME() { return process.env.FROM_NAME || process.env.NEXT_PUBLIC_PRODUCT_NAME || 'DevLumiq Suite'; },
+  get FROM_EMAIL() { return process.env.FROM_EMAIL || process.env.SMTP_FROM || process.env.SMTP_USER || 'noreply@localhost'; },
+  get FROM_NAME() { return process.env.FROM_NAME || process.env.SMTP_FROM_NAME || process.env.NEXT_PUBLIC_PRODUCT_NAME || 'Workflow'; },
   isProd: process.env.NODE_ENV === 'production',
 };

@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from './blog-db';
-import { getAtsUrl, getHrmsUrl } from './platform-urls';
+import { getAtsInternalUrl, getHrmsInternalUrl } from './platform-urls';
 
 const PLATFORM_SECRET = () => process.env.PLATFORM_SERVICE_SECRET || '';
 
@@ -9,7 +9,7 @@ function slugify(name: string) {
 }
 
 async function provisionAts(opts: { companyName: string; email: string; password: string; name: string; plan: string }) {
-  const atsUrl = getAtsUrl();
+  const atsUrl = getAtsInternalUrl();
   if (!atsUrl) {
     throw new Error('ATS application URL is not configured. Ask your platform operator to set NEXT_PUBLIC_ATS_URL.');
   }
@@ -40,7 +40,7 @@ async function provisionAts(opts: { companyName: string; email: string; password
 }
 
 async function provisionHrms(opts: { companyName: string; email: string; password: string; name: string; atsOrgId: string; plan: string }) {
-  const hrmsUrl = getHrmsUrl();
+  const hrmsUrl = getHrmsInternalUrl();
   if (!hrmsUrl) {
     throw new Error('HRMS application URL is not configured. Ask your platform operator to set NEXT_PUBLIC_HRMS_URL.');
   }
@@ -71,7 +71,7 @@ async function provisionHrms(opts: { companyName: string; email: string; passwor
 }
 
 async function rollbackAts(orgId: string) {
-  const atsUrl = getAtsUrl();
+  const atsUrl = getAtsInternalUrl();
   await fetch(`${atsUrl}/api/platform/internal/provision`, {
     method: 'DELETE',
     headers: {
@@ -83,7 +83,7 @@ async function rollbackAts(orgId: string) {
 }
 
 async function rollbackHrms(companyId: string) {
-  const hrmsUrl = getHrmsUrl();
+  const hrmsUrl = getHrmsInternalUrl();
   await fetch(`${hrmsUrl}/api/platform/internal/provision`, {
     method: 'DELETE',
     headers: {
@@ -126,6 +126,9 @@ export async function provisionUnifiedTenant(opts: {
   const atsPlan = normalizePlan(opts.atsPlan);
   const hrmsPlan = normalizePlan(opts.hrmsPlan);
   const allowOperatorEmail = opts.allowOperatorEmail !== false;
+
+  const { ensurePlatformSchema } = await import('./ensure-platform-schema');
+  await ensurePlatformSchema();
 
   const existing = await prisma.platformUser.findUnique({ where: { email } });
   if (existing) {

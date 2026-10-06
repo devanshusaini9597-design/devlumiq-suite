@@ -11,6 +11,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  schema:
+    name: Landing + ATS + HRMS MySQL schema coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node scripts/test-mysql-schema-coverage.mjs
+      - run: node scripts/test-production-readiness.mjs
+      - run: node scripts/test-platform-login.mjs
+      - run: node scripts/test-suite-flow.mjs
+      - run: node scripts/test-modules.mjs
+      - run: node scripts/test-full-modules.mjs
+
   ats:
     name: ATS — lint, typecheck, test
     runs-on: ubuntu-latest

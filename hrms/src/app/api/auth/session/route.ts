@@ -10,9 +10,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { resolveAuthUser } from '@/lib/server-auth';
+import { ensureAppMysqlSchema } from '@/lib/ensure-app-mysql-schema';
 
 export async function GET(request: NextRequest) {
   try {
+    await ensureAppMysqlSchema();
     const auth = await resolveAuthUser(request);
     if (!auth) return NextResponse.json({ user: null });
 

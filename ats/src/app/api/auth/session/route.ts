@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { ensureAppMysqlSchema } from '@/lib/ensure-app-mysql-schema';
 
 export async function GET(_request: NextRequest) {
   try {
+    await ensureAppMysqlSchema();
     const session = await getSession();
     if (!session) return NextResponse.json({ user: null });
 

@@ -72,6 +72,11 @@ vi.mock('@/lib/prisma', () => ({
     webhookEvent: {
       create: vi.fn(),
     },
+    tenantModule: {
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      upsert: vi.fn(),
+    },
   },
 }));
 

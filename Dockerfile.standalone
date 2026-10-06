@@ -92,6 +92,10 @@ COPY --from=hrms-build /app/hrms/.next/standalone ./hrms
 COPY --from=hrms-build /app/hrms/.next/static ./hrms/.next/static
 COPY --from=hrms-build /app/hrms/public ./hrms/public
 
+COPY --from=landing-build /app/prisma/schema.mysql.prisma ./landing/prisma/schema.mysql.prisma
+COPY --from=ats-build /app/ats/prisma/schema.mysql.prisma ./ats/prisma/schema.mysql.prisma
+COPY --from=hrms-build /app/hrms/prisma/schema.mysql.prisma ./hrms/prisma/schema.mysql.prisma
+
 COPY scripts/standalone-server/start-all.sh ./start-all.sh
 COPY scripts/standalone-server/README-UPLOAD.txt ./README-UPLOAD.txt
 RUN chmod +x ./start-all.sh

@@ -6,6 +6,7 @@ import FadeIn from './FadeIn';
 import { clientBundleRegisterUrl } from '@/lib/platform-urls';
 import { PLANS, PLAN_ORDER, type PlanKey } from '@/lib/plans';
 import { formatPlanPrice } from '@/lib/billing-display';
+import { supportMailbox } from '@/lib/product';
 
 const REGISTER_URL = clientBundleRegisterUrl();
 const HIGHLIGHT: PlanKey = 'PRO';
@@ -74,7 +75,7 @@ export default function Pricing() {
                     </li>
                   </ul>
                   <Link
-                    href={key === 'ENTERPRISE' ? 'mailto:support@devlumiq.com' : REGISTER_URL}
+                    href={key === 'ENTERPRISE' ? `mailto:${supportMailbox()}` : REGISTER_URL}
                     className={`block text-center px-4 py-3 rounded-xl font-bold text-sm transition-all ${
                       highlight
                         ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-lg shadow-brand-200'

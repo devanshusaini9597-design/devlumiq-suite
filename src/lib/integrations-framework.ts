@@ -113,7 +113,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'job_board',
     icon: '/integrations/linkedin.svg',
     website: 'https://linkedin.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/linkedin',
+    documentationUrl: 'https://workflow.mk/docs/integrations/linkedin',
     authType: 'oauth2',
     oauth: {
       authorizationUrl: 'https://www.linkedin.com/oauth/v2/authorization',
@@ -134,7 +134,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'job_board',
     icon: '/integrations/indeed.svg',
     website: 'https://indeed.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/indeed',
+    documentationUrl: 'https://workflow.mk/docs/integrations/indeed',
     authType: 'api_key',
     apiKey: {
       headerName: 'Authorization',
@@ -152,7 +152,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'job_board',
     icon: '/integrations/glassdoor.svg',
     website: 'https://glassdoor.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/glassdoor',
+    documentationUrl: 'https://workflow.mk/docs/integrations/glassdoor',
     authType: 'api_key',
     apiKey: {
       headerName: 'X-API-Key',
@@ -170,7 +170,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'job_board',
     icon: '/integrations/monster.svg',
     website: 'https://monster.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/monster',
+    documentationUrl: 'https://workflow.mk/docs/integrations/monster',
     authType: 'api_key',
     apiKey: {
       headerName: 'Authorization',
@@ -188,7 +188,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'job_board',
     icon: '/integrations/ziprecruiter.svg',
     website: 'https://ziprecruiter.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/ziprecruiter',
+    documentationUrl: 'https://workflow.mk/docs/integrations/ziprecruiter',
     authType: 'api_key',
     apiKey: {
       headerName: 'Authorization',
@@ -208,7 +208,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'calendar',
     icon: '/integrations/google-calendar.svg',
     website: 'https://calendar.google.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/google-calendar',
+    documentationUrl: 'https://workflow.mk/docs/integrations/google-calendar',
     authType: 'oauth2',
     oauth: {
       authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
@@ -229,7 +229,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'calendar',
     icon: '/integrations/outlook.svg',
     website: 'https://outlook.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/outlook',
+    documentationUrl: 'https://workflow.mk/docs/integrations/outlook',
     authType: 'oauth2',
     oauth: {
       authorizationUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
@@ -252,7 +252,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'communication',
     icon: '/integrations/slack.svg',
     website: 'https://slack.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/slack',
+    documentationUrl: 'https://workflow.mk/docs/integrations/slack',
     authType: 'oauth2',
     oauth: {
       authorizationUrl: 'https://slack.com/oauth/v2/authorize',
@@ -273,7 +273,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'communication',
     icon: '/integrations/teams.svg',
     website: 'https://teams.microsoft.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/teams',
+    documentationUrl: 'https://workflow.mk/docs/integrations/teams',
     authType: 'oauth2',
     oauth: {
       authorizationUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
@@ -294,7 +294,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'communication',
     icon: '/integrations/whatsapp.svg',
     website: 'https://business.whatsapp.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/whatsapp',
+    documentationUrl: 'https://workflow.mk/docs/integrations/whatsapp',
     authType: 'api_key',
     apiKey: {
       headerName: 'Authorization',
@@ -314,7 +314,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'background_check',
     icon: '/integrations/checkr.svg',
     website: 'https://checkr.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/checkr',
+    documentationUrl: 'https://workflow.mk/docs/integrations/checkr',
     authType: 'api_key',
     apiKey: {
       headerName: 'Authorization',
@@ -332,7 +332,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'background_check',
     icon: '/integrations/sterling.svg',
     website: 'https://sterlingcheck.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/sterling',
+    documentationUrl: 'https://workflow.mk/docs/integrations/sterling',
     authType: 'oauth2',
     oauth: {
       authorizationUrl: 'https://api.sterlingcheck.com/oauth/authorize',
@@ -355,7 +355,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'assessment',
     icon: '/integrations/codility.svg',
     website: 'https://codility.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/codility',
+    documentationUrl: 'https://workflow.mk/docs/integrations/codility',
     authType: 'api_key',
     apiKey: {
       headerName: 'Authorization',
@@ -373,7 +373,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'assessment',
     icon: '/integrations/hackerrank.svg',
     website: 'https://hackerrank.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/hackerrank',
+    documentationUrl: 'https://workflow.mk/docs/integrations/hackerrank',
     authType: 'api_key',
     apiKey: {
       headerName: 'Authorization',
@@ -393,7 +393,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'communication',
     icon: '/integrations/docusign.svg',
     website: 'https://docusign.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/docusign',
+    documentationUrl: 'https://workflow.mk/docs/integrations/docusign',
     authType: 'oauth2',
     oauth: {
       authorizationUrl: 'https://account.docusign.com/oauth/auth',
@@ -416,7 +416,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'payroll',
     icon: '/integrations/gusto.svg',
     website: 'https://gusto.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/gusto',
+    documentationUrl: 'https://workflow.mk/docs/integrations/gusto',
     authType: 'oauth2',
     oauth: {
       authorizationUrl: 'https://api.gusto.com/oauth/authorize',
@@ -440,7 +440,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'accounting',
     icon: '/integrations/quickbooks.svg',
     website: 'https://quickbooks.intuit.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/quickbooks',
+    documentationUrl: 'https://workflow.mk/docs/integrations/quickbooks',
     authType: 'oauth2',
     oauth: {
       authorizationUrl: 'https://appcenter.intuit.com/connect/oauth2',
@@ -461,7 +461,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'accounting',
     icon: '/integrations/xero.svg',
     website: 'https://xero.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/xero',
+    documentationUrl: 'https://workflow.mk/docs/integrations/xero',
     authType: 'oauth2',
     oauth: {
       authorizationUrl: 'https://login.xero.com/identity/connect/authorize',
@@ -484,7 +484,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'storage',
     icon: '/integrations/google-drive.svg',
     website: 'https://drive.google.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/google-drive',
+    documentationUrl: 'https://workflow.mk/docs/integrations/google-drive',
     authType: 'oauth2',
     oauth: {
       authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
@@ -505,7 +505,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'storage',
     icon: '/integrations/dropbox.svg',
     website: 'https://dropbox.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/dropbox',
+    documentationUrl: 'https://workflow.mk/docs/integrations/dropbox',
     authType: 'oauth2',
     oauth: {
       authorizationUrl: 'https://www.dropbox.com/oauth2/authorize',
@@ -528,7 +528,7 @@ export const INTEGRATIONS: IntegrationConfig[] = [
     category: 'analytics',
     icon: '/integrations/zapier.svg',
     website: 'https://zapier.com',
-    documentationUrl: 'https://docs.devlumiq.com/integrations/zapier',
+    documentationUrl: 'https://workflow.mk/docs/integrations/zapier',
     authType: 'webhook',
     capabilities: ['triggers', 'actions', 'custom_workflows'],
     webhookSupport: true,

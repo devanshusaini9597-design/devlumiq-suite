@@ -9,12 +9,16 @@ interface EmailOptions {
   from?: string;
 }
 
-const SMTP_HOST = process.env.SMTP_HOST;
-const SMTP_PORT = parseInt(process.env.SMTP_PORT || '587', 10);
-const SMTP_SECURE = process.env.SMTP_SECURE === 'true';
-const SMTP_USER = process.env.SMTP_USER;
-const SMTP_PASS = process.env.SMTP_PASS;
-const SMTP_FROM = `${process.env.SMTP_FROM_NAME || PRODUCT_NAME} <${process.env.SMTP_FROM_EMAIL || 'noreply@devlumiq.com'}>`;
+function smtpSettings() {
+  const host = process.env.SMTP_HOST;
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  const port = parseInt(process.env.SMTP_PORT || '587', 10);
+  const secure = process.env.SMTP_SECURE === 'true' || port === 465;
+  const fromEmail = process.env.SMTP_FROM || process.env.SMTP_FROM_EMAIL || user || '';
+  const fromName = process.env.SMTP_FROM_NAME || process.env.FROM_NAME || PRODUCT_NAME;
+  return { host, user, pass, port, secure, fromEmail, fromName };
+}
 
 /** Strip CR/LF/NUL so user-controlled values cannot inject SMTP headers. */
 function sanitizeHeaderValue(value: string): string {
@@ -22,15 +26,16 @@ function sanitizeHeaderValue(value: string): string {
 }
 
 function createTransporter() {
-  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) return null;
+  const { host, user, pass, port, secure } = smtpSettings();
+  if (!host || !user || !pass) return null;
   return nodemailer.createTransport({
-    host: SMTP_HOST,
-    port: SMTP_PORT,
-    secure: SMTP_SECURE,
-    auth: { user: SMTP_USER, pass: SMTP_PASS },
-    // Mitigate nodemailer file/URL access bypass advisories
+    host,
+    port,
+    secure,
+    auth: { user, pass },
     disableFileAccess: true,
     disableUrlAccess: true,
+    tls: { rejectUnauthorized: false },
   });
 }
 
@@ -48,8 +53,10 @@ export async function sendEmail(options: EmailOptions): Promise<boolean> {
   }
 
   try {
+    const { fromName, fromEmail } = smtpSettings();
+    const defaultFrom = fromEmail ? `"${fromName}" <${fromEmail}>` : undefined;
     await transporter.sendMail({
-      from: sanitizeHeaderValue(options.from || SMTP_FROM),
+      from: sanitizeHeaderValue(options.from || defaultFrom || `"${PRODUCT_NAME}" <noreply@localhost>`),
       to: sanitizeHeaderValue(options.to),
       subject: sanitizeHeaderValue(options.subject),
       html: options.html,
@@ -268,7 +275,7 @@ export function generateApplicationConfirmationEmail(
     <div style="background:#e0f2fe;color:#0369a1;padding:8px 16px;border-radius:20px;display:inline-block;font-weight:600;margin:10px 0">${jobTitle}</div>
     <p>We have received your application and our team is reviewing it carefully. We aim to get back to all applicants within <strong>5 business days</strong>.</p>
     <p>In the meantime, feel free to explore more about our company and culture.</p>
-    <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://hr.devlumiq.com'}" class="button">Visit Our Website</a>
+    <a href="${process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_LANDING_URL || ''}" class="button">Visit Our Website</a>
   `;
   const html = emailWrapper('Application Received', body);
   const text = `Hi ${candidateName},\n\nThank you for applying for the ${jobTitle} position.\n\nWe have received your application and our team is reviewing it carefully. We aim to get back to all applicants within 5 business days.\n\nBest regards,\n${PRODUCT_NAME}`;
@@ -291,10 +298,10 @@ export function generateNewApplicationNotificationEmail(
       <div class="detail-row"><span><strong>Position:</strong></span><span>${jobTitle}</span></div>
       <div class="detail-row"><span><strong>Applied:</strong></span><span>${new Date().toLocaleString()}</span></div>
     </div>
-    <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://hr.workflow.mk'}/dashboard/candidates/${jobId}" class="button">View in Dashboard</a>
+    <a href="${process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_LANDING_URL || ''}/dashboard/candidates/${jobId}" class="button">View in Dashboard</a>
   `;
   const html = emailWrapper('New Application Received', body);
-  const text = `New Application Received\n\nCandidate: ${candidateName}\nEmail: ${candidateEmail}\nPosition: ${jobTitle}\nApplied: ${new Date().toLocaleString()}\n\nView in Dashboard: ${process.env.NEXT_PUBLIC_APP_URL || 'https://hr.devlumiq.com'}/dashboard/candidates/${jobId}`;
+  const text = `New Application Received\n\nCandidate: ${candidateName}\nEmail: ${candidateEmail}\nPosition: ${jobTitle}\nApplied: ${new Date().toLocaleString()}\n\nView in Dashboard: ${process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_LANDING_URL || ''}/dashboard/candidates/${jobId}`;
   return { subject, html, text };
 }
 

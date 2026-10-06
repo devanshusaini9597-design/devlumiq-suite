@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { withOrgPermission } from '@/lib/with-permission';
 import type { SessionUser } from '@/lib/auth';
 import { Prisma } from '@prisma/client';
+import { assertModuleEnabled } from '@/lib/tenant-modules';
 
 const ALLOWED_STATUSES = new Set([
   'pending',
@@ -27,6 +28,8 @@ export const DELETE = withOrgPermission('RUN_BACKGROUND_CHECKS', async (
   session: SessionUser,
 ) => {
   try {
+    const moduleGate = await assertModuleEnabled(session.organizationId!, 'BACKGROUND_CHECKS');
+    if (moduleGate) return moduleGate;
     const { id } = await params;
 
     const existingCheck = await prisma.backgroundCheck.findFirst({
@@ -66,6 +69,8 @@ export const GET = withOrgPermission('VIEW_BACKGROUND_CHECKS', async (
   session: SessionUser,
 ) => {
   try {
+    const moduleGate = await assertModuleEnabled(session.organizationId!, 'BACKGROUND_CHECKS');
+    if (moduleGate) return moduleGate;
     const { id } = await params;
 
     const check = await prisma.backgroundCheck.findFirst({
@@ -110,6 +115,8 @@ export const PATCH = withOrgPermission('RUN_BACKGROUND_CHECKS', async (
   session: SessionUser,
 ) => {
   try {
+    const moduleGate = await assertModuleEnabled(session.organizationId!, 'BACKGROUND_CHECKS');
+    if (moduleGate) return moduleGate;
     const { id } = await params;
     const existing = await prisma.backgroundCheck.findFirst({
       where: { id, candidate: { organizationId: session.organizationId! } },

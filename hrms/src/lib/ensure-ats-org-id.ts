@@ -19,8 +19,14 @@ export async function ensureAtsOrgIdColumn(): Promise<void> {
   if (ensurePromise) return ensurePromise;
 
   ensurePromise = (async () => {
-    const provider = dbProvider();
     try {
+      if (dbProvider() === 'mysql') {
+        const { ensureAppMysqlSchema } = await import('./ensure-app-mysql-schema');
+        await ensureAppMysqlSchema();
+        ensured = true;
+        return;
+      }
+      const provider = dbProvider();
       if (provider === 'postgresql') {
         await prisma.$executeRawUnsafe(
           `ALTER TABLE "Company" ADD COLUMN IF NOT EXISTS "atsOrgId" TEXT`,
@@ -28,24 +34,7 @@ export async function ensureAtsOrgIdColumn(): Promise<void> {
         await prisma.$executeRawUnsafe(
           `CREATE UNIQUE INDEX IF NOT EXISTS "Company_atsOrgId_key" ON "Company"("atsOrgId")`,
         );
-      } else if (provider === 'mysql') {
-        const rows = await prisma.$queryRawUnsafe<Array<{ Field: string }>>(
-          `SHOW COLUMNS FROM \`Company\` LIKE 'atsOrgId'`,
-        );
-        if (!rows?.length) {
-          await prisma.$executeRawUnsafe(
-            `ALTER TABLE \`Company\` ADD COLUMN \`atsOrgId\` VARCHAR(191) NULL`,
-          );
-          try {
-            await prisma.$executeRawUnsafe(
-              `CREATE UNIQUE INDEX \`Company_atsOrgId_key\` ON \`Company\`(\`atsOrgId\`)`,
-            );
-          } catch {
-            /* index may already exist */
-          }
-        }
       } else {
-        // SQLite
         try {
           await prisma.$executeRawUnsafe(`ALTER TABLE "Company" ADD COLUMN "atsOrgId" TEXT`);
         } catch {
@@ -55,7 +44,6 @@ export async function ensureAtsOrgIdColumn(): Promise<void> {
       ensured = true;
     } catch (e) {
       console.warn('[ensureAtsOrgIdColumn]', e);
-      // Do not mark ensured — allow a later retry
     } finally {
       ensurePromise = null;
     }

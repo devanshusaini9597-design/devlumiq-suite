@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { cleanHttpUrl, PRODUCTION_URLS } from '@/lib/platform-urls';
+import { ensureAppMysqlSchema } from '@/lib/ensure-app-mysql-schema';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +28,9 @@ export async function OPTIONS(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  await ensureAppMysqlSchema().catch((err) =>
+    console.warn('[health] mysql schema ensure failed', err),
+  );
   const start = Date.now();
   let dbStatus: 'connected' | 'disconnected' = 'disconnected';
   let dbLatencyMs: number | null = null;

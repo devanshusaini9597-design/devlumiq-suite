@@ -423,7 +423,7 @@ export class UnifiedBillingManager {
 
     // Lazy imports keep this class usable in edge/webhook contexts.
     const { prisma } = await import('./blog-db');
-    const { getAtsUrl, getHrmsUrl } = await import('./platform-urls');
+    const { getAtsInternalUrl, getHrmsInternalUrl } = await import('./platform-urls');
 
     const tenant = await prisma.platformTenant.findUnique({ where: { id: tenantId } });
     if (!tenant) {
@@ -439,7 +439,7 @@ export class UnifiedBillingManager {
     const calls: Promise<unknown>[] = [];
     if (tenant.atsOrgId) {
       calls.push(
-        fetch(`${getAtsUrl()}/api/platform/internal/tenants/${tenant.atsOrgId}/plan`, {
+        fetch(`${getAtsInternalUrl()}/api/platform/internal/tenants/${tenant.atsOrgId}/plan`, {
           method: 'POST',
           headers,
           body: JSON.stringify({ plan }),
@@ -448,7 +448,7 @@ export class UnifiedBillingManager {
     }
     if (tenant.hrmsCompanyId) {
       calls.push(
-        fetch(`${getHrmsUrl()}/api/platform/internal/tenants/${tenant.hrmsCompanyId}/plan`, {
+        fetch(`${getHrmsInternalUrl()}/api/platform/internal/tenants/${tenant.hrmsCompanyId}/plan`, {
           method: 'POST',
           headers,
           body: JSON.stringify({ plan }),

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { cleanHttpUrl, PRODUCTION_URLS } from "@/lib/platform-urls";
+import { ensureAppMysqlSchema } from "@/lib/ensure-app-mysql-schema";
 
 function allowedOrigins(): string[] {
   const landing =
@@ -25,6 +26,9 @@ export async function OPTIONS(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  await ensureAppMysqlSchema().catch((err) =>
+    console.warn("[health] mysql schema ensure failed", err),
+  );
   const startTime = Date.now();
   const health: Record<string, unknown> = {
     status: "ok",
@@ -41,17 +45,17 @@ export async function GET(request: NextRequest) {
     };
 
     try {
-      await prisma.$connect();
+      await prisma.$queryRaw`SELECT 1`;
       const dbUrl = process.env.DATABASE_URL || "";
-      const provider = dbUrl.startsWith("mysql") ? "mysql" : "postgresql";
-      const dbVersion = await prisma.$queryRaw<Array<{ version: string }>>`
-        SELECT version()
-      `;
+      const provider = dbUrl.startsWith("mysql")
+        ? "mysql"
+        : dbUrl.startsWith("file:") || dbUrl.startsWith("sqlite")
+          ? "sqlite"
+          : "postgresql";
       checks.database = {
         status: "ok",
         message: "Database connected",
         provider,
-        version: dbVersion[0]?.version?.split(",")[0] || "unknown",
       };
     } catch (dbError: unknown) {
       health.status = "degraded";
@@ -105,8 +109,6 @@ export async function GET(request: NextRequest) {
   } catch (error: unknown) {
     health.status = "error";
     health.error = error instanceof Error ? error.message : "unknown";
-  } finally {
-    await prisma.$disconnect().catch(() => {});
   }
 
   health.responseTime = `${Date.now() - startTime}ms`;

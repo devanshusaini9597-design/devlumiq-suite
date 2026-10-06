@@ -69,7 +69,10 @@ export const env = {
     return process.env.DATABASE_URL!;
   },
   get APP_URL() {
-    return process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3001';
+    const v = process.env.NEXT_PUBLIC_APP_URL || '';
+    if (v && !/localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0/i.test(v)) return v.replace(/\/$/, '');
+    if (process.env.NODE_ENV === 'production') return 'https://hr.workflow.mk';
+    return (v || 'http://localhost:3002').replace(/\/$/, '');
   },
   isProd: process.env.NODE_ENV === 'production',
 };

@@ -12,6 +12,8 @@ import {
 } from '@/lib/auth';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { ensureDemoUsers, isDemoCredential } from '@/lib/ensure-demo-users';
+import { ensureAppMysqlSchema } from '@/lib/ensure-app-mysql-schema';
+import { isMysqlSchemaGapError } from '@/lib/mysql-from-prisma';
 
 const MFA_PENDING_COOKIE = 'ats_mfa_pending';
 
@@ -54,10 +56,19 @@ export async function POST(request: NextRequest) {
     if (!email) return NextResponse.json({ error: 'Email is required' }, { status: 400 });
     if (!password) return NextResponse.json({ error: 'Password is required' }, { status: 400 });
 
+    await ensureAppMysqlSchema();
+
     const findUser = () =>
       prisma.user.findUnique({ where: { email }, select: USER_SELECT });
 
-    let user = await findUser();
+    let user;
+    try {
+      user = await findUser();
+    } catch (err) {
+      if (!isMysqlSchemaGapError(err)) throw err;
+      await ensureAppMysqlSchema({ force: true });
+      user = await findUser();
+    }
 
     // Auto-provision demo accounts on first login (production-safe upsert)
     if ((!user || !user.password) && isDemoCredential(email, password)) {

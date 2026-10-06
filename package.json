@@ -19,6 +19,10 @@
     "setup": "node scripts/setup-suite.js",
     "setup:landing": "node setup.js",
     "setup:all": "node scripts/setup-suite.js",
+    "test:schema": "node scripts/test-mysql-schema-coverage.mjs && node scripts/test-production-readiness.mjs && node scripts/test-platform-login.mjs && node scripts/test-suite-flow.mjs && node scripts/test-modules.mjs && node scripts/test-full-modules.mjs",
+    "test:modules": "node scripts/test-modules.mjs && node scripts/test-full-modules.mjs",
+    "schema:apply-mysql": "node scripts/apply-mysql-schema.mjs",
+    "test:live-modules": "node scripts/test-live-module-flows.mjs",
     "release:zip": "node scripts/build-codester-zip.js",
     "release:standalone": "powershell -ExecutionPolicy Bypass -File scripts/build-standalone-deploy.ps1"
   },

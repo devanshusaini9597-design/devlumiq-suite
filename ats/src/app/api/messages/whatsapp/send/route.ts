@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { withPermission } from '@/lib/with-permission';
 import { validateCsrf } from '@/lib/csrf';
 import { requireOrgId } from '@/lib/tenant-guards';
+import { assertModuleEnabled } from '@/lib/tenant-modules';
 import {
   normalizePhone,
   isValidE164,
@@ -23,6 +24,8 @@ export const POST = withPermission('USE_EMAIL_TEMPLATES', async (req: NextReques
   if (csrfError) return csrfError;
 
   try {
+    const moduleGate = await assertModuleEnabled(session.organizationId!, 'WHATSAPP');
+    if (moduleGate) return moduleGate;
     const org = requireOrgId(session.organizationId);
     if (!org.ok) return org.response;
     const orgId = org.orgId;

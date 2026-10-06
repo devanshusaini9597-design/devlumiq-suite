@@ -1,25 +1,14 @@
 /**
  * Next.js Instrumentation — loaded once at server startup.
- * Initialises Sentry only when SENTRY_DSN is set.
- * Leave the env var empty (or unset) to disable Sentry entirely.
+ * MySQL schema repair also runs on login/health so missing columns do not
+ * require another process restart after the new code is loaded.
  */
 export async function register() {
-  const dsn = process.env.SENTRY_DSN;
-  if (!dsn) return;
-
+  if (process.env.NEXT_RUNTIME === 'edge') return;
   try {
-    // @ts-ignore — optional dependency: npm i @sentry/nextjs to enable
-    const Sentry = await import('@sentry/nextjs');
-    Sentry.init({
-      dsn,
-      environment: process.env.NODE_ENV ?? 'production',
-      tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
-      debug: false,
-    });
-    if (process.env.NODE_ENV !== 'production') {
-      console.info('[Sentry] Initialised');
-    }
-  } catch {
-    console.warn('[Sentry] @sentry/nextjs not installed — skipping. Run: npm i @sentry/nextjs');
+    const { ensureAppMysqlSchema } = await import('@/lib/ensure-app-mysql-schema');
+    await ensureAppMysqlSchema();
+  } catch (err) {
+    console.warn('[instrumentation] mysql schema ensure failed', err);
   }
 }

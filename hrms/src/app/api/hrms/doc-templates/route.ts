@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/server-auth';
+import { enforceModuleForRequest } from '@/lib/module-guard';
 
 export async function GET(request: Request) {
   try {
+    const moduleGate = await enforceModuleForRequest(request);
+    if (moduleGate) return moduleGate;
     const { searchParams } = new URL(request.url);
     const type = searchParams.get('type') || '';
     const employeeId = searchParams.get('employeeId') || '';
@@ -43,6 +46,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const moduleGate = await enforceModuleForRequest(request);
+    if (moduleGate) return moduleGate;
     const { searchParams } = new URL(request.url);
     const auth = await requireAuth(request);
     if (!auth) {

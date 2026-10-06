@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { withOrgPermission } from '@/lib/with-permission';
 import type { SessionUser } from '@/lib/auth';
+import { assertModuleEnabled } from '@/lib/tenant-modules';
 
 export const GET = withOrgPermission('VIEW_ASSESSMENTS', async (
   _request: NextRequest,
@@ -9,6 +10,8 @@ export const GET = withOrgPermission('VIEW_ASSESSMENTS', async (
   session: SessionUser,
 ) => {
   try {
+    const moduleGate = await assertModuleEnabled(session.organizationId!, 'ASSESSMENTS');
+    if (moduleGate) return moduleGate;
     const { id } = await params;
     const template = await prisma.assessmentTemplate.findFirst({
       where: { id, organizationId: session.organizationId! },
@@ -35,6 +38,8 @@ export const PATCH = withOrgPermission('MANAGE_ASSESSMENTS', async (
   session: SessionUser,
 ) => {
   try {
+    const moduleGate = await assertModuleEnabled(session.organizationId!, 'ASSESSMENTS');
+    if (moduleGate) return moduleGate;
     const { id } = await params;
     const body = await request.json();
     const { name, description, category, type, duration, difficulty, passingScore, isActive } = body;
@@ -77,6 +82,8 @@ export const DELETE = withOrgPermission('MANAGE_ASSESSMENTS', async (
   session: SessionUser,
 ) => {
   try {
+    const moduleGate = await assertModuleEnabled(session.organizationId!, 'ASSESSMENTS');
+    if (moduleGate) return moduleGate;
     const { id } = await params;
 
     const existing = await prisma.assessmentTemplate.findFirst({

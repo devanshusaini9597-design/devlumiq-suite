@@ -1,5 +1,5 @@
-/* DevLumiq Suite ATS service worker — cache shell + show push notifications */
-const CACHE = 'devlumiq-suite-ats-v1';
+/* Workflow ATS service worker — cache shell + show push notifications */
+const CACHE = 'workflow-ats-v2';
 const PRECACHE = ['/dashboard', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
@@ -39,7 +39,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  let data = { title: 'DevLumiq Suite', body: 'You have a new notification', url: '/dashboard' };
+  let data = { title: 'Workflow', body: 'You have a new notification', url: '/dashboard' };
   try {
     if (event.data) data = { ...data, ...event.data.json() };
   } catch {

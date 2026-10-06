@@ -45,6 +45,11 @@ const nextConfig = {
     ignoreDuringBuilds: process.env.CI === 'true',
   },
   outputFileTracingIncludes: {
+    '/*': [
+      './prisma/schema.mysql.prisma',
+      './node_modules/.prisma/client/**',
+      './node_modules/@prisma/client/**',
+    ],
     '/api/admin/seed-demo': ['./prisma/seed.ts', './src/lib/payroll-engine.ts', './src/lib/payroll-compliance.ts'],
   },
   webpack: (config, { isServer }) => {

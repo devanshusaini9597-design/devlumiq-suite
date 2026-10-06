@@ -1,26 +1,36 @@
 import { prisma } from '@/lib/blog-db';
-import { dbProviderFromUrl, mysqlPlatformEnsureStatements } from '@/lib/platform-schema-sql';
+import { applyMysqlSchema, parsePrismaMysqlColumns, readMysqlSchemaText } from '@/lib/mysql-from-prisma';
+import { dbProviderFromUrl, MYSQL_LANDING_COLUMNS } from '@/lib/platform-schema-sql';
 
 let ran = false;
 let running: Promise<void> | null = null;
 
-export async function ensurePlatformSchema(): Promise<void> {
+function loadLandingColumns() {
+  const text = readMysqlSchemaText();
+  if (text) return parsePrismaMysqlColumns(text);
+  return MYSQL_LANDING_COLUMNS;
+}
+
+/** Adds missing MySQL tables/columns on the live DB. No process restart. */
+export async function ensurePlatformSchema(opts?: { force?: boolean }): Promise<void> {
+  if (opts?.force) ran = false;
   if (ran) return;
-  if (running) return running;
+  if (running && !opts?.force) return running;
   running = (async () => {
     const provider = dbProviderFromUrl(process.env.DATABASE_URL);
     if (provider !== 'mysql') {
       ran = true;
       return;
     }
-    for (const sql of mysqlPlatformEnsureStatements()) {
-      try {
-        await prisma.$executeRawUnsafe(sql);
-      } catch (err) {
-        console.warn('[ensure-platform-schema] skipped', sql.slice(0, 80), err);
+    const result = await applyMysqlSchema(prisma, loadLandingColumns());
+    if (result.errors === 0) {
+      ran = true;
+      if (result.added > 0) {
+        console.info(`[ensure-platform-schema] added ${result.added} missing column(s) without restart`);
       }
+    } else {
+      console.warn(`[ensure-platform-schema] ${result.errors} step(s) failed; will retry on next request`);
     }
-    ran = true;
   })();
   try {
     await running;

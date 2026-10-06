@@ -2,11 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { withOrg, withOrgPermission } from '@/lib/with-permission';
 import { requireOrgId } from '@/lib/tenant-guards';
+import { assertModuleEnabled } from '@/lib/tenant-modules';
 
 // GET /api/referrals/programs - Get all referral programs
 export const GET = withOrg(async (_req, _ctx, session) => {
   const org = requireOrgId(session.organizationId);
   if (!org.ok) return org.response;
+  const moduleGate = await assertModuleEnabled(org.orgId, 'REFERRALS');
+  if (moduleGate) return moduleGate;
 
   try {
     const orgFilter = { organizationId: org.orgId };
@@ -31,6 +34,8 @@ export const GET = withOrg(async (_req, _ctx, session) => {
 export const POST = withOrgPermission('MANAGE_REFERRALS', async (request: NextRequest, _ctx, session) => {
   const org = requireOrgId(session.organizationId);
   if (!org.ok) return org.response;
+  const moduleGate = await assertModuleEnabled(org.orgId, 'REFERRALS');
+  if (moduleGate) return moduleGate;
 
   try {
     const {

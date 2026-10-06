@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { requireAuth } from "@/lib/server-auth";
+import { enforceModuleForRequest } from "@/lib/module-guard";
 
 const ALLOWED_ROLES: string[] = [
   "SUPER_ADMIN",
@@ -104,6 +105,8 @@ function safeParse(s: string | null) {
 // GET /api/hrms/audit-logs
 export async function GET(request: Request) {
   try {
+    const moduleGate = await enforceModuleForRequest(request);
+    if (moduleGate) return moduleGate;
     // PHASE A1: Use server-auth to resolve identity
     const auth = await requireAuth(request, VIEW_ROLES);
     if (!auth) {
@@ -251,6 +254,8 @@ export async function GET(request: Request) {
 // POST /api/hrms/audit-logs — emit a log entry
 export async function POST(request: Request) {
   try {
+    const moduleGate = await enforceModuleForRequest(request);
+    if (moduleGate) return moduleGate;
     // PHASE A1: Use server-auth to resolve identity
     const auth = await requireAuth(request);
     if (!auth) {

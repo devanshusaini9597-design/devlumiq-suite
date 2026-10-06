@@ -1,5 +1,5 @@
 /**
- * DevLumiq ATS — embeddable careers chatbot
+ * Workflow ATS — embeddable careers chatbot
  *
  * Usage:
  *   <script

@@ -4,14 +4,14 @@
  */
 const DEMO_BLOG_POSTS_MK = {
   'getting-started-with-devlumiq-suite': {
-    title: 'Започнување со DevLumiq Suite',
+    title: 'Започнување со Workflow',
     excerpt:
       'Практичен водич за поставување на ATS + HRMS заедно — од првата најава до првото вработување.',
     category: 'Водичи',
     readTime: '8 мин читање',
     content: `
 <h2>Зошто обединет ATS + HRMS?</h2>
-<p>Повеќето тимови ги спојуваат одделни алатки за регрутирање и HR. DevLumiq Suite ги нуди двата апликации во еден codebase со заеднички идентитет, демо работни простори и cross-app provisioning.</p>
+<p>Повеќето тимови ги спојуваат одделни алатки за регрутирање и HR. Workflow ги нуди двата апликации во еден codebase со заеднички идентитет, демо работни простори и cross-app provisioning.</p>
 <h3>Чекор 1 — Пушти setup</h3>
 <p>Од root на репото, изврши <code>npm run setup</code> за конфигурација на environment датотеки, генерирање Prisma клиенти и push на базите за landing, ATS и HRMS.</p>
 <h3>Чекор 2 — Истражи го демото</h3>
@@ -34,7 +34,7 @@ const DEMO_BLOG_POSTS_MK = {
     readTime: '10 мин читање',
     content: `
 <h2>Еден идентитет, два производи</h2>
-<p>DevLumiq Suite користи platform слој на landing страницата за регистрација на tenants и корисници еднаш. ATS и HRMS го одржуваат сопствениот оперативен податок додека споделуваат tenant linkage полиња.</p>
+<p>Workflow користи platform слој на landing страницата за регистрација на tenants и корисници еднаш. ATS и HRMS го одржуваат сопствениот оперативен податок додека споделуваат tenant linkage полиња.</p>
 <h3>Кандидат → вработен handoff</h3>
 <p>Кога кандидатот е означен како вработен во ATS, HRMS може да го onboard-ира како вработен со ист email и org контекст — намалување на дуплирање на податоци.</p>
 <h3>Demo org linking</h3>
@@ -51,7 +51,7 @@ const DEMO_BLOG_POSTS_MK = {
     readTime: '6 мин читање',
     content: `
 <h2>Брзина без жртвување на квалитет</h2>
-<p>Тимовите кои победуваат во 2026 комбинираат брзи pipeline-и со јасни дефиниции на фази, scorecards и audit trails. DevLumiq ATS поддржува pipeline stages, белешки и role-based access out of the box.</p>
+<p>Тимовите кои победуваат во 2026 комбинираат брзи pipeline-и со јасни дефиниции на фази, scorecards и audit trails. Workflow ATS поддржува pipeline stages, белешки и role-based access out of the box.</p>
 <h3>AI како асистент, не black box</h3>
 <p>Користи AI за draft, сумирање и рангирање — но држи луѓе во loop за финални одлуки. Документирај ја политиката во job description и комуникација со кандидати.</p>
 <h2>Compliance by design</h2>
@@ -74,7 +74,7 @@ const DEMO_BLOG_POSTS_MK = {
 <li>Стапка на прифаќање понуда</li>
 </ul>
 <h2>Држи ги менаџерите во тек</h2>
-<p>Сподели lightweight dashboard или неделен digest. DevLumiq ATS dashboards ги прикажуваат отворени улоги, активни кандидати и bottlenecks без export на spreadsheets.</p>
+<p>Сподели lightweight dashboard или неделен digest. Workflow ATS dashboards ги прикажуваат отворени улоги, активни кандидати и bottlenecks без export на spreadsheets.</p>
 `,
   },
   'hr-compliance-checklist': {
@@ -93,11 +93,11 @@ const DEMO_BLOG_POSTS_MK = {
 <li>Performance reviews и дисциплински белешки (кде е применливо)</li>
 </ul>
 <h2>Контрола на пристап</h2>
-<p>Ограничи HR admin дозволи на луѓе кои ги требаат. DevLumiq HRMS поддржува role-based access за менаџерите да ја гледаат само нивната екипа.</p>
+<p>Ограничи HR admin дозволи на луѓе кои ги требаат. Workflow HRMS поддржува role-based access за менаџерите да ја гледаат само нивната екипа.</p>
 `,
   },
   'devlumiq-suite-v10-release': {
-    title: 'DevLumiq Suite v10 — Што е ново',
+    title: 'Workflow v10 — Што е ново',
     excerpt:
       'Обединет platform идентитет, македонски UI, blog CMS, demo работни простори и production-ready deployment скрипти.',
     category: 'Ажурирања на производот',

@@ -4,14 +4,14 @@
  * The landing Platform Command Center orchestrates cross-app operations by
  * calling the service-secret-protected internal APIs in ATS and HRMS.
  */
-import { getAtsUrl, getHrmsUrl } from './platform-urls';
+import { getAtsInternalUrl, getHrmsInternalUrl } from './platform-urls';
 
 const SERVICE_SECRET = () => process.env.PLATFORM_SERVICE_SECRET || '';
 
 export type TargetApp = 'ATS' | 'HRMS';
 
 function baseUrlFor(app: TargetApp): string {
-  return app === 'ATS' ? getAtsUrl() : getHrmsUrl();
+  return app === 'ATS' ? getAtsInternalUrl() : getHrmsInternalUrl();
 }
 
 export interface AppCallResult<T = any> {

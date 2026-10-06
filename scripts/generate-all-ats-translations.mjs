@@ -324,7 +324,7 @@ const TRANSLATIONS = {
 
     // Settings
     'settings.title': '設定',
-    'settings.subtitle': 'DevLumiq Suiteアカウントの管理',
+    'settings.subtitle': 'Workflowアカウントの管理',
     'settings.profile': 'プロフィール',
     'settings.name': '名前',
     'settings.email': 'メール',
@@ -434,7 +434,7 @@ const TRANSLATIONS = {
     'chat.close': '閉じる',
 
     // Hero
-    'hero.subtitle': 'DevLumiq Suite — 次世代採用',
+    'hero.subtitle': 'Workflow — 次世代採用',
     'hero.title': 'よりスマートに採用、より速く成長',
     'hero.titleSub': 'ひとつのプラットフォーム、ゼロフリクション',
     'hero.desc': 'モダンなチームのために構築されたオールインワンATS — スマート自動スクリーニング、KANBANパイプライン、自動化ワークフロー、豊富な分析機能',
@@ -454,7 +454,7 @@ const TRANSLATIONS = {
     'home.trustedBy': 'モダンテクノロジーで構築',
     'home.seeItInAction': '動作を見る',
     'home.watchDemo': 'デモを見る',
-    'home.demoDesc': 'DevLumiq Suiteが採用プロセスを2分で変革する方法をご覧ください。',
+    'home.demoDesc': 'Workflowが採用プロセスを2分で変革する方法をご覧ください。',
     'home.whyChooseUs': '選ばれる理由',
     'home.builtForModern': 'モダンなHRチームのために設計',
     'home.save40Time': 'ワークフローを効率化',
@@ -520,7 +520,7 @@ const TRANSLATIONS = {
     'home.howItWorks': '仕組み',
     'home.howItWorksDesc': '応募からオファーまで3ステップ',
     'home.testimonialsTitle': 'アーリーアダプターの声',
-    'home.testimonialsDesc': 'DevLumiq Suiteを評価するチームからのフィードバック',
+    'home.testimonialsDesc': 'Workflowを評価するチームからのフィードバック',
     'home.test1Quote': 'インターフェースはクリーンで整理されています。パイプライン表示で候補者の進捗を簡単に追跡できます。',
     'home.test1Author': '採用チームメンバー',
     'home.test1Role': '中規模企業',
@@ -540,7 +540,7 @@ const TRANSLATIONS = {
     'home.tryItNow': '試してみる',
     'home.comparePlans': 'プランを比較',
     'home.readyTransform': '採用プロセスを変革しませんか？',
-    'home.join500': '今すぐDevLumiq Suiteを始めて採用プロセスを効率化しましょう。',
+    'home.join500': '今すぐWorkflowを始めて採用プロセスを効率化しましょう。',
     'home.startFreeTrial': '今すぐ始める',
     'home.talkToSales': '営業に問い合わせ',
     'home.sb1.1': 'CSV＆LinkedInインポート',
@@ -565,14 +565,14 @@ const TRANSLATIONS = {
     'home.faq6q': '複数の採用担当者が協力できますか？',
     'home.faq6a': 'もちろんです。チームメンバーはコメント、@メンション、候補者の割り当て、パイプラインのライブ更新が可能です。',
     'home.faq7q': '多言語とRTLをサポートしていますか？',
-    'home.faq7a': 'はい — DevLumiq Suiteは10言語の完全な翻訳を提供しています。',
+    'home.faq7a': 'はい — Workflowは10言語の完全な翻訳を提供しています。',
     'home.faq8q': 'どのような連携が利用できますか？',
     'home.faq8a': 'LinkedIn、Slack、Google Calendar、Outlook、Zoom、Gmailなどとネイティブ連携しています。',
 
     // CTA
     'cta.badge': '始める',
     'cta.defaultTitle': '採用プロセスを変革しませんか？',
-    'cta.defaultSubtitle': 'DevLumiq Suiteを使って採用プロセスを変革しましょう。',
+    'cta.defaultSubtitle': 'Workflowを使って採用プロセスを変革しましょう。',
     'cta.getStarted': '始める',
     'cta.contactSales': '営業に問い合わせ',
 
@@ -581,7 +581,7 @@ const TRANSLATIONS = {
     'features.title': 'モダン採用のためのパワフルな機能',
     'features.subtitle': '優秀な人材を惹きつけ、追跡し、採用するためのすべて。妥協不要です。',
     'features.includedTitle': 'すべてのプランに含まれるもの',
-    'features.tryFree': 'DevLumiq Suiteを入手',
+    'features.tryFree': 'Workflowを入手',
     'features.ctaTitle': '実際の動作を見てみませんか？',
     'features.ctaSubtitle': '完全なソースコードを入手。セルフホスト。完全カスタマイズ可能。',
     'features.f1Title': '候補者管理',
@@ -708,7 +708,7 @@ const TRANSLATIONS = {
     // About
     'about.badge': '私たちについて',
     'about.title': '採用ソフトウェアの未来を構築しています',
-    'about.intro': 'DevLumiq Suiteはシンプルなアイデアから生まれました：採用は迅速で透明性があり、人間らしくあるべきです。',
+    'about.intro': 'Workflowはシンプルなアイデアから生まれました：採用は迅速で透明性があり、人間らしくあるべきです。',
     'about.stat1': 'コアモジュール',
     'about.stat2': 'AI機能',
     'about.stat3': '設立',
@@ -740,8 +740,8 @@ const TRANSLATIONS = {
     'about.team3Role': 'エンジニアリング',
     'about.team3Bio': '信頼性とパフォーマンスに特化したバックエンドおよびインフラエンジニア。',
     'about.team4Role': 'コミュニティ＆サポート',
-    'about.team4Bio': 'ドキュメントとサポートを通じてユーザーがDevLumiq Suiteを最大限活用できるよう支援。',
-    'about.teamSubtitle': 'DevLumiq Suiteを支える情熱的なチーム',
+    'about.team4Bio': 'ドキュメントとサポートを通じてユーザーがWorkflowを最大限活用できるよう支援。',
+    'about.teamSubtitle': 'Workflowを支える情熱的なチーム',
     'about.globalTitle': 'グローバルに成長中',
     'about.globalDesc': 'あらゆる場所のチームのために。スタートアップから成長企業まで、より良い採用を日々支援。',
     'about.getInTouch': 'お問い合わせ',
@@ -749,12 +749,12 @@ const TRANSLATIONS = {
     'about.ctaTitle': '私たちのミッションに参加しませんか',
     'about.ctaSubtitle': '常に才能のある人材を探しています。私たちの募集中のポジションをご覧ください。',
     'about.value2Desc': '量より質。価格と製品の透明性。採用担当者と候補者の両方に優れた体験を。私たちが誇りを持って使用するソフトウェアを構築しています。',
-    'about.teamSubtitle': 'DevLumiq Suiteを支える情熱的なチーム',
+    'about.teamSubtitle': 'Workflowを支える情熱的なチーム',
 
     // Contact
     'contact.badge': 'お問い合わせ',
     'contact.title': 'ぜひご意見をお聞かせください',
-    'contact.intro': 'DevLumiq Suiteについてのご質問、デモのご希望、アカウントのサポートが必要な場合は、フォームにご記入ください。',
+    'contact.intro': 'Workflowについてのご質問、デモのご希望、アカウントのサポートが必要な場合は、フォームにご記入ください。',
     'contact.step1': 'ご要望をお聞かせください',
     'contact.step2': '詳細をご共有ください',
     'contact.step3': 'できるだけ早くご返信いたします',
@@ -806,10 +806,10 @@ const TRANSLATIONS = {
     'terms.updated': '最終更新日：2025年3月',
     'terms.backHome': '← ホームに戻る',
     'terms.s1Title': '1. 規約の承諾',
-    'terms.s1Body': 'DevLumiq Suite（「本サービス」）にアクセスまたは使用することにより、本利用規約に拘束されることに同意するものとします。||変更後の継続的使用は承諾とみなされます。定期的に本規約を確認することをお勧めします。',
+    'terms.s1Body': 'Workflow（「本サービス」）にアクセスまたは使用することにより、本利用規約に拘束されることに同意するものとします。||変更後の継続的使用は承諾とみなされます。定期的に本規約を確認することをお勧めします。',
     'terms.s1Points': 'サービスの使用は同意を意味します||すべての規約に同意する必要があります||変更は継続的使用により承諾されます||定期的に規約を確認',
     'terms.s2Title': '2. サービスの説明',
-    'terms.s2Body': 'DevLumiq SuiteはHRおよび採用チーム向けの応募者追跡システム（ATS）を提供します。||本サービスは「現状有姿」で提供されます。',
+    'terms.s2Body': 'WorkflowはHRおよび採用チーム向けの応募者追跡システム（ATS）を提供します。||本サービスは「現状有姿」で提供されます。',
     'terms.s2Points': '応募者追跡システム（ATS）||候補者管理とパイプライン||求人掲載と分析||カレンダー連携||「現状有姿」で提供',
     'terms.s3Title': '3. ユーザーアカウント',
     'terms.s3Body': 'アカウント認証情報の機密保持およびアカウント下のすべての活動について責任を負います。||正確な情報を提供し、最新に保つ必要があります。',
@@ -824,8 +824,8 @@ const TRANSLATIONS = {
     'terms.s6Body': '違反、不払い、またはその他の理由によりいつでもアクセスを停止または終了することができます。||アカウント設定からいつでも解約可能。',
     'terms.s6Points': '違反による終了の可能性||不払いによる終了の可能性||いつでも解約可能||解約前のデータエクスポート||プライバシーポリシーに従ったデータ取扱い',
     'terms.s7Title': '7. お問い合わせ',
-    'terms.s7Body': '本規約、請求、またはサービスに関するお問い合わせは、support@devlumiq.comまでご連絡ください。',
-    'terms.s7Points': 'メール：support@devlumiq.com||1〜2営業日以内に返信||お問い合わせページ',
+    'terms.s7Body': '本規約、請求、またはサービスに関するお問い合わせは、admin@workflow.mkまでご連絡ください。',
+    'terms.s7Points': 'メール：admin@workflow.mk||1〜2営業日以内に返信||お問い合わせページ',
 
     // Privacy
     'privacy.title': 'プライバシーポリシー',
@@ -850,8 +850,8 @@ const TRANSLATIONS = {
     'privacy.s6Body': '認証、セッション管理、ユーザー設定に必須のCookieを使用しています。||製品の使用状況を把握しパフォーマンスを向上させるために分析Cookieを使用する場合があります。',
     'privacy.s6Points': '必須：認証、セッション、設定||分析：製品使用状況とパフォーマンス||ブラウザ設定で管理',
     'privacy.s7Title': '7. お問い合わせ',
-    'privacy.s7Body': 'プライバシーに関するご質問、データリクエスト、ご懸念事項はprivacy@devlumiq.comまでご連絡ください。',
-    'privacy.s7Points': 'メール：privacy@devlumiq.com||5営業日以内に返信||お問い合わせページ',
+    'privacy.s7Body': 'プライバシーに関するご質問、データリクエスト、ご懸念事項はadmin@workflow.mkまでご連絡ください。',
+    'privacy.s7Points': 'メール：admin@workflow.mk||5営業日以内に返信||お問い合わせページ',
 
     // Header
     'header.searchPlaceholder': '候補者、求人を検索…（⌘K）',
@@ -1048,7 +1048,7 @@ const TRANSLATIONS = {
     'customers.trust.producthunt': '本番環境対応',
     'customers.trust.phsub': 'RBAC · 監査ログ · TLS',
     'customers.cta.title': 'あなたの成功事例を書きませんか？',
-    'customers.cta.subtitle': '今すぐDevLumiq Suiteを始めて、採用を効率化しましょう。',
+    'customers.cta.subtitle': '今すぐWorkflowを始めて、採用を効率化しましょう。',
 
     // Enterprise page
     'enterprise.hero.badge': 'エンタープライズグレードプラットフォーム',
@@ -1170,7 +1170,7 @@ const TRANSLATIONS = {
     'enterprise.compare.title': 'エンタープライズの明確な選択',
     'enterprise.compare.subtitle': '基本的なATSツールや手動スプレッドシートとの比較。',
     'enterprise.compare.feature': '機能',
-    'enterprise.compare.us': 'DevLumiq Suite',
+    'enterprise.compare.us': 'Workflow',
     'enterprise.compare.basic': '基本ATS',
     'enterprise.compare.sheets': 'スプレッドシート',
     'enterprise.compare.f1': 'スマート候補者マッチング',
@@ -1500,7 +1500,7 @@ const TRANSLATIONS = {
     'login.signIn': 'サインイン',
     'login.backToWebsite': '← ウェブサイトに戻る',
     'login.dashboardLink': 'ダッシュボード',
-    'login.brandName': 'DevLumiq Suite',
+    'login.brandName': 'Workflow',
     'login.passwordPlaceholder': '••••••••',
     'login.signingIn': 'サインイン中…',
     'login.demoHint': 'アカウント認証情報を使用するか、ワンクリックでサインイン。',
@@ -1514,7 +1514,7 @@ const TRANSLATIONS = {
     'forgotPassword.title': 'パスワードをお忘れですか',
 
     // Preloader
-    'preloader.brand': 'DevLumiq Suite',
+    'preloader.brand': 'Workflow',
     'preloader.preparing': 'ワークスペースを準備中',
 
     'notFound.title': 'ページが見つかりません',

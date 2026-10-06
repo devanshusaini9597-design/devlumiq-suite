@@ -4,6 +4,8 @@ import { prisma } from '@/lib/prisma';
 import { generatePasswordResetEmail } from '@/lib/email';
 import { enqueueEmail } from '@/lib/enqueue-email';
 import { checkRateLimit, getRateLimitKey } from '@/lib/rate-limit';
+import { ensureAppMysqlSchema } from '@/lib/ensure-app-mysql-schema';
+import { env } from '@/lib/env';
 
 export async function POST(request: Request) {
   try {
@@ -24,6 +26,8 @@ export async function POST(request: Request) {
 
     const normalizedEmail = email.toLowerCase().trim();
     let user;
+
+    await ensureAppMysqlSchema();
 
     // Phase E5: Multi-tenant forgot-password with company scoping
     if (companySlug) {
@@ -78,7 +82,7 @@ export async function POST(request: Request) {
     });
 
     // Build reset URL
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const baseUrl = env.APP_URL;
     const resetUrl = `${baseUrl}/reset-password?token=${token}`;
 
     // Send email using template helper

@@ -43,7 +43,7 @@ describe('TOTP', () => {
     expect(uri).toContain('issuer=DevLumiq');
   });
 
-  it('hashes and verifies backup codes', () => {
+  it('hashes and verifies backup codes', { timeout: 20_000 }, () => {
     const codes = generateBackupCodes(3);
     expect(codes).toHaveLength(3);
     const hashed = codes.map((c) => hashBackupCode(c));

@@ -7,6 +7,7 @@ import {
   type TaxRegime,
 } from "@/lib/hrms-tax-store";
 import { requireAuth } from "@/lib/server-auth";
+import { enforceModuleForRequest } from "@/lib/module-guard";
 
 /**
  * GET /api/hrms/tax
@@ -20,6 +21,8 @@ import { requireAuth } from "@/lib/server-auth";
  */
 export async function GET(request: Request) {
   try {
+    const moduleGate = await enforceModuleForRequest(request);
+    if (moduleGate) return moduleGate;
     const auth = await requireAuth(request);
     if (!auth) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -115,6 +118,8 @@ export async function GET(request: Request) {
  */
 export async function PATCH(request: Request) {
   try {
+    const moduleGate = await enforceModuleForRequest(request);
+    if (moduleGate) return moduleGate;
     const auth = await requireAuth(request);
     if (!auth) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

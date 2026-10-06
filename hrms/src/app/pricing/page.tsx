@@ -5,6 +5,7 @@ import { Check, ArrowLeft } from 'lucide-react';
 import { PLANS, PLAN_ORDER, type PlanKey } from '@/lib/plans';
 import { formatPlanPrice } from '@/lib/billing-display';
 import { clientBundleRegisterUrl } from '@/lib/platform-urls';
+import { supportMailbox } from '@/lib/product';
 
 const REGISTER_URL = clientBundleRegisterUrl();
 
@@ -91,7 +92,7 @@ export default function PricingPage() {
                   ))}
                 </ul>
                 <Link
-                  href={key === 'ENTERPRISE' ? 'mailto:support@devlumiq.com' : REGISTER_URL}
+                  href={key === 'ENTERPRISE' ? `mailto:${supportMailbox()}` : REGISTER_URL}
                   className={`block text-center px-4 py-3 rounded-xl font-bold text-sm transition-all ${
                     popular
                       ? 'bg-teal-600 hover:bg-teal-700 text-white shadow-lg shadow-teal-200'

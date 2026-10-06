@@ -2,11 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { withAuth, withPermission } from '@/lib/with-permission';
 import { requireOrgId } from '@/lib/tenant-guards';
+import { assertModuleEnabled } from '@/lib/tenant-modules';
 
 // GET /api/assessments/templates - Get assessment templates
 export const GET = withAuth(async (_req, _ctx, session) => {
   const org = requireOrgId(session.organizationId);
   if (!org.ok) return org.response;
+  const moduleGate = await assertModuleEnabled(org.orgId, 'ASSESSMENTS');
+  if (moduleGate) return moduleGate;
 
   try {
     const templates = await prisma.assessmentTemplate.findMany({
@@ -36,6 +39,8 @@ export const GET = withAuth(async (_req, _ctx, session) => {
 export const POST = withPermission('MANAGE_SETTINGS', async (request: NextRequest, _ctx, session) => {
   const org = requireOrgId(session.organizationId);
   if (!org.ok) return org.response;
+  const moduleGate = await assertModuleEnabled(org.orgId, 'ASSESSMENTS');
+  if (moduleGate) return moduleGate;
 
   try {
     const {

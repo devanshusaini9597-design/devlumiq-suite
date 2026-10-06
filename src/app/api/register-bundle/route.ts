@@ -39,6 +39,9 @@ export async function POST(request: NextRequest) {
     // via Stripe checkout / webhooks or Platform Super Admin plan override.
     // Ignoring client-supplied plan/atsPlan/hrmsPlan closes a billing bypass.
     void plan; void atsPlan; void hrmsPlan;
+    const { ensurePlatformSchema } = await import('@/lib/ensure-platform-schema');
+    await ensurePlatformSchema();
+
     const result = await provisionUnifiedTenant({
       companyName,
       email,

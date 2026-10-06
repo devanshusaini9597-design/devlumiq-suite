@@ -7,7 +7,7 @@
 const DEMO_BLOG_POSTS = [
   {
     slug: 'getting-started-with-devlumiq-suite',
-    title: 'Getting Started with DevLumiq Suite',
+    title: 'Getting Started with Workflow',
     excerpt:
       'A practical walkthrough for deploying ATS + HRMS together — from first login to your first hire.',
     category: 'Guides',
@@ -17,7 +17,7 @@ const DEMO_BLOG_POSTS = [
     daysAgo: 3,
     content: `
 <h2>Why a unified ATS + HRMS?</h2>
-<p>Most teams stitch together separate recruiting and HR tools. DevLumiq Suite ships both apps in one codebase with shared identity, demo workspaces, and cross-app provisioning.</p>
+<p>Most teams stitch together separate recruiting and HR tools. Workflow ships both apps in one codebase with shared identity, demo workspaces, and cross-app provisioning.</p>
 <h3>Step 1 — Run setup</h3>
 <p>From the repo root, run <code>npm run setup</code> to configure environment files, generate Prisma clients, and push databases for the landing site, ATS, and HRMS.</p>
 <h3>Step 2 — Explore the demo</h3>
@@ -44,7 +44,7 @@ const DEMO_BLOG_POSTS = [
     daysAgo: 7,
     content: `
 <h2>One identity, two products</h2>
-<p>DevLumiq Suite uses a platform layer on the landing site to register tenants and users once. ATS and HRMS each maintain their own operational data while sharing tenant linkage fields.</p>
+<p>Workflow uses a platform layer on the landing site to register tenants and users once. ATS and HRMS each maintain their own operational data while sharing tenant linkage fields.</p>
 <h3>Candidate → employee handoff</h3>
 <p>When a candidate is marked hired in ATS, HRMS can onboard them as an employee using the same email and org context — reducing duplicate data entry.</p>
 <h3>Demo org linking</h3>
@@ -65,7 +65,7 @@ const DEMO_BLOG_POSTS = [
     daysAgo: 14,
     content: `
 <h2>Speed without sacrificing quality</h2>
-<p>Teams that win in 2026 combine fast pipelines with clear stage definitions, scorecards, and audit trails. DevLumiq ATS supports pipeline stages, notes, and role-based access out of the box.</p>
+<p>Teams that win in 2026 combine fast pipelines with clear stage definitions, scorecards, and audit trails. Workflow ATS supports pipeline stages, notes, and role-based access out of the box.</p>
 <h3>AI as an assistant, not a black box</h3>
 <p>Use AI for drafting, summarizing, and ranking — but keep humans in the loop for final decisions. Document your policy in the job description and candidate communications.</p>
 <h2>Compliance by design</h2>
@@ -92,7 +92,7 @@ const DEMO_BLOG_POSTS = [
 <li>Offer acceptance rate</li>
 </ul>
 <h2>Keep managers in the loop</h2>
-<p>Share a lightweight dashboard or weekly digest. DevLumiq ATS dashboards surface open roles, active candidates, and bottlenecks without exporting spreadsheets.</p>
+<p>Share a lightweight dashboard or weekly digest. Workflow ATS dashboards surface open roles, active candidates, and bottlenecks without exporting spreadsheets.</p>
 `,
   },
   {
@@ -115,12 +115,12 @@ const DEMO_BLOG_POSTS = [
 <li>Performance reviews and disciplinary notes (where applicable)</li>
 </ul>
 <h2>Access control</h2>
-<p>Limit HR admin permissions to people who need them. DevLumiq HRMS supports role-based access so managers see only their team.</p>
+<p>Limit HR admin permissions to people who need them. Workflow HRMS supports role-based access so managers see only their team.</p>
 `,
   },
   {
     slug: 'devlumiq-suite-v10-release',
-    title: "DevLumiq Suite v10 — What's New",
+    title: "Workflow v10 — What's New",
     excerpt:
       'Unified platform identity, Macedonian UI, blog CMS, demo workspaces, and production-ready deployment scripts.',
     category: 'Product Updates',

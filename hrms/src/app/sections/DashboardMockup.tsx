@@ -1,6 +1,9 @@
 'use client';
 
+import { publicAppUrl } from '@/lib/product';
+
 export default function DashboardMockup() {
+  const host = (publicAppUrl() || 'https://hr.workflow.mk').replace(/^https?:\/\//, '');
   return (
     <div className="relative w-full rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-[#0f172a]" style={{ aspectRatio: '16/10' }}>
       <div className="flex items-center gap-2 px-4 py-2.5 border-b border-white/10 bg-[#1e293b]">
@@ -11,7 +14,7 @@ export default function DashboardMockup() {
         </div>
         <div className="flex-1 mx-8">
           <div className="max-w-sm mx-auto h-6 rounded-md bg-white/5 flex items-center justify-center">
-            <span className="text-[10px] text-white/40 font-mono">hr.devlumiq.com/hrms/dashboard</span>
+            <span className="text-[10px] text-white/40 font-mono">{host}/hrms/dashboard</span>
           </div>
         </div>
       </div>

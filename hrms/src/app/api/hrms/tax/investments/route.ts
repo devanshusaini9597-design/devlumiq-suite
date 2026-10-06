@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/server-auth";
+import { enforceModuleForRequest } from "@/lib/module-guard";
 import {
   addInvestment, verifyAllPending, currentFY, summarise,
   TAX_ADMIN_ROLES, TAX_VERIFY_ROLES,
@@ -17,6 +18,8 @@ const VALID_PROOFS: ProofStatus[] = ["Verified", "Pending", "Rejected", "Not upl
  */
 export async function POST(request: Request) {
   try {
+    const moduleGate = await enforceModuleForRequest(request);
+    if (moduleGate) return moduleGate;
     const auth = await requireAuth(request);
     if (!auth) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -93,6 +96,8 @@ export async function POST(request: Request) {
  */
 export async function PATCH(request: Request) {
   try {
+    const moduleGate = await enforceModuleForRequest(request);
+    if (moduleGate) return moduleGate;
     const auth = await requireAuth(request);
     if (!auth) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

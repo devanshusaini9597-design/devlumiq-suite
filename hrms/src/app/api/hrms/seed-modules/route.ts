@@ -12,6 +12,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/server-auth';
+import { PRODUCT_NAME } from '@/lib/product';
 
 const SEED_SECRET = process.env.SEED_SECRET ?? '';
 
@@ -89,7 +90,7 @@ export async function GET(request: Request) {
           { text: 'How satisfied are you with your current role?', type: 'RATING', order: 1 },
           { text: 'Do you feel your workload is manageable?', type: 'YES_NO', order: 2 },
           { text: 'Rate your manager\'s support and communication.', type: 'RATING', order: 3 },
-          { text: 'How likely are you to recommend DevLumiq as a great place to work? (0-10)', type: 'NPS', order: 4 },
+          { text: `How likely are you to recommend ${PRODUCT_NAME} as a great place to work? (0-10)`, type: 'NPS', order: 4 },
           { text: 'What one thing would most improve your day-to-day experience?', type: 'TEXT', order: 5 },
         ],
       },
@@ -99,7 +100,7 @@ export async function GET(request: Request) {
         description: 'Annual Employee Net Promoter Score survey. Results shared with leadership.',
         startDate: subDays(now, 60), endDate: subDays(now, 30),
         questions: [
-          { text: 'On a scale of 0–10, how likely are you to recommend DevLumiq as an employer?', type: 'NPS', order: 1 },
+          { text: `On a scale of 0–10, how likely are you to recommend ${PRODUCT_NAME} as an employer?`, type: 'NPS', order: 1 },
           { text: 'What is the primary reason for your score?', type: 'TEXT', order: 2 },
           { text: 'Rate your satisfaction with company culture and values.', type: 'RATING', order: 3 },
           { text: 'Rate your satisfaction with compensation and benefits.', type: 'RATING', order: 4 },
@@ -267,7 +268,7 @@ export async function GET(request: Request) {
       { name: 'Good Friday', date: new Date(2026, 3, 3), type: 'NATIONAL', description: 'Good Friday public holiday' },
       { name: 'Eid ul-Fitr', date: new Date(2026, 2, 21), type: 'NATIONAL', description: 'Eid ul-Fitr public holiday' },
       { name: 'Ambedkar Jayanti', date: new Date(2026, 3, 14), type: 'NATIONAL', description: 'Dr. B.R. Ambedkar Birthday' },
-      { name: 'DevLumiq Foundation Day', date: new Date(2026, 3, 22), type: 'COMPANY', description: 'Company anniversary — half day + celebrations' },
+      { name: `${PRODUCT_NAME} Foundation Day`, date: new Date(2026, 3, 22), type: 'COMPANY', description: 'Company anniversary — half day + celebrations' },
       { name: 'Independence Day', date: new Date(2026, 7, 15), type: 'NATIONAL', description: '80th Independence Day of India' },
       { name: 'Gandhi Jayanti', date: new Date(2026, 9, 2), type: 'NATIONAL', description: '157th birth anniversary of Mahatma Gandhi' },
       { name: 'Dussehra', date: new Date(2026, 9, 2), type: 'NATIONAL', description: 'Vijaya Dashami' },
@@ -287,7 +288,7 @@ export async function GET(request: Request) {
 
     // ── 7. Announcements ─────────────────────────────────────────────────────
     const announcements = [
-      { title: '🎉 Q1 2026 Revenue Milestone — ₹10 Cr!', content: 'We are thrilled to announce that DevLumiq crossed ₹10 crore in ARR this quarter. This is a testament to the hard work and dedication of every team member. Celebrations planned for Friday!', type: 'CELEBRATION', isPinned: true },
+      { title: '🎉 Q1 2026 Revenue Milestone — ₹10 Cr!', content: `We are thrilled to announce that ${PRODUCT_NAME} crossed ₹10 crore in ARR this quarter. This is a testament to the hard work and dedication of every team member. Celebrations planned for Friday!`, type: 'CELEBRATION', isPinned: true },
       { title: 'Updated Work From Home Policy', content: 'Effective May 1, 2026, employees may work from home up to 3 days per week with manager approval. Please refer to the updated Employee Handbook for full details.', type: 'POLICY_UPDATE', isPinned: true },
       { title: 'Health Insurance Renewal — Action Required', content: 'Our group health insurance policy renews on June 1. Please update your nominee and dependent details in the HRMS portal by May 20. Contact HR for assistance.', type: 'WARNING', isPinned: false },
       { title: 'Office Closure — Diwali Long Weekend', content: 'The office will be closed from October 20–22 (Tuesday to Thursday) for Diwali. Regular operations resume October 23 (Friday).', type: 'INFO', isPinned: false },

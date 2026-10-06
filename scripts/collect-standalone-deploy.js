@@ -37,6 +37,20 @@ function findServerJs(dir) {
   return dir;
 }
 
+function overlayPrismaRuntime(appRoot, dest) {
+  const pairs = [
+    [path.join(appRoot, 'node_modules', '.prisma'), path.join(dest, 'node_modules', '.prisma')],
+    [path.join(appRoot, 'node_modules', '@prisma', 'client'), path.join(dest, 'node_modules', '@prisma', 'client')],
+    [path.join(appRoot, 'src', 'generated', 'prisma'), path.join(dest, 'src', 'generated', 'prisma')],
+  ];
+  for (const [src, d] of pairs) {
+    if (!fs.existsSync(src)) continue;
+    mkdirp(path.dirname(d));
+    fs.cpSync(src, d, { recursive: true });
+    console.log(`[collect] prisma runtime ${path.relative(root, src)} → ${path.relative(outRoot, d)}`);
+  }
+}
+
 function collectApp(name, standaloneSrc, staticSrc, publicSrc) {
   const dest = path.join(outRoot, name);
   console.log(`[collect] ${name} from ${standaloneSrc}`);
@@ -59,7 +73,27 @@ function collectApp(name, standaloneSrc, staticSrc, publicSrc) {
   if (!fs.existsSync(path.join(dest, 'server.js'))) {
     throw new Error(`No server.js after collect for ${name}`);
   }
+  overlayPrismaRuntime(appRootByName[name], dest);
+  const schemaSrc = schemaByApp[name];
+  if (schemaSrc && fs.existsSync(schemaSrc)) {
+    const schemaDestDir = path.join(dest, 'prisma');
+    mkdirp(schemaDestDir);
+    fs.copyFileSync(schemaSrc, path.join(schemaDestDir, 'schema.mysql.prisma'));
+    fs.copyFileSync(schemaSrc, path.join(dest, 'schema.mysql.prisma'));
+  }
 }
+
+const schemaByApp = {
+  landing: path.join(root, 'prisma', 'schema.mysql.prisma'),
+  ats: path.join(root, 'ats', 'prisma', 'schema.mysql.prisma'),
+  hrms: path.join(root, 'hrms', 'prisma', 'schema.mysql.prisma'),
+};
+
+const appRootByName = {
+  landing: root,
+  ats: path.join(root, 'ats'),
+  hrms: path.join(root, 'hrms'),
+};
 
 rmrf(outRoot);
 mkdirp(outRoot);
