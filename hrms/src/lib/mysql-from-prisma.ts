@@ -1,7 +1,7 @@
 /** Parse Prisma MySQL schema and add any missing tables/columns (MariaDB + MySQL 8). */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync } from 'fs';
+import { dirname, join } from 'path';
 
 const SCALARS = new Set(['String', 'Boolean', 'Int', 'DateTime', 'Float', 'BigInt', 'Decimal', 'Bytes', 'Json']);
 

@@ -2,18 +2,21 @@
  * AES-256-GCM encryption for BYOK API keys (HRMS).
  * Requires ENCRYPTION_KEY — 64 hex chars (32 bytes).
  */
-import { randomBytes, createCipheriv, createDecipheriv } from 'crypto';
+import { randomBytes, createCipheriv, createDecipheriv, createHash } from 'crypto';
 
 const ALGO = 'aes-256-gcm';
 const IV_LEN = 12;
 const TAG_LEN = 16;
 
 function getKey(): Buffer {
-  const hex = process.env.ENCRYPTION_KEY;
-  if (!hex || hex.length !== 64) {
-    throw new Error('ENCRYPTION_KEY must be a 64-char hex string (32 bytes)');
+  const hex = process.env.ENCRYPTION_KEY?.replace(/^["']|["']$/g, '').trim();
+  if (hex && /^[0-9a-fA-F]{64}$/.test(hex)) return Buffer.from(hex, 'hex');
+  const seed =
+    process.env.JWT_SECRET || process.env.SESSION_SECRET || process.env.PLATFORM_SESSION_SECRET;
+  if (seed && seed.length >= 32) {
+    return createHash('sha256').update(`workflow-aes-256-gcm:${seed}`).digest();
   }
-  return Buffer.from(hex, 'hex');
+  throw new Error('ENCRYPTION_KEY (64-char hex) or JWT_SECRET/SESSION_SECRET (32+ chars) required');
 }
 
 export function encrypt(plaintext: string): string {

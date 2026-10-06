@@ -66,6 +66,23 @@ const nextConfig = {
   eslint: {
     ignoreDuringBuilds: process.env.CI === 'true',
   },
+  webpack: (config, { isServer }) => {
+    if (!isServer) {
+      config.resolve.fallback = {
+        ...(config.resolve.fallback || {}),
+        fs: false,
+        path: false,
+        crypto: false,
+      };
+      config.resolve.alias = {
+        ...(config.resolve.alias || {}),
+        'node:fs': false,
+        'node:path': false,
+        'node:crypto': false,
+      };
+    }
+    return config;
+  },
   async redirects() {
     return [
       { source: '/demo', destination: '/register', permanent: false },

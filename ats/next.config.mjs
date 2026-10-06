@@ -54,6 +54,23 @@ const nextConfig = {
     ],
     '/api/admin/seed-demo': ['./prisma/seed.js', './src/lib/refresh-demo-workspace.ts'],
   },
+  webpack: (config, { isServer }) => {
+    if (!isServer) {
+      config.resolve.fallback = {
+        ...(config.resolve.fallback || {}),
+        fs: false,
+        path: false,
+        crypto: false,
+      };
+      config.resolve.alias = {
+        ...(config.resolve.alias || {}),
+        'node:fs': false,
+        'node:path': false,
+        'node:crypto': false,
+      };
+    }
+    return config;
+  },
   async headers() {
     return [
       {

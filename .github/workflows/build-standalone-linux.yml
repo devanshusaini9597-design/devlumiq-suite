@@ -58,6 +58,7 @@ jobs:
         run: |
           node scripts/test-mysql-schema-coverage.mjs
           node scripts/test-production-readiness.mjs
+          node scripts/test-security.mjs
           node scripts/test-platform-login.mjs
           node scripts/test-suite-flow.mjs
           node scripts/test-modules.mjs

@@ -54,6 +54,12 @@ const nextConfig = {
   },
   webpack: (config, { isServer }) => {
     if (!isServer) {
+      config.resolve.alias = {
+        ...(config.resolve.alias || {}),
+        'node:fs': false,
+        'node:path': false,
+        'node:crypto': false,
+      };
       config.resolve.fallback = {
         ...(config.resolve.fallback || {}),
         fs: false,

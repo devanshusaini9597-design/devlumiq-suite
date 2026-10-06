@@ -21,6 +21,7 @@ jobs:
           node-version: '20'
       - run: node scripts/test-mysql-schema-coverage.mjs
       - run: node scripts/test-production-readiness.mjs
+      - run: node scripts/test-security.mjs
       - run: node scripts/test-platform-login.mjs
       - run: node scripts/test-suite-flow.mjs
       - run: node scripts/test-modules.mjs
