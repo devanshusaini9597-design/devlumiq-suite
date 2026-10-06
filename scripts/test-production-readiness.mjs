@@ -30,6 +30,7 @@ for (const rel of [
 
 const collect = read('scripts/collect-standalone-deploy.js');
 assert.match(collect, /overlayPrismaRuntime/);
+assert.match(collect, /rhel-openssl-1\.1\.x/);
 assert.match(collect, /node_modules', '\.prisma'/);
 
 for (const rel of ['next.config.mjs', 'ats/next.config.mjs', 'hrms/next.config.mjs']) {

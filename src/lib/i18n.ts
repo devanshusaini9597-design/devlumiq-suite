@@ -11,19 +11,7 @@ export type LandingLocale =
   | 'ja'
   | 'ru';
 
-export const landingLocales: LandingLocale[] = [
-  'en',
-  'mk',
-  'ar',
-  'es',
-  'fr',
-  'de',
-  'pt',
-  'hi',
-  'zh',
-  'ja',
-  'ru',
-];
+export const landingLocales: LandingLocale[] = ['en', 'mk'];
 
 export const landingLocaleLabels: Record<LandingLocale, string> = {
   en: 'English',

@@ -171,7 +171,8 @@ export function publicRedirectOrigin(
   const xfHost = header('x-forwarded-host')?.split(',')[0]?.trim() || '';
   const host = header('host')?.split(',')[0]?.trim() || '';
   const xfProto = header('x-forwarded-proto')?.split(',')[0]?.trim() || '';
-  const proxied = Boolean(xfHost || xfProto || header('x-forwarded-for') || header('x-real-ip'));
+  const loopback =
+    isLocalhostUrl(host) || isLocalhostUrl(xfHost) || isLocalhostUrl(requestUrl);
 
   const publicHost =
     (xfHost && !isLocalhostUrl(xfHost) && isAllowedPublicHost(xfHost) && xfHost) ||
@@ -183,11 +184,16 @@ export function publicRedirectOrigin(
   }
 
   const env = sanitizeEnvValue(process.env.LANDING_URL || process.env.NEXT_PUBLIC_LANDING_URL);
-  if (env && !isLocalhostUrl(env) && fallback === PRODUCTION_URLS.landing) {
+  if (env && !isLocalhostUrl(env)) {
     return env.replace(/\/$/, '');
   }
 
-  if (!proxied && process.env.NODE_ENV !== 'production') {
+  // Passenger/Apache Host is localhost:3000 — never send that to the browser.
+  if (loopback) {
+    return fallback.replace(/\/$/, '');
+  }
+
+  if (process.env.NODE_ENV !== 'production') {
     try {
       const origin = new URL(requestUrl).origin;
       if (isLocalhostUrl(origin)) return origin.replace(/\/$/, '');

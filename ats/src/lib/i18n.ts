@@ -11,19 +11,7 @@ export type Locale =
   | 'ja'
   | 'ru';
 
-export const locales: Locale[] = [
-  'en',
-  'mk',
-  'ar',
-  'es',
-  'fr',
-  'de',
-  'pt',
-  'hi',
-  'zh',
-  'ja',
-  'ru',
-];
+export const locales: Locale[] = ['en', 'mk'];
 
 export const isRtl = (locale: Locale) => locale === 'ar';
 

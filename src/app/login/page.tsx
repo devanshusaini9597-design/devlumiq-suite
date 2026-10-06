@@ -9,6 +9,7 @@ import {
   Mail, Lock, Users, BarChart3, Building2, Crown, AlertCircle, X, CheckCircle2,
 } from 'lucide-react';
 import { useLandingLocale } from '@/components/providers/LandingLocaleProvider';
+import LandingLocaleSwitcher from '@/components/LandingLocaleSwitcher';
 
 function GoogleIcon({ className }: { className?: string }) {
   return (
@@ -395,20 +396,23 @@ function LoginForm() {
         <div className="absolute top-20 right-20 w-72 h-72 bg-brand-500/20 rounded-full blur-3xl" />
         <div className="absolute bottom-20 left-20 w-48 h-48 bg-amber-500/10 rounded-full blur-3xl" />
 
-        <div className="relative flex items-center justify-between">
+        <div className="relative flex items-center justify-between gap-3">
           <Link href="/" className="inline-flex items-center gap-2">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center shadow-lg shadow-brand-500/30">
               <Shield className="w-5 h-5 text-white" />
             </div>
             <span className="font-extrabold text-xl text-white">{t('loginPage.brand')}</span>
           </Link>
-          <Link
-            href="/"
-            className="group inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 hover:border-white/20 transition-all duration-300 backdrop-blur-sm"
-          >
-            <ArrowLeft className="w-4 h-4 text-stone-300 group-hover:-translate-x-1 transition-transform duration-300" />
-            <span className="text-sm font-semibold text-stone-200 group-hover:text-white">{t('loginPage.backToWebsite')}</span>
-          </Link>
+          <div className="flex items-center gap-2">
+            <LandingLocaleSwitcher />
+            <Link
+              href="/"
+              className="group inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 hover:border-white/20 transition-all duration-300 backdrop-blur-sm"
+            >
+              <ArrowLeft className="w-4 h-4 text-stone-300 group-hover:-translate-x-1 transition-transform duration-300" />
+              <span className="text-sm font-semibold text-stone-200 group-hover:text-white">{t('loginPage.backToWebsite')}</span>
+            </Link>
+          </div>
         </div>
 
         <div className="relative max-w-md">
@@ -419,7 +423,7 @@ function LoginForm() {
             className="text-4xl xl:text-5xl font-extrabold text-white leading-tight tracking-tight"
           >
             {isOperatorLogin
-              ? 'Secure access to your Command Center.'
+              ? t('loginPage.operatorHero')
               : t('loginPage.heroWorkspace')}
           </motion.h1>
           <motion.p
@@ -429,7 +433,7 @@ function LoginForm() {
             className="text-stone-400 mt-4 text-lg leading-relaxed"
           >
             {isOperatorLogin
-              ? 'Platform Operators manage tenants, plans, and install health for this deployment.'
+              ? t('loginPage.operatorSub')
               : t('loginPage.sub')}
           </motion.p>
           <motion.div
@@ -440,9 +444,9 @@ function LoginForm() {
           >
             {(isOperatorLogin
               ? [
-                  { icon: Crown, label: 'Operator', desc: 'Install control' },
-                  { icon: Building2, label: 'Tenants', desc: 'Customer orgs' },
-                  { icon: Shield, label: 'Security', desc: 'One-time setup' },
+                  { icon: Crown, label: t('loginPage.statOperator'), desc: t('loginPage.statOperatorDesc') },
+                  { icon: Building2, label: t('loginPage.statTenants'), desc: t('loginPage.statTenantsDesc') },
+                  { icon: Shield, label: t('loginPage.statSecurity'), desc: t('loginPage.statSecurityDesc') },
                 ]
               : [
                   { icon: Users, label: t('loginPage.statAts'), desc: t('loginPage.statAtsDesc') },
@@ -471,20 +475,24 @@ function LoginForm() {
         className="flex-1 flex items-start sm:items-center justify-center p-4 sm:p-8 lg:p-12 bg-stone-50 min-w-0 overflow-y-auto"
       >
         <div className="w-full max-w-md">
-          <div className="lg:hidden flex items-center justify-between mb-8">
+          <div className="lg:hidden flex items-center justify-between mb-8 gap-2">
             <div className="inline-flex items-center gap-2">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center">
                 <Shield className="w-5 h-5 text-white" />
               </div>
               <span className="font-extrabold text-xl text-stone-900">{t('loginPage.brand')}</span>
             </div>
-            <Link
-              href="/"
-              className="group inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-stone-100 hover:bg-stone-200 border border-stone-200 hover:border-stone-300 transition-all duration-300"
-            >
-              <ArrowLeft className="w-4 h-4 text-stone-500 group-hover:-translate-x-1 transition-transform duration-300" />
-              <span className="text-sm font-semibold text-stone-600 group-hover:text-stone-800">{t('loginPage.back')}</span>
-            </Link>
+            <div className="flex items-center gap-2">
+              <LandingLocaleSwitcher />
+              <Link
+                href="/"
+                className="group inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-stone-100 hover:bg-stone-200 border border-stone-200 hover:border-stone-300 transition-all duration-300"
+              >
+                <ArrowLeft className="w-4 h-4 text-stone-500 group-hover:-translate-x-1 transition-transform duration-300" />
+                <span className="text-sm font-semibold text-stone-600 group-hover:text-stone-800">{t('loginPage.back')}</span>
+              </Link>
+            </div>
+          </div>
           </div>
 
           <motion.div
@@ -497,15 +505,15 @@ function LoginForm() {
               {isOperatorLogin && (
                 <div className="inline-flex items-center gap-1.5 mb-3 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200/80 text-amber-800 text-[11px] font-bold uppercase tracking-wide">
                   <Crown className="w-3.5 h-3.5" />
-                  Platform Operator
+                  {t('loginPage.operatorBadge')}
                 </div>
               )}
               <h2 className="text-2xl sm:text-[1.75rem] font-extrabold tracking-tight text-stone-900">
-                {isOperatorLogin ? 'Command Center sign-in' : t('loginPage.workspaceTitle')}
+                {isOperatorLogin ? t('loginPage.commandCenterTitle') : t('loginPage.workspaceTitle')}
               </h2>
               <p className="mt-1.5 text-stone-500 font-medium text-sm leading-relaxed">
                 {isOperatorLogin
-                  ? 'Use the operator work email and password created during install setup.'
+                  ? t('loginPage.operatorDesc')
                   : t('loginPage.workspaceDesc')}
               </p>
               {!isOperatorLogin && justActivated && (
@@ -697,13 +705,13 @@ function LoginForm() {
 
             {isOperatorLogin ? (
               <p className="text-center mt-6 text-sm text-stone-500 leading-relaxed">
-                Workspace customers should use{' '}
+                {t('loginPage.operatorCustomers')}{' '}
                 <Link href="/login?redirect=/portal" className="font-bold text-brand-600 hover:text-brand-700">
-                  workspace sign-in
+                  {t('loginPage.workspaceTitle')}
                 </Link>
-                {' '}or{' '}
+                {' '}{t('loginPage.or')}{' '}
                 <Link href="/register" className="font-bold text-brand-600 hover:text-brand-700">
-                  {t('loginPage.createWorkspace').toLowerCase()}
+                  {t('loginPage.createWorkspace')}
                 </Link>
                 .
               </p>

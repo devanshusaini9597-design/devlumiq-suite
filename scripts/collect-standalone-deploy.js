@@ -37,6 +37,11 @@ function findServerJs(dir) {
   return dir;
 }
 
+function hasRhelEngine(dir) {
+  if (!fs.existsSync(dir)) return false;
+  return fs.readdirSync(dir).some((f) => f.includes('rhel-openssl-1.1.x') && f.endsWith('.node'));
+}
+
 function overlayPrismaRuntime(appRoot, dest) {
   const pairs = [
     [path.join(appRoot, 'node_modules', '.prisma'), path.join(dest, 'node_modules', '.prisma')],
@@ -48,6 +53,25 @@ function overlayPrismaRuntime(appRoot, dest) {
     mkdirp(path.dirname(d));
     fs.cpSync(src, d, { recursive: true });
     console.log(`[collect] prisma runtime ${path.relative(root, src)} → ${path.relative(outRoot, d)}`);
+  }
+  const engineDirs = [
+    path.join(dest, 'node_modules', '.prisma', 'client'),
+    path.join(dest, 'src', 'generated', 'prisma'),
+  ];
+  const prismaDir = path.join(dest, 'prisma');
+  mkdirp(prismaDir);
+  for (const dir of engineDirs) {
+    if (!fs.existsSync(dir)) continue;
+    for (const f of fs.readdirSync(dir)) {
+      if (!f.includes('libquery_engine') || !f.endsWith('.node')) continue;
+      fs.copyFileSync(path.join(dir, f), path.join(prismaDir, f));
+    }
+  }
+  const ok = engineDirs.some((dir) => hasRhelEngine(dir));
+  if (!ok) {
+    throw new Error(
+      `CloudLinux Prisma engine missing after collect (${path.relative(root, dest)}). Need libquery_engine-rhel-openssl-1.1.x.so.node`,
+    );
   }
 }
 

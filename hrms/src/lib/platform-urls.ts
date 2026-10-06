@@ -107,14 +107,17 @@ export function publicRedirectOrigin(
 ): string {
   const xfHost = header('x-forwarded-host')?.split(',')[0]?.trim() || '';
   const host = header('host')?.split(',')[0]?.trim() || '';
-  const xfProto = header('x-forwarded-proto')?.split(',')[0]?.trim() || '';
-  const proxied = Boolean(xfHost || xfProto || header('x-forwarded-for') || header('x-real-ip'));
+  const loopback =
+    isLocalhostUrl(host) || isLocalhostUrl(xfHost) || isLocalhostUrl(requestUrl);
   const publicHost =
     (xfHost && !isLocalhostUrl(xfHost) && isAllowedPublicHost(xfHost) && xfHost) ||
     (host && !isLocalhostUrl(host) && isAllowedPublicHost(host) && host) ||
     '';
   if (publicHost) return `https://${publicHost}`.replace(/\/$/, '');
-  if (!proxied && process.env.NODE_ENV !== 'production') {
+  const env = sanitizeEnvValue(process.env.NEXT_PUBLIC_HRMS_URL);
+  if (env && !isLocalhostUrl(env)) return env.replace(/\/$/, '');
+  if (loopback) return fallback.replace(/\/$/, '');
+  if (process.env.NODE_ENV !== 'production') {
     try {
       const origin = new URL(requestUrl).origin;
       if (isLocalhostUrl(origin)) return origin.replace(/\/$/, '');
